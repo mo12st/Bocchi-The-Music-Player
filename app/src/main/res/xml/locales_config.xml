@@ -19,5 +19,7 @@
     <locale android:name="th" />
     <locale android:name="ko" />
     <locale android:name="vi" />
+    <locale android:name="ar" />
+    <locale android:name="ar-EG" />
 
 </locale-config>

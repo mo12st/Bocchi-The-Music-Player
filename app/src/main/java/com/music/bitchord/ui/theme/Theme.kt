@@ -15,6 +15,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
@@ -119,6 +121,9 @@ private val LegacyTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
 ).withFamily(SFProDisplayLegacy)
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val ArabicTypography: Typography by lazy { BitChordTypography.withFamily(KufiFamily) }
+
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
@@ -138,6 +143,15 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+/** Noto Kufi Arabic (OFL), paired to Inter on the same scale for Arabic UI. */
+@androidx.compose.ui.text.ExperimentalTextApi
+private val KufiFamily = FontFamily(
+    listOf(400, 500, 600, 700, 800).map { w ->
+        Font(R.font.noto_kufi_arabic, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    },
+)
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -146,7 +160,9 @@ fun BitChordTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = when (font) {
+        typography = if (LocalConfiguration.current.locales[0].language == "ar") {
+            ArabicTypography
+        } else when (font) {
             AppFont.DEFAULT -> BitChordTypography
             AppFont.LEGACY -> LegacyTypography
         },
