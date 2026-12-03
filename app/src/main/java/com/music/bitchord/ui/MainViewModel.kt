@@ -61,6 +61,7 @@ import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.ShelfLayout
 import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
@@ -234,7 +235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val typeaheadResults: StateFlow<List<SearchResult>> = _typeaheadResults.asStateFlow()
 
     /** Where the Search tab looks — see [setSearchSource]. */
-    private val _searchSource = MutableStateFlow(SearchSource.YOUTUBE)
+    private val _searchSource = MutableStateFlow(SearchSource.LIBRARY)
     val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
 
     /**
@@ -1872,6 +1873,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // one at the tail.
         _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
         loadTopPicks(identity, rebuild = false)
+        if (!_signedIn.value) {
+            // Bocchi: local music is the default Home source. The YouTube Music
+            // feed is only requested once the user signs in.
+            viewModelScope.launch {
+                val ctx = getApplication<Application>()
+                if (!LocalMediaRepository.hasStoragePermission(ctx)) {
+                    _homePendingShelves.value = 0
+                    _homeRecentlyPlayedLoading.value = false
+                    _home.value = UiState.Error("Allow access to your music to see it here")
+                    return@launch
+                }
+                val songs = runCatching { LocalMediaRepository.getLocalMusic(ctx) }.getOrDefault(emptyList())
+                if (!isCurrentHomeLoad(identity, generation)) return@launch
+                _homePendingShelves.value = 0
+                _homeRecentlyPlayedLoading.value = false
+                if (songs.isEmpty()) {
+                    _home.value = UiState.Error("No music found on this device yet")
+                    return@launch
+                }
+                fun item(s: com.music.bitchord.data.model.Song) = ShelfItem(
+                    title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
+                    videoId = s.videoId, browseId = null,
+                )
+                val shelves = buildList {
+                    add(HomeShelf("Recently added", songs.take(12).map(::item), "Newest on your device", layout = ShelfLayout.LIST))
+                    add(HomeShelf("Your music", songs.shuffled().take(20).map(::item), "Tap to play"))
+                    songs.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(3).forEach { (a, l) ->
+                        add(HomeShelf(a, l.take(15).map(::item)))
+                    }
+                }
+                _home.value = UiState.Success(shelves)
+            }
+            return
+        }
         viewModelScope.launch {
             launch {
                 try {
