@@ -1,3 +1,21 @@
+# Bocchi / بوتشي
+
+Bocchi is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh,
+adapted to play your local music first, with an Egyptian Arabic UI and an indigo look.
+
+**License: GNU GPL v3** (same as upstream). This fork keeps BitChord's copyright and license notices;
+see `LICENSE`. All upstream credit goes to the BitChord authors and contributors.
+
+What changed from upstream:
+- App id `com.bocchi.player`, name Bocchi, ring icon, indigo accent.
+- Local music is the default Home and search source when signed out; the YouTube Music layer is kept and loads after sign-in.
+- Apple's SF Pro fonts and SF Symbols icons removed (proprietary). Replaced with Inter (SIL OFL 1.1), Noto Kufi Arabic (SIL OFL 1.1) and Material Icons (Apache 2.0).
+- Full Egyptian Arabic translation (`values-ar`) with RTL.
+
+Status: debug builds only, see Releases. Original BitChord README follows.
+
+---
+
 <div align="center">
 
 <br/>
