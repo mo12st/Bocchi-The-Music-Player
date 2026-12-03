@@ -18,10 +18,10 @@ import com.music.bitchord.wear.R
  * Hindi or Japanese title, falls back to the system face glyph by glyph.
  */
 val SFPro = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_medium, FontWeight.W500),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
-    Font(R.font.sf_pro_display_bold, FontWeight.W700),
+    Font(R.font.inter_regular, FontWeight.W400),
+    Font(R.font.inter_medium, FontWeight.W500),
+    Font(R.font.inter_semibold, FontWeight.W600),
+    Font(R.font.inter_bold, FontWeight.W700),
 )
 
 /** The phone's AccentRed: Love, and nothing much else. */
