@@ -19,7 +19,7 @@ jobs:
       - name: Build APK
         run: |
           touch local.properties
-          ./gradlew :app:assembleProdDebug -Pandroid.injected.build.abi=x86_64 --no-daemon --stacktrace
+          ./gradlew :app:assembleProdDebug --no-daemon --stacktrace
       - name: Make test music
         run: |
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
