@@ -61,11 +61,23 @@ tap_text "Your name" || adb shell input tap $((W / 2)) $((H * 76 / 100))
 sleep 2
 adb shell input text "Mostafa"
 sleep 1
-tap_text "Next" || adb shell input tap $((W / 2)) $((H * 92 / 100))
+# The keyboard's own Done is what the field answers to; tapping "Next" under it
+# was landing on the keyboard instead.
+adb shell input keyevent 66
 sleep 6
+tap_text "Next" || true
+sleep 4
 adb exec-out screencap -p > shots/01b_welcome_connect.png
 tap_text "Skip" || adb shell input tap $((W / 2)) $((H * 82 / 100))
-sleep 20
+# Wait for Home itself rather than for a fixed number of seconds: the brand
+# name only exists once the welcome is gone.
+HOME_UP=0
+for i in $(seq 1 15); do
+  if tap_node "Bocchi" >/dev/null 2>&1; then HOME_UP=1; break; fi
+  sleep 5
+done
+echo "home_up=$HOME_UP" > shots/home_reached.txt
+sleep 8
 adb exec-out screencap -p > shots/02_home.png
 adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2a.xml || true
 tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
