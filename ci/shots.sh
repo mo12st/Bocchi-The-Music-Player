@@ -182,6 +182,21 @@ if tap_node "Skip" >/dev/null 2>&1; then
   done
 fi
 
+# A non-debuggable (release) build cannot be pre-seeded with run-as, so walk the
+# onboarding the way a person does: type a name, then Next/Continue/Done.
+if grep -q "pref failed" shots/onboarding.txt; then
+  echo "onboarding walk: start" >> shots/onboarding.txt
+  for i in $(seq 1 10); do
+    adb shell uiautomator dump /sdcard/uiw.xml >/dev/null 2>&1; adb pull /sdcard/uiw.xml /tmp/uiw.xml >/dev/null 2>&1 || true
+    if grep -q "Recently added" /tmp/uiw.xml 2>/dev/null; then echo "onboarding walk: home seen at step $i" >> shots/onboarding.txt; break; fi
+    if xy=$(tap_node "Your name" 2>/dev/null); then adb shell input tap $xy; sleep 1; adb shell input text "Mostafa"; sleep 1; fi
+    for t in "Next" "Continue" "Get started" "Allow" "While using the app" "Done" "Skip" "Not now"; do
+      if tap_text "$t" >/dev/null 2>&1; then echo "onboarding walk: tapped $t" >> shots/onboarding.txt; sleep 4; break; fi
+    done
+  done
+  adb exec-out screencap -p > shots/01b_after_onboarding_walk.png
+fi
+
 # Home is proven by one of its own shelf headings, not by the wordmark: the
 # welcome carries the brand too, which is how a run once reported home_up=1
 # with the sign-in page on screen. "Recently added" only exists on Home.
