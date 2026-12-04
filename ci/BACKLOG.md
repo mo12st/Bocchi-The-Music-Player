@@ -1,5 +1,21 @@
 # Bocchi backlog — what Mostafa asked for, in his order
 
+## FINAL STEP, after everything else (main, 13:04). Not before.
+- One clean new repo with both codebases, Aria and BitChord (Bocchi), together.
+  His words: "merge the Aria code and the BitChord code into a new repo".
+  Not a fork, not this repo with its fork history.
+- Until the build is green and the release is ready, keep building and
+  releasing from this repo exactly as now. Do not break CI or release links.
+- Then: create the new repo with the combined source as its initial state.
+  README credits BitChord as the upstream (GPL-3.0-or-later) and says Aria is
+  the earlier app whose features were carried over. Keep the licence intact.
+- The final release and APK links point at the new repo.
+- Tell main the repo name and URL BEFORE publishing anything to it.
+- Open question to settle with main first: where the Aria source lives and
+  whether the standing rule "never touch the ElTo repos or com.aria.player"
+  allows reading it. Copy only from a source main names; do not touch those repos.
+
+
 Read this file at the start of every wake. It is the list; the wake prompt is
 only where we are in it.
 
