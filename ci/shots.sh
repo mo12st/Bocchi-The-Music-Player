@@ -120,6 +120,22 @@ XML
   adb shell "run-as $P cat shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q onboarding_complete
 }
 
+# The REAL first launch: nothing written to the app's prefs, so the welcome
+# screen composes exactly as it does on a phone that just installed it. This is
+# the path a pref shortcut skips, and the one that crashed on a real device.
+adb logcat -c
+adb shell am start -n $P/com.bocchi.player.MainActivity
+sleep 25
+adb exec-out screencap -p > shots/00_real_first_launch.png
+{
+  if adb shell pidof $P | tr -d '\r' | grep -q '[0-9]'; then echo "alive=1"; else echo "alive=0"; fi
+  adb logcat -d -b crash | head -40
+  adb logcat -d | grep -E "BocchiStep|BocchiCrash|FATAL EXCEPTION" | tail -60
+} > shots/real_first_launch.txt 2>&1
+adb shell uiautomator dump /sdcard/uif.xml >/dev/null 2>&1; adb pull /sdcard/uif.xml shots/ui_real_first_launch.xml >/dev/null 2>&1 || true
+grep -c "Welcome\|Skip\|Get started" shots/ui_real_first_launch.xml > shots/real_first_launch_welcome_nodes.txt 2>/dev/null || true
+adb logcat -c
+
 mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
 
 adb shell am start -n $P/com.bocchi.player.MainActivity
@@ -305,3 +321,6 @@ sleep 6
 adb exec-out screencap -p > shots/02f_source_spotify.png
 
 ls -la shots
+
+# Fail the run if the real first launch died, after every artifact is written.
+head -1 shots/real_first_launch.txt | grep -q "alive=1" || { echo "REAL FIRST LAUNCH DIED"; exit 1; }

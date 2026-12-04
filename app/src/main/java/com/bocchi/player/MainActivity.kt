@@ -5709,12 +5709,14 @@ private fun BocchiApp(
                 tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
             ) { it },
         ) {
+            val profilePrefs = androidx.compose.ui.platform.LocalContext.current
+                .getSharedPreferences("bocchi_profile", android.content.Context.MODE_PRIVATE)
             OnboardingScreen(
                 signedIn = signedIn,
                 initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
+                    profilePrefs.getString("name", null).orEmpty().ifBlank { account?.name.orEmpty() }
                 },
-                onNameChosen = ListenTogether::setNickname,
+                onNameChosen = { name -> profilePrefs.edit().putString("name", name.trim().take(80)).apply() },
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 onFinish = AppSettings::setOnboardingComplete,
             )
