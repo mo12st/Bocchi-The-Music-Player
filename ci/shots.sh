@@ -150,9 +150,14 @@ if ! grep -qx "alive=1" shots/real_first_launch.txt && grep -q "DEPENDENCY DIED"
     cp shots/$f shots/attempt1_$f 2>/dev/null || true
   done
   adb shell pm clear $P >/dev/null 2>&1 || true
+  # pm clear also revokes the runtime permissions granted at the top.
+  adb shell pm grant $P android.permission.READ_MEDIA_AUDIO || true
+  adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
   sleep 20
   real_first_launch
-  if grep -q "DEPENDENCY DIED" shots/real_first_launch_exit_info.txt; then
+  # The exit history survives pm clear, so attempt 1's kill is listed again;
+  # only a kill beyond that one counts against attempt 2.
+  if [ "$(grep -c 'DEPENDENCY DIED' shots/real_first_launch_exit_info.txt)" -gt "$(grep -c 'DEPENDENCY DIED' shots/attempt1_real_first_launch_exit_info.txt)" ]; then
     echo "NOT VERIFIED: the retry was also killed by Play services" | tee shots/NOT_VERIFIED.txt
     exit 1
   fi
