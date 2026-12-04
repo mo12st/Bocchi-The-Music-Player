@@ -66,3 +66,18 @@ source.
   dp, stringResource).
 - An `AudioProcessor` member cannot be named `isActive`.
 - Reverb delay lines need `length` as a property.
+
+## Found: the play history already exists
+`app/.../data/stats/ListeningStats.kt` records every play: `record(song,
+playedMs, countsAsPlay)` writes per-track, per-artist and per-album counts into
+day buckets, and `suspend fun summary(period: ReplayPeriod): ReplaySummary`
+returns ranked songs, artists, albums, genres and `since`. That is the source
+for Home's rows — no new store needed.
+
+- Continue listening banner: the newest entry (track with the latest play).
+  If `RankedSong` carries no timestamp, add one field to it rather than a new
+  table.
+- Recently played: `summary(WEEK).songs` in play order, capped at 12.
+- Made for you: `summary(MONTH).artists` and `.albums` mapped back onto the
+  local library, so every item is one of his own files.
+- It is all local, so it works offline and needs no account.
