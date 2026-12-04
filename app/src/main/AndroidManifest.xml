@@ -673,6 +673,17 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
+            <!--
+              EmojiCompat's default start-up binds this process to Google Play
+              services' font provider. When that process dies (it did in the
+              CI emulator, killing this app with "DEPENDENCY DIED" right after
+              MainActivity resumed) Android kills every client of it. The
+              system's own emoji font is enough, so the dependency goes.
+            -->
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <!--
