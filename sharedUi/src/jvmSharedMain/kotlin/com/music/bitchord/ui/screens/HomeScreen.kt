@@ -483,13 +483,39 @@ private fun HomeTitle(
 ) {
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
+    // The ring mark is the source picker. One tap on the logo opens the three
+    // sources; the name of the one in force sits under the greeting, so the
+    // page always says where it is without a control competing with the feed.
+    var pickSource by remember { mutableStateOf(false) }
+    val sourceLabel = when (homeSource) {
+        HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
+        HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        else -> stringResource(Res.string.home_source_local)
+    }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        HomeSourceSwitch(homeSource, onHomeSourceChange, Modifier.padding(bottom = 10.dp))
         // The wordmark, and the year story's button right after it when there
         // is a year to tell. Sized off the wordmark so the two keep their
         // proportion under the system font scale.
+        Box {
+        DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
+            SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_LOCAL)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_SPOTIFY)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_YOUTUBE)
+            }
+        }
         Row(
-            modifier = Modifier.padding(bottom = 6.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .clickable { pickSource = true }
+                .padding(end = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -507,16 +533,37 @@ private fun HomeTitle(
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Text(
-                    text = stringResource(Res.string.home_greeting),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Res.string.home_greeting),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = sourceLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDropDown,
+                        contentDescription = stringResource(Res.string.home_source_change),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             if (replayYear != null) {
                 Spacer(Modifier.width(14.dp))
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
+        }
         }
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
