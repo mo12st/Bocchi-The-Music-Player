@@ -1510,6 +1510,10 @@
     <string name="home_local_empty">مفيش موسيقى على الموبايل لسه. حط أغانيك في فولدر Music وهتظهر هنا.</string>
     <string name="home_local_recent">اتضافت قريب</string>
     <string name="home_local_recent_sub">أحدث حاجة على موبايلك</string>
+    <string name="home_local_played">اتسمعت قريب</string>
+    <string name="home_local_played_sub">اللي سمعته الأيام اللي فاتت</string>
+    <string name="home_local_most">الأكتر سماعًا</string>
+    <string name="home_local_most_sub">أكتر الأغاني اللي بتسمعها على موبايلك</string>
     <string name="home_local_all">موسيقاك</string>
     <string name="home_local_all_sub">دوس تشغّل</string>
     <string name="home_youtube_signed_out">سجّل دخول يوتيوب ميوزيك عشان تشوف الواجهة دي. ملفاتك موجودة في «المحلي» وبتشتغل من غير حساب.</string>

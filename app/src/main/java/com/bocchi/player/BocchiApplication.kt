@@ -439,6 +439,8 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
 private fun android.app.Application.installPlaybackLabelResolver() {
     val ids = intArrayOf(
         R.string.home_local_recent,
+        R.string.home_local_played,
+        R.string.home_local_most,
         R.string.home_local_all,
     )
     fun ctx(locale: java.util.Locale?): android.content.Context {

@@ -2087,7 +2087,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the library in alphabetical order.
             val played = runCatching {
                 com.bocchi.player.data.stats.ListeningStats.summary(
-                    com.bocchi.player.data.stats.ReplayPeriod.THIS_MONTH,
+                    com.bocchi.player.data.stats.ReplayPeriod.ALL_TIME,
                 )
             }.getOrNull()
             val localById = songs.associateBy { it.videoId }
@@ -2096,16 +2096,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .sortedByDescending { it.lastPlayedMs }
             homeContinue.value = recent.firstOrNull()
                 ?.let { item(localById.getValue(it.song.videoId)) }
+            val mostPlayed = played?.songs.orEmpty()
+                .filter { localById.containsKey(it.song.videoId) && it.plays > 0 }
+                .sortedByDescending { it.plays }
+            val newest = songs.sortedByDescending { it.localDateAddedSeconds ?: 0L }
             val shelves = buildList {
+                if (recent.isNotEmpty()) {
+                    add(
+                        HomeShelf(
+                            text(R.string.home_local_played),
+                            recent.take(12).map { item(localById.getValue(it.song.videoId)) },
+                            text(R.string.home_local_played_sub),
+                            layout = ShelfLayout.LIST,
+                        ),
+                    )
+                }
                 add(
                     HomeShelf(
                         text(R.string.home_local_recent),
-                        (if (recent.isNotEmpty()) recent.map { localById.getValue(it.song.videoId) }
-                        else songs).take(12).map(::item),
+                        newest.take(12).map(::item),
                         text(R.string.home_local_recent_sub),
                         layout = ShelfLayout.LIST,
                     ),
                 )
+                if (mostPlayed.isNotEmpty()) {
+                    add(
+                        HomeShelf(
+                            text(R.string.home_local_most),
+                            mostPlayed.take(15).map { item(localById.getValue(it.song.videoId)) },
+                            text(R.string.home_local_most_sub),
+                        ),
+                    )
+                }
                 add(
                     HomeShelf(
                         text(R.string.home_local_all),
