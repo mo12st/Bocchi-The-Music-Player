@@ -2,6 +2,8 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,20 +26,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.EightD
@@ -264,6 +273,70 @@ private fun ToggleRow(label: String, checked: Boolean, onChecked: (Boolean) -> U
     }
 }
 
+/**
+ * A bipolar slider: the fill grows from the centre towards the thumb, and the
+ * tick in the middle is the zero line, so the value is where the thumb is.
+ */
+@Composable
+private fun BandSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    onChange: (Float) -> Unit,
+) {
+    val span = (range.endInclusive - range.start).takeIf { it != 0f } ?: 1f
+    val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
+    val active = if (enabled) 1f else 0.35f
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f * active)
+    val fill = MaterialTheme.colorScheme.primary.copy(alpha = active)
+    val thumb = MaterialTheme.colorScheme.onSurface.copy(alpha = active)
+    val zero = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f * active)
+    var width by remember { mutableFloatStateOf(0f) }
+    val thumbRadius = 7.dp
+    val padPx = with(androidx.compose.ui.platform.LocalDensity.current) { thumbRadius.toPx() }
+    fun valueAt(x: Float, w: Float): Float {
+        if (w <= 0f) return value
+        val usable = (w - padPx * 2).coerceAtLeast(1f)
+        val f = ((x - padPx) / usable).coerceIn(0f, 1f)
+        return range.start + span * f
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .onSizeChanged { width = it.width.toFloat() }
+            .pointerInput(enabled, range, width) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset -> onChange(valueAt(offset.x, width)) }
+            }
+            .pointerInput(enabled, range, width) {
+                if (!enabled) return@pointerInput
+                detectDragGestures { change, _ ->
+                    onChange(valueAt(change.position.x, width))
+                }
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cy = size.height / 2f
+            val pad = thumbRadius.toPx()
+            val left = pad
+            val right = size.width - pad
+            val mid = (left + right) / 2f
+            val x = left + (right - left) * fraction
+            drawLine(track, Offset(left, cy), Offset(right, cy), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(
+                fill,
+                Offset(min(mid, x), cy),
+                Offset(kotlin.math.max(mid, x), cy),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawLine(zero, Offset(mid, cy - 8.dp.toPx()), Offset(mid, cy + 8.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            drawCircle(thumb, radius = pad, center = Offset(x, cy))
+        }
+    }
+}
+
 @Composable
 private fun SliderRow(
     label: String,
@@ -287,11 +360,11 @@ private fun SliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range,
-            enabled = enabled,
-        )
+        // Drawn here rather than with Material's slider: that one puts a bar
+        // where the thumb is and a dot at each end of the track, so a band at
+        // 0 dB looked like a control at maximum with a second marker stranded
+        // in the middle. This one has a centre tick and one thumb, and they are
+        // the same number by construction.
+        BandSlider(value = value, range = range, enabled = enabled, onChange = onChange)
     }
 }
