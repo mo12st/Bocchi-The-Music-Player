@@ -3968,7 +3968,7 @@ private fun BocchiApp(
                             // Local picked, the Library tab is the device's own
                             // songs, artists and albums — sortable, and nothing
                             // here asks anyone to sign in.
-                            else -> if (homeSource == HOME_SOURCE_LOCAL) {
+                            else -> if (homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) {
                                 val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
                                 val localViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
                                 LocalFolder(
