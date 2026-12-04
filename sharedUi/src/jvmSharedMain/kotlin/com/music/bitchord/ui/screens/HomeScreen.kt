@@ -66,6 +66,9 @@ import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.HOME_SOURCE_LOCAL
+import com.music.bitchord.data.model.HOME_SOURCE_SPOTIFY
+import com.music.bitchord.data.model.HOME_SOURCE_YOUTUBE
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
@@ -125,6 +128,9 @@ fun HomeScreen(
     title: String?,
     signedIn: Boolean = true,
     onSignIn: (() -> Unit)? = null,
+    /** Home's catalogue switch, one of [HOME_SOURCE_LOCAL], [HOME_SOURCE_SPOTIFY], [HOME_SOURCE_YOUTUBE]. */
+    homeSource: String = HOME_SOURCE_LOCAL,
+    onHomeSourceChange: (String) -> Unit = {},
     /**
      * Holding a card rather than tapping it. Every card on the feed answers,
      * whichever kind it is: the caller reads the item the same way it does for
@@ -189,9 +195,11 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, replayYear) }
+                item { HomeTitle(title, replayYear, homeSource, onHomeSourceChange) }
             }
-            if (!signedIn && onSignIn != null) {
+            // The banner is for the services. Local needs no account, so asking
+            // for one above the listener's own files would be noise.
+            if (!signedIn && onSignIn != null && homeSource != HOME_SOURCE_LOCAL) {
                 item {
                     // Read in this item, so a scroll starting or ending
                     // recomposes the banner alone.
@@ -464,6 +472,8 @@ fun CompactTrackRow(
 private fun HomeTitle(
     title: String,
     replayYear: ReplayYearBadge? = null,
+    homeSource: String = HOME_SOURCE_LOCAL,
+    onHomeSourceChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.displayLarge
@@ -502,12 +512,66 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
+        HomeSourceSwitch(homeSource, onHomeSourceChange)
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
         //     text = title,
         //     style = style,
         //     color = MaterialTheme.colorScheme.onBackground,
         // )
+    }
+}
+
+/**
+ * Home's source switch: the phone's own files, Spotify, or YouTube Music.
+ *
+ * Three pills rather than a menu, because the choice changes what the whole
+ * page is and should be one tap away. The selected one is the accent.
+ */
+@Composable
+private fun HomeSourceSwitch(
+    current: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SourcePill(stringResource(Res.string.home_source_local), current == HOME_SOURCE_LOCAL) {
+            onSelect(HOME_SOURCE_LOCAL)
+        }
+        SourcePill(stringResource(Res.string.home_source_spotify), current == HOME_SOURCE_SPOTIFY) {
+            onSelect(HOME_SOURCE_SPOTIFY)
+        }
+        SourcePill(stringResource(Res.string.home_source_youtube), current == HOME_SOURCE_YOUTUBE) {
+            onSelect(HOME_SOURCE_YOUTUBE)
+        }
+    }
+}
+
+@Composable
+private fun SourcePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

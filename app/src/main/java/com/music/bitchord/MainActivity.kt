@@ -142,6 +142,8 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.HOME_SOURCE_SPOTIFY
+import com.music.bitchord.data.model.HOME_SOURCE_YOUTUBE
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaybackSourceType
@@ -941,6 +943,7 @@ private fun BitChordApp(
         override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val homeSource by viewModel.homeSource.collectAsStateWithLifecycle()
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
@@ -3565,6 +3568,21 @@ private fun BitChordApp(
                                 title = stringResource(R.string.listen_now),
                                 signedIn = signedIn,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                homeSource = homeSource,
+                                // Picking a service that needs an account asks
+                                // for it there and then, once. Local never does.
+                                onHomeSourceChange = { source ->
+                                    viewModel.setHomeSource(source)
+                                    when (source) {
+                                        HOME_SOURCE_YOUTUBE -> if (!signedIn) {
+                                            webSession = WebSessionMode.SIGN_IN
+                                        }
+                                        HOME_SOURCE_SPOTIFY ->
+                                            if (AppSettings.spotifySpdcToken.value.isBlank()) {
+                                                showSpotifyLogin = true
+                                            }
+                                    }
+                                },
                                 onItemClick = { item, shelfTitle ->
                                     val song = shelfSong(item)
                                     // Hoisted because ShelfItem lives in :shared, and

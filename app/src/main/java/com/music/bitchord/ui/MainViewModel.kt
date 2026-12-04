@@ -39,6 +39,8 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.model.HOME_SOURCE_SPOTIFY
+import com.music.bitchord.data.model.HOME_SOURCE_YOUTUBE
 import com.music.bitchord.ui.navigation.AppNavigator
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.PlaybackTracker
@@ -1873,39 +1875,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // one at the tail.
         _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
         loadTopPicks(identity, rebuild = false)
-        if (!_signedIn.value) {
-            // Bocchi: local music is the default Home source. The YouTube Music
-            // feed is only requested once the user signs in.
-            viewModelScope.launch {
-                val ctx = getApplication<Application>()
-                if (!LocalMediaRepository.hasStoragePermission(ctx)) {
+        // Which catalogue Home shows. Local is the default: no account, no
+        // connection, nothing to sign into. The two services are opt-in, and
+        // when they cannot answer they say why instead of spinning.
+        when (AppSettings.homeSource.value) {
+            HOME_SOURCE_YOUTUBE -> {
+                if (!_signedIn.value) {
                     _homePendingShelves.value = 0
                     _homeRecentlyPlayedLoading.value = false
-                    _home.value = UiState.Error("Allow access to your music to see it here")
-                    return@launch
+                    _home.value = UiState.Error(text(R.string.home_youtube_signed_out))
+                    return
                 }
-                val songs = runCatching { LocalMediaRepository.getLocalMusic(ctx) }.getOrDefault(emptyList())
-                if (!isCurrentHomeLoad(identity, generation)) return@launch
-                _homePendingShelves.value = 0
-                _homeRecentlyPlayedLoading.value = false
-                if (songs.isEmpty()) {
-                    _home.value = UiState.Error("No music found on this device yet")
-                    return@launch
-                }
-                fun item(s: com.music.bitchord.data.model.Song) = ShelfItem(
-                    title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
-                    videoId = s.videoId, browseId = null,
-                )
-                val shelves = buildList {
-                    add(HomeShelf("Recently added", songs.take(12).map(::item), "Newest on your device", layout = ShelfLayout.LIST))
-                    add(HomeShelf("Your music", songs.shuffled().take(20).map(::item), "Tap to play"))
-                    songs.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(3).forEach { (a, l) ->
-                        add(HomeShelf(a, l.take(15).map(::item)))
-                    }
-                }
-                _home.value = UiState.Success(shelves)
             }
-            return
+            HOME_SOURCE_SPOTIFY -> {
+                loadSpotifyHome()
+                return
+            }
+            else -> {
+                loadLocalHome(identity, generation)
+                return
+            }
         }
         viewModelScope.launch {
             launch {
@@ -1950,6 +1939,99 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Home on the device's own files. The one source that needs neither an
+     * account nor a connection, which is why it is the default.
+     */
+    private fun loadLocalHome(identity: String?, generation: Long) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            if (!LocalMediaRepository.hasStoragePermission(ctx)) {
+                _homePendingShelves.value = 0
+                _homeRecentlyPlayedLoading.value = false
+                _home.value = UiState.Error(text(R.string.home_local_no_permission))
+                return@launch
+            }
+            val songs = runCatching { LocalMediaRepository.getLocalMusic(ctx) }.getOrDefault(emptyList())
+            if (!isCurrentHomeLoad(identity, generation)) return@launch
+            _homePendingShelves.value = 0
+            _homeRecentlyPlayedLoading.value = false
+            if (songs.isEmpty()) {
+                _home.value = UiState.Error(text(R.string.home_local_empty))
+                return@launch
+            }
+            fun item(s: com.music.bitchord.data.model.Song) = ShelfItem(
+                title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
+                videoId = s.videoId, browseId = null,
+            )
+            val shelves = buildList {
+                add(
+                    HomeShelf(
+                        text(R.string.home_local_recent),
+                        songs.take(12).map(::item),
+                        text(R.string.home_local_recent_sub),
+                        layout = ShelfLayout.LIST,
+                    ),
+                )
+                add(
+                    HomeShelf(
+                        text(R.string.home_local_all),
+                        songs.shuffled().take(20).map(::item),
+                        text(R.string.home_local_all_sub),
+                    ),
+                )
+                songs.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(3).forEach { (a, l) ->
+                    add(HomeShelf(a, l.take(15).map(::item)))
+                }
+            }
+            _home.value = UiState.Success(shelves)
+        }
+    }
+
+    /**
+     * Home on the Spotify account's playlists. Spotify does not license its
+     * audio to other players, so these pages are browse-only: a playlist's
+     * tracks are matched to the listener's own files and to YouTube Music —
+     * see [openSpotifyPage]. The shelf says so rather than pretending.
+     */
+    private fun loadSpotifyHome() {
+        _homePendingShelves.value = 0
+        _homeRecentlyPlayedLoading.value = false
+        viewModelScope.launch {
+            val tokens = runCatching { SpotifyLibrary.auth?.tokens() }.getOrNull()
+            if (tokens == null) {
+                _home.value = UiState.Error(text(R.string.home_spotify_signed_out))
+                return@launch
+            }
+            val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse {
+                _home.value = UiState.Error(text(R.string.home_spotify_unreachable))
+                return@launch
+            }
+            if (playlists.isEmpty()) {
+                _home.value = UiState.Error(text(R.string.home_spotify_empty))
+                return@launch
+            }
+            val items = playlists.map { playlist ->
+                ShelfItem(
+                    title = playlist.name,
+                    subtitle = playlist.owner.orEmpty(),
+                    thumbnailUrl = playlist.imageUrl,
+                    videoId = null,
+                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                )
+            }
+            _home.value = UiState.Success(
+                listOf(
+                    HomeShelf(
+                        text(R.string.home_spotify_shelf),
+                        items,
+                        text(R.string.home_spotify_note),
+                    ),
+                ),
+            )
         }
     }
 
@@ -2388,6 +2470,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _addonResults.value = UiState.Success(merged)
         }
+    }
+
+    /** The catalogue Home shows, and what the switcher at its top is set to. */
+    val homeSource: StateFlow<String> = AppSettings.homeSource
+
+    /** Switches Home's catalogue and reloads it from the source just picked. */
+    fun setHomeSource(source: String) {
+        if (AppSettings.homeSource.value == source) return
+        AppSettings.setHomeSource(source)
+        loadHome()
     }
 
     /**

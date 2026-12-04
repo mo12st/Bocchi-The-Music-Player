@@ -1310,15 +1310,15 @@
     <string name="spotify_import_language_preference" translatable="false">Language preference</string>
     <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
-    <string name="onboarding_title">Millions of songs, stream on Bocchi</string>
+    <string name="onboarding_title">Your music, on your phone</string>
     <string name="onboarding_name_prompt">What should we call you?</string>
     <string name="onboarding_name_hint">Your name</string>
-    <string name="onboarding_name_footer">Friends see this when you Listen Together. You can change it later in Settings.</string>
+    <string name="onboarding_name_footer">Used inside the app only. You can change it later in Settings.</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_connect_title">Connect your YouTube account</string>
-    <string name="onboarding_connect_body">Bring your library, playlists and mixes with you, and start a Listen Together party with friends.</string>
+    <string name="onboarding_connect_body">Sign in to bring your YouTube Music library and playlists with you. Or skip: your own files play with no account and no internet.</string>
     <string name="onboarding_sign_in_google">Sign in with Google</string>
-    <string name="onboarding_skip_sign_in">Skip sign in</string>
+    <string name="onboarding_skip_sign_in">Skip, use my own files</string>
     <string name="onboarding_back">Back</string>
     <string name="song_info">Song Info</string>
     <string name="song_info_album">Album</string>
@@ -1499,4 +1499,17 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+    <!-- Home's source switcher. Local is the default and needs no account. -->
+    <string name="home_local_no_permission">Allow access to your music to see it here</string>
+    <string name="home_local_empty">No music on this device yet. Add songs to your Music folder and they show up here.</string>
+    <string name="home_local_recent">Recently added</string>
+    <string name="home_local_recent_sub">Newest on your device</string>
+    <string name="home_local_all">Your music</string>
+    <string name="home_local_all_sub">Tap to play</string>
+    <string name="home_youtube_signed_out">Sign in to YouTube Music to see this feed. Your own files are on Local and play with no account.</string>
+    <string name="home_spotify_signed_out">Sign in to Spotify to see your playlists. Spotify does not allow playback in other apps, so Bocchi matches those tracks to your files and to YouTube Music.</string>
+    <string name="home_spotify_unreachable">Spotify could not be reached. Local music still plays with no connection.</string>
+    <string name="home_spotify_empty">No Spotify playlists on this account.</string>
+    <string name="home_spotify_shelf">Spotify playlists</string>
+    <string name="home_spotify_note">Browse only. Spotify does not allow playback here</string>
 </resources>

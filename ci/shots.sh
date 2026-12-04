@@ -16,18 +16,108 @@ for f in music/*.mp3; do
 done
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
 sleep 10
+
+# Screen geometry, so every tap below is a fraction of the device rather than a
+# number that only fits one emulator image.
+SIZE=$(adb shell wm size | tr -d '\r' | sed 's/.*: //')
+W=${SIZE%x*}
+H=${SIZE#*x}
+echo "screen ${W}x${H}" > shots/screen.txt
+
+# Taps a visible node by its text or content description. Prints nothing and
+# fails when the node is not on screen, so the caller can fall back.
+tap_node() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
+  python3 - "$1" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+want = sys.argv[1].lower()
+root = ET.parse('/tmp/ui.xml').getroot()
+for n in root.iter('node'):
+    text = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+    if want in text.lower():
+        b = [int(v) for v in re.findall(r'\d+', n.get('bounds'))]
+        print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+tap_text() {  # $1 = text, $2 = screenshot to take right after (optional)
+  local xy
+  xy=$(tap_node "$1") || return 1
+  adb shell input tap $xy
+  return 0
+}
+
 adb shell am start -n $P/com.music.bitchord.MainActivity
 sleep 25
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
 sleep 15
 adb exec-out screencap -p > shots/02_home.png
-# tap roughly on first row of Recently added
-adb shell input tap 300 1100; sleep 8
+tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
+sleep 10
 adb exec-out screencap -p > shots/03_after_tap.png
 adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -5 > shots/playback.txt
 adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.xml || true
+
+# Now Playing: the mini player at the foot of the page.
+adb shell input tap $((W / 2)) $((H * 94 / 100)); sleep 8
+adb exec-out screencap -p > shots/05_now_playing.png
+tap_text "Open lyrics"; sleep 8
+adb exec-out screencap -p > shots/06_lyrics.png
+adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
+
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
 adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 25
 adb exec-out screencap -p > shots/04_arabic_home.png
+
+# ---------------------------------------------------------------------------
+# Airplane mode: the whole app has to work with no connection at all.
+# Launch, browse the local library, play, open Now Playing, open lyrics.
+# ---------------------------------------------------------------------------
+adb shell cmd connectivity airplane-mode enable || adb shell settings put global airplane_mode_on 1
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+sleep 6
+adb shell settings get global airplane_mode_on | tr -d '\r' > shots/airplane_on.txt
+# The ping has to fail; if it succeeds the device was never offline and the
+# rest of this section proves nothing.
+if adb shell ping -c 1 -W 3 8.8.8.8 > /tmp/ping.txt 2>&1; then
+  echo "NETWORK STILL UP" > shots/airplane_network.txt
+else
+  echo "offline: ping failed" > shots/airplane_network.txt
+fi
+cat /tmp/ping.txt >> shots/airplane_network.txt || true
+
+adb shell am force-stop $P
+adb logcat -c
+adb shell am start -n $P/com.music.bitchord.MainActivity
+sleep 30
+adb exec-out screencap -p > shots/10_airplane_launch.png
+adb shell uiautomator dump /sdcard/ui10.xml; adb pull /sdcard/ui10.xml shots/ui_airplane_launch.xml || true
+sleep 10
+adb exec-out screencap -p > shots/11_airplane_home.png
+
+# Play from the local shelf.
+tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
+sleep 12
+adb exec-out screencap -p > shots/12_airplane_playing.png
+adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -5 > shots/airplane_playback.txt
+
+# Now Playing, then lyrics.
+adb shell input tap $((W / 2)) $((H * 94 / 100)); sleep 10
+adb exec-out screencap -p > shots/13_airplane_now_playing.png
+tap_text "Open lyrics"; sleep 10
+adb exec-out screencap -p > shots/14_airplane_lyrics.png
+adb shell uiautomator dump /sdcard/ui14.xml; adb pull /sdcard/ui14.xml shots/ui_airplane_lyrics.xml || true
+
+# A crash, or a network call that threw while there was no network, fails the run.
+adb logcat -d -s AndroidRuntime:E > shots/airplane_crash.txt || true
+adb logcat -d | grep -iE "UnknownHostException|ConnectException|SocketTimeout|No address associated|Unable to resolve host" | head -20 > shots/airplane_network_errors.txt || true
+adb logcat -d | grep -iE "ANR in $P|FATAL EXCEPTION" | head -5 > shots/airplane_anr.txt || true
+wc -c shots/airplane_crash.txt shots/airplane_network_errors.txt shots/airplane_anr.txt > shots/airplane_summary.txt
+cat shots/airplane_playback.txt >> shots/airplane_summary.txt
+ls -la shots

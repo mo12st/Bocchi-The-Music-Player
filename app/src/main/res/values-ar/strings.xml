@@ -1302,15 +1302,15 @@
     <string name="saved_on_this_device">محفوظ على الجهاز ده</string>
     <string name="spotify_import_empty_playlist">مفيش أغاني في القائمة دي</string>
     <string name="spotify_library_subtitle">قوائم Spotify بتاعتك</string>
-    <string name="onboarding_title">ملايين الأغاني، اسمعها على بوتشي</string>
+    <string name="onboarding_title">موسيقاك، على موبايلك</string>
     <string name="onboarding_name_prompt">نناديك بإيه؟</string>
     <string name="onboarding_name_hint">اسمك</string>
-    <string name="onboarding_name_footer">صحابك بيشوفوه لما تسمعوا مع بعض. تقدر تغيّره بعدين من الإعدادات.</string>
+    <string name="onboarding_name_footer">الاسم ده جوه التطبيق بس. تقدر تغيره من الإعدادات.</string>
     <string name="onboarding_next">التالي</string>
     <string name="onboarding_connect_title">وصّل حساب YouTube بتاعك</string>
-    <string name="onboarding_connect_body">هات مكتبتك وقوائمك وميكساتك معاك، وابدأ جلسة سمع مع صحابك.</string>
+    <string name="onboarding_connect_body">سجّل دخول عشان تجيب مكتبتك وقوائم التشغيل من يوتيوب ميوزيك. أو تخطّى: ملفاتك بتشتغل من غير حساب ومن غير إنترنت.</string>
     <string name="onboarding_sign_in_google">سجّل دخول بجوجل</string>
-    <string name="onboarding_skip_sign_in">تخطّى تسجيل الدخول</string>
+    <string name="onboarding_skip_sign_in">تخطّى، هشغّل ملفاتي</string>
     <string name="onboarding_back">رجوع</string>
     <string name="song_info">معلومات الأغنية</string>
     <string name="song_info_album">الألبوم</string>
@@ -1506,4 +1506,16 @@
     <string name="replay_year_summary_minutes">دقايق السماع</string>
     <string name="replay_year_mute">اكتم الستوري</string>
     <string name="replay_year_unmute">شغّل صوت الستوري</string>
+    <string name="home_local_no_permission">اسمح للوصول لموسيقاك عشان تظهر هنا</string>
+    <string name="home_local_empty">مفيش موسيقى على الموبايل لسه. حط أغانيك في فولدر Music وهتظهر هنا.</string>
+    <string name="home_local_recent">اتضافت قريب</string>
+    <string name="home_local_recent_sub">أحدث حاجة على موبايلك</string>
+    <string name="home_local_all">موسيقاك</string>
+    <string name="home_local_all_sub">دوس تشغّل</string>
+    <string name="home_youtube_signed_out">سجّل دخول يوتيوب ميوزيك عشان تشوف الواجهة دي. ملفاتك موجودة في «المحلي» وبتشتغل من غير حساب.</string>
+    <string name="home_spotify_signed_out">سجّل دخول سبوتيفاي عشان تشوف قوائم التشغيل. سبوتيفاي مش بيسمح بالتشغيل في تطبيقات تانية، فبوتشي بيجيب تراكاتك من ملفاتك ومن يوتيوب ميوزيك.</string>
+    <string name="home_spotify_unreachable">مش قادرين نوصل لسبوتيفاي. الموسيقى المحلية شغالة من غير إنترنت.</string>
+    <string name="home_spotify_empty">مفيش قوائم تشغيل على حساب سبوتيفاي ده.</string>
+    <string name="home_spotify_shelf">قوائم التشغيل على سبوتيفاي</string>
+    <string name="home_spotify_note">تصفح بس. سبوتيفاي مش بيسمح بالتشغيل هنا</string>
 </resources>

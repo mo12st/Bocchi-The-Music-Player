@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_greeting">موسيقتك، على موبايلك</string>
+    <string name="home_source_local">المحلي</string>
+    <string name="home_source_spotify">سبوتيفاي</string>
+    <string name="home_source_youtube">يوتيوب ميوزيك</string>
 </resources>

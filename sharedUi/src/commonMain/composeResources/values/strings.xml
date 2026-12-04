@@ -293,4 +293,7 @@
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
     <string name="brand_name" translatable="false">Bocchi</string>
     <string name="home_greeting">Your music, on your phone</string>
+    <string name="home_source_local">Local</string>
+    <string name="home_source_spotify">Spotify</string>
+    <string name="home_source_youtube">YouTube Music</string>
 </resources>
