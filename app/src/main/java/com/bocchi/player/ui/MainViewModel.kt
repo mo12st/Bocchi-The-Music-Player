@@ -2217,29 +2217,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videoId = null,
             browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
         )
-        // The reliable layer first: recently played and top tracks from the
-        // public API, offered only when the account answers for them.
-        val apiCards = if (runCatching { SpotifyLibrary.apiLists() }.getOrDefault(false)) {
-            listOf(
-                com.bocchi.player.data.spotify.SpotifyPlaylist(
-                    SpotifyLibrary.RECENT_ID, text(R.string.home_local_played), null, null,
-                ),
-                com.bocchi.player.data.spotify.SpotifyPlaylist(
-                    SpotifyLibrary.TOP_ID, text(R.string.home_spotify_top), null, null,
-                ),
-            )
-        } else {
-            emptyList()
-        }
+        // The account's own playlists, drawn at once so the page is never
+        // waiting on the feed below it. Recently played comes back inside that
+        // feed as one of Spotify's own sections.
         val base = HomeShelf(
             text(R.string.home_spotify_shelf),
-            (apiCards + playlists).map(::card),
+            playlists.map(::card),
             text(R.string.home_spotify_note),
         )
         onBase(listOf(base))
-        val country = java.util.Locale.getDefault().country.ifBlank { "US" }
         val sections = runCatching {
-            SpotifyLibrary.home(java.util.TimeZone.getDefault().id, country)
+            SpotifyLibrary.home(java.util.TimeZone.getDefault().id)
         }.getOrDefault(emptyList())
         return listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) }
     }

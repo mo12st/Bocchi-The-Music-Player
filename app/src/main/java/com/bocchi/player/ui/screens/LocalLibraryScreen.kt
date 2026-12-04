@@ -1,0 +1,133 @@
+package com.bocchi.player.ui.screens
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.bocchi.player.R
+import com.bocchi.player.data.model.Song
+import com.bocchi.player.data.settings.LocalMusicSort
+import com.bocchi.player.data.sortedForLibrary
+import com.bocchi.player.ui.components.MessageState
+import com.bocchi.player.ui.components.PAGE_GUTTER
+import com.bocchi.player.ui.components.SongRow
+
+/**
+ * The Library tab when the catalogue is the phone's own files.
+ *
+ * Every song on the device in one list, in the order the sort menu says. The
+ * order is the same setting a Local Music folder's top bar writes, so changing
+ * it here changes it there: one answer to "how do I like my songs sorted".
+ */
+@Composable
+fun LocalLibraryScreen(
+    songs: List<Song>,
+    sort: LocalMusicSort,
+    onSortChange: (LocalMusicSort) -> Unit,
+    listState: LazyListState,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    onSongClick: (List<Song>, Int) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    /** What a row's ⋮ does, when it should differ from holding the row. */
+    onSongMore: ((Song) -> Unit)? = null,
+    /** The way into the folders page: artists, albums, playlists and directories. */
+    onOpenFolders: (() -> Unit)? = null,
+) {
+    val sorted = remember(songs, sort) { songs.sortedForLibrary(sort) }
+    Column(modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER - 4.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = pluralStringResource(R.plurals.song_count_plural, sorted.size, sorted.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            if (onOpenFolders != null) {
+                TextButton(onClick = onOpenFolders) {
+                    Icon(
+                        Icons.Rounded.Folder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.local_music), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            var pickSort by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { pickSort = true }) {
+                    Icon(
+                        Icons.Rounded.Sort,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(sort.localizedLabel(), style = MaterialTheme.typography.labelLarge)
+                }
+                DropdownMenu(expanded = pickSort, onDismissRequest = { pickSort = false }) {
+                    LocalMusicSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.localizedLabel()) },
+                            onClick = {
+                                pickSort = false
+                                onSortChange(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (sorted.isEmpty()) {
+            MessageState(stringResource(R.string.home_local_empty))
+        } else {
+            LazyColumn(state = listState, contentPadding = contentPadding) {
+                itemsIndexed(sorted, key = { _, song -> song.videoId }) { index, song ->
+                    SongRow(
+                        song = song,
+                        onClick = { onSongClick(sorted, index) },
+                        onLongPress = { onSongLongPress(song) },
+                        onMore = onSongMore?.let { more -> { more(song) } },
+                        isCurrent = currentSong?.videoId == song.videoId,
+                        isPlaying = isPlaying && currentSong?.videoId == song.videoId,
+                    )
+                }
+            }
+        }
+    }
+}

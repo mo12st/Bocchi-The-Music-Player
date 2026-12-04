@@ -249,19 +249,21 @@ object SpotifyLibrary {
         }
 
     /** Spotify's own home as shelves of playlists; empty when the query is refused, never an error. */
-    suspend fun home(timeZone: String, country: String): List<SpotifyShelf> = withContext(Dispatchers.IO) {
+    suspend fun home(timeZone: String): List<SpotifyShelf> = withContext(Dispatchers.IO) {
         runCatching {
-            val headers = authHeaders()
-            // The web player sends its own token here as well; psst does the same.
-            val session = headers["Authorization"].orEmpty().removePrefix("Bearer ")
+            // The variables are exactly the ones the web player sends. It rejects
+            // the query outright without `homeEndUserIntegration`, which is what
+            // made every attempt come back empty before.
             val variables = buildJsonObject {
+                put("includeHomeChapterVideoCards", false)
+                put("homeEndUserIntegration", "INTEGRATION_WEB_PLAYER")
                 put("timeZone", timeZone)
-                put("sp_t", session)
-                put("country", country)
+                put("sp_t", "")
                 put("facet", null as String?)
                 put("sectionItemsLimit", 10)
+                put("includeEpisodeContentRatingsV2", true)
             }
-            val root = gql("home", HOME, variables, headers)
+            val root = gql("home", HOME, variables, authHeaders())
             parseHome(root)
         }.getOrDefault(emptyList())
     }

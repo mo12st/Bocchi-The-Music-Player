@@ -359,6 +359,7 @@ import com.bocchi.player.ui.screens.ExploreScreen
 import com.bocchi.player.ui.screens.LocalFolder
 import com.bocchi.player.ui.screens.LocalFolderState
 import com.bocchi.player.ui.screens.LocalFolderTab
+import com.bocchi.player.ui.screens.LocalLibraryScreen
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -3969,32 +3970,67 @@ private fun BocchiApp(
                             // songs, artists and albums — sortable, and nothing
                             // here asks anyone to sign in.
                             else -> if (homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) {
+                                // The phone's own files: every song in one list,
+                                // in whatever order the sort menu says. Nothing
+                                // here asks anyone to sign in.
                                 val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
-                                val localViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
-                                LocalFolder(
-                                    state = localFolderStates.getOrPut("library:local") { LocalFolderState().also { it.tab = LocalFolderTab.PLAYLISTS } },
+                                var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+                                LaunchedEffect(mediaGranted) {
+                                    if (mediaGranted) {
+                                        localSongs = runCatching {
+                                            LocalMediaRepository.getLocalMusicEnriched(context)
+                                        }.getOrDefault(emptyList())
+                                    }
+                                }
+                                LocalLibraryScreen(
+                                    songs = localSongs,
                                     sort = localSort,
-                                    viewType = localViewType,
-                                    onOpenGroup = viewModel::openLocalGroup,
-                                    onGroupLongPress = { group ->
-                                        openBrowseMenu(
-                                            BrowseTarget(
-                                                browseId = group.browseId,
-                                                title = group.title,
-                                                subtitle = group.subtitle,
-                                                thumbnailUrl = group.thumbnailUrl,
-                                                type = group.type,
-                                                songs = group.songs,
-                                                downloadId = group.downloadId,
+                                    onSortChange = AppSettings::setLocalMusicSort,
+                                    listState = rememberLazyListState(),
+                                    currentSong = player.song,
+                                    isPlaying = player.isPlaying,
+                                    onSongClick = { list, index ->
+                                        playFrom(
+                                            list,
+                                            index,
+                                            QueueSource(
+                                                context.getString(R.string.local_music),
+                                                PlaybackSourceType.BROWSE,
+                                                "local:all",
                                             ),
                                         )
                                     },
-                                    // The whole device, not just the three
-                                    // readings: playlists and the folders his
-                                    // files actually sit in belong here too.
-                                    tabs = LocalFolderTab.DEVICE,
-                                    playlists = offlinePlaylistGroups,
-                                    onCreatePlaylist = { creatingOfflinePlaylist = true },
+                                    onSongLongPress = { openSongMenu(it) },
+                                    onOpenFolders = {
+                                        onLibraryItemClick(
+                                            ShelfItem(
+                                                title = context.getString(R.string.local_music),
+                                                subtitle = context.getString(R.string.audio_files_on_device),
+                                                thumbnailUrl = null,
+                                                videoId = null,
+                                                browseId = "local:all",
+                                            ),
+                                        )
+                                    },
+                                    contentPadding = listPadding,
+                                )
+                            } else if (homeSource == HOME_SOURCE_SPOTIFY) {
+                                // Spotify's own library: Liked Songs and the
+                                // account's playlists, the same screen the
+                                // Spotify route opens.
+                                SpotifyLibraryScreen(
+                                    onOpenPlaylist = { playlist ->
+                                        viewModel.openDetail(
+                                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                            title = playlist.name,
+                                            subtitle = playlist.owner ?: context.getString(R.string.spotify),
+                                            thumbnailUrl = playlist.imageUrl,
+                                            type = BrowseType.PLAYLIST,
+                                        )
+                                    },
+                                    onOpenLogin = { showSpotifyLogin = true },
+                                    onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                                    contentPadding = listPadding,
                                 )
                             } else LibraryScreen(
                                 signedIn = signedIn,
