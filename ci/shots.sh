@@ -151,11 +151,22 @@ adb shell uiautomator dump /sdcard/ui10.xml; adb pull /sdcard/ui10.xml shots/ui_
 sleep 10
 adb exec-out screencap -p > shots/11_airplane_home.png
 
-# Play from the local shelf.
-tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
-sleep 12
+# Play from the local shelf, and prove it: tap the row by its text, then wait
+# for the session to report PLAYING. A tap that lands and a tap that misses
+# look identical in a screenshot, so the state is the test.
+: > shots/airplane_playback.txt
+PLAYING=0
+for attempt in 1 2 3; do
+  tap_text "Afterglow" || tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
+  for i in $(seq 1 6); do
+    sleep 3
+    adb shell dumpsys media_session | grep -E "state=PlaybackState" | head -3 >> shots/airplane_playback.txt
+    if adb shell dumpsys media_session | grep -q "state=3\|state=PLAYING"; then PLAYING=1; break 2; fi
+  done
+done
+echo "playing=$PLAYING" >> shots/airplane_playback.txt
+sleep 3
 adb exec-out screencap -p > shots/12_airplane_playing.png
-adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -5 > shots/airplane_playback.txt
 
 # Now Playing, then lyrics.
 adb shell input tap $((W / 2)) $((H * 94 / 100)); sleep 10
