@@ -1575,7 +1575,7 @@
     <string name="lyrics_src_detail_simp">Matched on the video, so never the wrong edit</string>
     <string name="lyrics_src_detail_unison">Contributed by listeners, so it has what nobody licensed</string>
     <string name="lyrics_src_detail_transcript">Timed captions matched to the exact playing video</string>
-    <string name="lyrics_src_detail_ytm">Timed lyrics from the playing video's Lyrics tab</string>
+    <string name="lyrics_src_detail_ytm">Timed lyrics from the playing video\'s Lyrics tab</string>
     <string name="lyrics_src_detail_megalobiz">Community-made, whole-line LRC</string>
     <string name="lyrics_src_detail_kugou">Whole lines, strong outside the English catalogue</string>
     <string name="lyrics_src_detail_lrclib">Whole lines only, and always up</string>
