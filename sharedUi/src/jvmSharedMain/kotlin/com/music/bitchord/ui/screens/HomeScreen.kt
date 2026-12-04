@@ -354,7 +354,10 @@ private fun RecentShelf(
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
-            val columnWidth = trackColumnWidth(maxWidth)
+            // One column fills the page. The grid width left a sliver of the
+            // next column's artwork at the edge, which reads as a layout
+            // overflow rather than as a page waiting to be swiped to.
+            val columnWidth = maxWidth - PAGE_GUTTER * 2
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
