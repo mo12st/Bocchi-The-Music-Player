@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -425,6 +426,11 @@ private fun BottomBarItem(
             style = tabLabelStyle(),
             color = tint,
             maxLines = 1,
+            // Measured against the tab rather than against its own content:
+            // "Library" was cut mid-word by the pill's edge, which reads as a
+            // broken label rather than a long one.
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
     }
