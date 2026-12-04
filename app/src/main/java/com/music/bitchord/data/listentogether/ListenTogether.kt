@@ -583,6 +583,13 @@ object ListenTogether {
     }
 
     fun refreshServerHealth(showChecking: Boolean = false) {
+        // Listen Together is off unless the listener turns it on, and probing a
+        // party server from a phone that never will is a request nobody asked
+        // for — the first thing the app did on a plane was look one up. The
+        // party's own screens call this with showChecking when it is opened.
+        if (!showChecking && !com.music.bitchord.data.settings.AppSettings.showListenTogetherButton.value) {
+            return
+        }
         val now = clock.nowMs()
         if (!showChecking && now - lastHealthProbeMs < HEALTH_MIN_GAP_MS) return
         lastHealthProbeMs = now
