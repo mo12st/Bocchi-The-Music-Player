@@ -22,7 +22,7 @@ jobs:
           ./gradlew :app:assembleProdDebug --no-daemon --stacktrace
       - name: Make test music
         run: |
-          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -version | head -1
           bash ci/make_music.sh
       - name: Emulator screenshots
         uses: reactivecircus/android-emulator-runner@v2

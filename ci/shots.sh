@@ -17,7 +17,7 @@ done
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
 sleep 10
 adb shell am start -n $P/com.music.bitchord.MainActivity
-sleep 20
+sleep 25
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
 sleep 15
@@ -28,3 +28,6 @@ adb exec-out screencap -p > shots/03_after_tap.png
 adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -5 > shots/playback.txt
 adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.xml || true
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
+adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
+adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 25
+adb exec-out screencap -p > shots/04_arabic_home.png
