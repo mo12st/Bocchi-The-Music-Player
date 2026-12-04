@@ -170,11 +170,11 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
-/** Cairo (SIL OFL), Arabic glyphs only, used for Arabic text on the same scale as the Latin family. */
+/** Cairo (SIL OFL), full font (Arabic and Latin), used for all text on the same scale as the Latin family. */
 @androidx.compose.ui.text.ExperimentalTextApi
 private val CairoFamily = FontFamily(
     listOf(400, 500, 600, 700, 800).map { w ->
-        Font(R.font.cairo_arabic, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+        Font(R.font.cairo, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     },
 )
 

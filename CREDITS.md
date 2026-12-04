@@ -8,4 +8,4 @@ files and in `LICENSE`.
 `aria/` holds the source of Aria (`mo12st/Aria`), the earlier app by the same author as
 Bocchi. It is kept for reference and for porting features, and is not part of the build.
 
-Fonts: Inter and Cairo (SIL OFL 1.1, Arabic subset, licence in docs/licenses/Cairo-OFL.txt). Icons: Material Icons (Apache 2.0).
+Fonts: Inter and Cairo (SIL OFL 1.1, licence in docs/licenses/Cairo-OFL.txt). Icons: Material Icons (Apache 2.0).
