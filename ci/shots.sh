@@ -100,6 +100,16 @@ adb exec-out screencap -p > shots/07_translated.png
 adb shell uiautomator dump /sdcard/ui4.xml; adb pull /sdcard/ui4.xml shots/ui_translated.xml || true
 adb logcat -d | grep -iE "LyricsTranslation|OkHttp|HTTP" | tail -40 > shots/translation_log.txt || true
 
+# The sound sheet, from the chip beside 8D in the middle of the player.
+adb shell input keyevent 4
+sleep 2
+tap_text "Sound" || true
+sleep 4
+adb exec-out screencap -p > shots/08_sound_sheet.png
+adb shell uiautomator dump /sdcard/ui5.xml; adb pull /sdcard/ui5.xml shots/ui_sound_sheet.xml || true
+adb shell input keyevent 4
+sleep 2
+
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
 adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 25
