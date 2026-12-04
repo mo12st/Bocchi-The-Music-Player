@@ -17,6 +17,17 @@ done
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
 sleep 10
 
+# Does the tag survive the copy onto the device? Hash the file on the runner
+# and on the phone, and print the phone's copy's tags.
+{
+  for f in music/8.mp3; do
+    echo "runner  $(sha256sum $f | cut -d' ' -f1)"
+    adb pull /sdcard/Music/$(basename $f) /tmp/devcopy.mp3 >/dev/null 2>&1
+    echo "device  $(sha256sum /tmp/devcopy.mp3 | cut -d' ' -f1)"
+    ffprobe -v error -show_entries format_tags=title,lyrics -of default=nw=1 /tmp/devcopy.mp3 2>&1 | head -6
+  done
+} > shots/fixture_check.txt 2>&1 || true
+
 # Screen geometry, so every tap below is a fraction of the device rather than a
 # number that only fits one emulator image.
 SIZE=$(adb shell wm size | tr -d '\r' | sed 's/.*: //')
@@ -182,8 +193,6 @@ sleep 2
 # clear the mini player and the tab bar, which is what "the card labels are cut
 # off" was about. Scrolled back afterwards so the Arabic pass starts where it
 # always did.
-adb shell input keyevent 4
-sleep 2
 tap_text "Home" || true
 sleep 3
 for i in $(seq 1 10); do adb shell input swipe $((W/2)) $((H*62/100)) $((W/2)) $((H*22/100)) 200; sleep 1; done
