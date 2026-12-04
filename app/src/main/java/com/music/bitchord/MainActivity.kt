@@ -3886,7 +3886,36 @@ private fun BitChordApp(
                                 pullState = mixesPull,
                                 contentPadding = listPadding,
                             )
-                            else -> LibraryScreen(
+                            // Local is a local player, all the way down: with
+                            // Local picked, the Library tab is the device's own
+                            // songs, artists and albums — sortable, and nothing
+                            // here asks anyone to sign in.
+                            else -> if (homeSource == HOME_SOURCE_LOCAL) {
+                                val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
+                                val localViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
+                                LocalFolder(
+                                    state = localFolderStates.getOrPut("library:local") { LocalFolderState() },
+                                    sort = localSort,
+                                    viewType = localViewType,
+                                    onOpenGroup = viewModel::openLocalGroup,
+                                    onGroupLongPress = { group ->
+                                        openBrowseMenu(
+                                            BrowseTarget(
+                                                browseId = group.browseId,
+                                                title = group.title,
+                                                subtitle = group.subtitle,
+                                                thumbnailUrl = group.thumbnailUrl,
+                                                type = group.type,
+                                                songs = group.songs,
+                                                downloadId = group.downloadId,
+                                            ),
+                                        )
+                                    },
+                                    tabs = LocalFolderTab.BASIC,
+                                    playlists = offlinePlaylistGroups,
+                                    onCreatePlaylist = { creatingOfflinePlaylist = true },
+                                )
+                            } else LibraryScreen(
                                 signedIn = signedIn,
                                 state = libraryState,
                                 listState = libraryListState,
