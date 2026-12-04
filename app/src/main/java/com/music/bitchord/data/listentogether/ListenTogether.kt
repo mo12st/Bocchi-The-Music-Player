@@ -366,10 +366,7 @@ object ListenTogether {
      * The default party server this build ships pointed at, from `LISTEN_TOGETHER_SERVER`
      * in `local.properties` or build environment.
      */
-    val defaultServer: String = when (val res = parseAndNormalizeServerUrl(BuildConfig.LISTEN_TOGETHER_SERVER)) {
-        is ServerUrlValidationResult.Valid -> res.normalizedUrl
-        is ServerUrlValidationResult.Invalid -> error("Invalid BuildConfig.LISTEN_TOGETHER_SERVER: ${BuildConfig.LISTEN_TOGETHER_SERVER}")
-    }
+    val defaultServer: String = BuildConfig.LISTEN_TOGETHER_SERVER.trim()
 
     /**
      * The dynamic server currently determined to be healthy and available for IDLE operations.
@@ -587,6 +584,7 @@ object ListenTogether {
         // party server from a phone that never will is a request nobody asked
         // for — the first thing the app did on a plane was look one up. The
         // party's own screens call this with showChecking when it is opened.
+        if (defaultServer.isBlank() && _customServer.value.isBlank()) return
         if (!showChecking && !com.music.bitchord.data.settings.AppSettings.showListenTogetherButton.value) {
             return
         }
@@ -698,6 +696,8 @@ object ListenTogether {
     private var socketJob: Job? = null
 
     fun init(context: Context) {
+        // Bocchi ships no party server. With no address configured nothing here starts.
+        if (BuildConfig.LISTEN_TOGETHER_SERVER.isBlank()) return
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
