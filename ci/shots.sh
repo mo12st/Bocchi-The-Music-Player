@@ -137,7 +137,7 @@ grep -c "Welcome\|Skip\|Get started" shots/ui_real_first_launch.xml > shots/real
 adb logcat -d > shots/real_first_launch_full_logcat.txt 2>&1
 adb shell dumpsys activity exit-info $P > shots/real_first_launch_exit_info.txt 2>&1 || true
 adb shell run-as $P cat files/startup.log > shots/real_first_launch_startup_log.txt 2>&1 || true
-if ! head -1 shots/real_first_launch.txt | grep -q "alive=1"; then echo "REAL FIRST LAUNCH DIED (stopping early, artifacts saved)"; exit 1; fi
+if ! grep -qx "alive=1" shots/real_first_launch.txt; then echo "REAL FIRST LAUNCH DIED (stopping early, artifacts saved)"; exit 1; fi
 adb logcat -c
 
 mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
@@ -327,4 +327,4 @@ adb exec-out screencap -p > shots/02f_source_spotify.png
 ls -la shots
 
 # Fail the run if the real first launch died, after every artifact is written.
-head -1 shots/real_first_launch.txt | grep -q "alive=1" || { echo "REAL FIRST LAUNCH DIED"; exit 1; }
+grep -qx "alive=1" shots/real_first_launch.txt || { echo "REAL FIRST LAUNCH DIED"; exit 1; }
