@@ -3619,7 +3619,9 @@ private fun BitChordApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
-                                topPicks = topPicks,
+                                // Local is his own files, not a feed: Top Picks
+                                // and the mood cards belong to the services.
+                                topPicks = if (homeSource == HOME_SOURCE_LOCAL) null else topPicks,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
                                 // Neither shelf is drawn without its callback.

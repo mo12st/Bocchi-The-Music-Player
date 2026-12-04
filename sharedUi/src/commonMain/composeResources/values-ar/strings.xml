@@ -23,4 +23,5 @@
     <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>
     <string name="sound_chip">الصوت</string>
     <string name="home_continue_title">كمّل اللي كنت بتسمعه</string>
+    <string name="top_picks_for_you">مختاراتك</string>
 </resources>
