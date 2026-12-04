@@ -1398,7 +1398,6 @@ private fun BocchiApp(
             BottomTab(exploreLabel, BocchiIcons.TabExplore),
             BottomTab(radioLabel, BocchiIcons.TabRadio),
             BottomTab(libraryLabel, BocchiIcons.TabLibrary),
-            BottomTab(searchLabel, BocchiIcons.TabSearch),
         )
     }
 
@@ -3009,6 +3008,7 @@ private fun BocchiApp(
         BackHandler(enabled = replayDrawable && replayStory != null && !showReplayShare) { replayStory = null }
         BackHandler(enabled = replayDrawable && showReplayShare) { showReplayShare = false }
         BackHandler(enabled = showUpdateDialog) { showUpdateDialog = false }
+        BackHandler(enabled = selectedTab == TAB_SEARCH && route == null && detail == null) { selectedTab = TAB_EXPLORE }
         BackHandler(enabled = showListenBrainzLogin) { showListenBrainzLogin = false }
         BackHandler(enabled = showLastfmLogin) { showLastfmLogin = false }
         BackHandler(enabled = discordDialog != null) { discordDialog = null }
@@ -3700,16 +3700,61 @@ private fun BocchiApp(
                                     onRetry = { viewModel.openMoodGenre(category) },
                                     contentPadding = listPadding,
                                 )
-                            } ?: ExploreScreen(
-                                state = exploreState,
-                                listState = exploreListState,
-                                onCategoryClick = viewModel::openMoodGenre,
-                                onRetry = viewModel::loadExplore,
-                                refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
-                                pullState = explorePull,
-                                contentPadding = listPadding,
-                            )
+                            } ?: Column(Modifier.fillMaxSize()) {
+                                // Search lives inside Explore: this bar opens it, with the
+                                // keyboard up. Back from there returns here.
+                                androidx.compose.material3.Surface(
+                                    onClick = {
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        selectedTab = TAB_SEARCH
+                                        viewModel.onQueryChange("")
+                                        searchFocusRequested = true
+                                    },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = 20.dp,
+                                            end = 20.dp,
+                                            top = listPadding.calculateTopPadding(),
+                                            bottom = 8.dp,
+                                        ),
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            BocchiIcons.TabSearch,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            stringResource(R.string.search),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    ExploreScreen(
+                                        state = exploreState,
+                                        listState = exploreListState,
+                                        onCategoryClick = viewModel::openMoodGenre,
+                                        onRetry = viewModel::loadExplore,
+                                        refreshing = MainViewModel.Feed.EXPLORE in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
+                                        pullState = explorePull,
+                                        contentPadding = PaddingValues(
+                                            bottom = listPadding.calculateBottomPadding(),
+                                        ),
+                                    )
+                                }
+                            }
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
@@ -4496,7 +4541,7 @@ private fun BocchiApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4564,7 +4609,7 @@ private fun BocchiApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
