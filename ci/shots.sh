@@ -152,6 +152,11 @@ if ! grep -qx "alive=1" shots/real_first_launch.txt && grep -q "DEPENDENCY DIED"
   adb shell pm clear $P >/dev/null 2>&1 || true
   sleep 20
   real_first_launch
+  if grep -q "DEPENDENCY DIED" shots/real_first_launch_exit_info.txt; then
+    echo "NOT VERIFIED: the retry was also killed by Play services" | tee shots/NOT_VERIFIED.txt
+    exit 1
+  fi
+  echo "retry used: attempt 2 alive, no dependency kill in its exit info" > shots/retry_note.txt
 fi
 if ! grep -qx "alive=1" shots/real_first_launch.txt; then echo "REAL FIRST LAUNCH DIED (stopping early, artifacts saved)"; exit 1; fi
 adb logcat -c
