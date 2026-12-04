@@ -194,7 +194,16 @@ if grep -q "pref failed" shots/onboarding.txt; then
   }
   for i in $(seq 1 14); do
     if ! onboarding_showing; then echo "onboarding walk: onboarding gone at step $i" >> shots/onboarding.txt; break; fi
-    if xy=$(tap_node "Your name" 2>/dev/null); then adb shell input tap $xy; sleep 1; adb shell input text "Mostafa"; sleep 1; adb shell input keyevent 111; sleep 1; fi
+    # The name field's hint is not a node of its own: tap where the field sits
+    # (about 78% down the page), type, and let ENTER close the keyboard. Never
+    # send BACK here: on the first page it leaves the app.
+    if grep -q "What should we call you" /tmp/uiw.xml 2>/dev/null; then
+      W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
+      adb shell input tap $((W / 2)) $((H * 78 / 100)); sleep 1
+      adb shell input text "Mostafa"; sleep 1
+      adb shell input keyevent 66; sleep 1
+      echo "onboarding walk: typed name" >> shots/onboarding.txt
+    fi
     for t in "Skip, use my own" "Next" "Continue" "Get started" "Allow" "While using the app" "Done" "Not now"; do
       if tap_text "$t" >/dev/null 2>&1; then echo "onboarding walk: tapped $t" >> shots/onboarding.txt; sleep 4; break; fi
     done
