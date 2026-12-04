@@ -394,6 +394,7 @@ object EmbeddedLyrics {
         val idLength = if (major == 2) 3 else 4
         val headerLength = if (major == 2) 6 else 10
         val wanted = if (major == 2) "ULT" else "USLT"
+        val freeform = if (major == 2) "TXX" else "TXXX"
         while (at in 0..bytes.size - headerLength) {
             if (bytes[at] == 0.toByte()) break // padding
             val id = String(bytes, at, idLength, Charsets.ISO_8859_1)
@@ -406,9 +407,47 @@ object EmbeddedLyrics {
             val body = at + headerLength
             if (size <= 0 || body + size > bytes.size) break
             if (id == wanted) usltText(bytes, body, body + size)?.let { return it }
+            if (id == freeform) txxxLyrics(bytes, body, body + size)?.let { return it }
             at = body + size
         }
         return null
+    }
+
+    /**
+     * The words in a `TXXX` frame whose description names a lyrics field.
+     *
+     * This is how ffmpeg, and every download pipeline built on it, writes
+     * lyrics: `-metadata lyrics=` lands in a freeform frame described "USLT"
+     * with the words as its value, not in a real `USLT` frame. Other players
+     * read the same value back, so a file tagged that way does have lyrics in
+     * it. A reader that only knew the `USLT` frame id called such a file empty,
+     * and the player said "No lyrics for this track" over words that were
+     * right there.
+     *
+     * The description is the discriminator: `TXXX` carries any custom field at
+     * all, so an unmatched description is somebody else's tag, not lyrics.
+     */
+    private fun txxxLyrics(bytes: ByteArray, from: Int, until: Int): String? {
+        if (until - from < 2) return null
+        val charset = when (bytes[from].toInt()) {
+            0 -> Charsets.ISO_8859_1
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
+        }
+        val wide = charset == Charsets.UTF_16 || charset == Charsets.UTF_16BE
+        var at = from + 1
+        val descStart = at
+        while (at < until) {
+            if (!wide && bytes[at] == 0.toByte()) break
+            if (wide && at + 1 < until && bytes[at] == 0.toByte() && bytes[at + 1] == 0.toByte()) break
+            at += if (wide) 2 else 1
+        }
+        val description = String(bytes, descStart, at - descStart, charset).trim().uppercase()
+        at += if (wide) 2 else 1
+        if (at >= until || description !in LYRICS_DESCRIPTIONS) return null
+        return String(bytes, at, until - at, charset).trimEnd('\u0000').takeIf { it.isNotBlank() }
     }
 
     /** encoding, three-letter language, a terminated description, then the lyrics. */
@@ -486,6 +525,7 @@ object EmbeddedLyrics {
     private const val FLAC_VORBIS_COMMENT = 4
     private val FLAC_MAGIC = "fLaC".toByteArray(Charsets.US_ASCII)
     private val ID3_MAGIC = "ID3".toByteArray(Charsets.US_ASCII)
+    private val LYRICS_DESCRIPTIONS = setOf("USLT", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "LYRIC")
     private val LRC_ID_TAG = Regex("""\[[A-Za-z#]+:[^\]]*]""")
     private val MATROSKA_MAGIC = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
     private val DATA_ATOM = "data".toByteArray(Charsets.ISO_8859_1)

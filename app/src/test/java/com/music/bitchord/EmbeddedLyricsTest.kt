@@ -46,6 +46,19 @@ class EmbeddedLyricsTest {
         return tag + byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00) // an MPEG frame header after it
     }
 
+    /** An ID3v2.3 tag holding one TXXX frame, as ffmpeg writes `-metadata lyrics=`. */
+    private fun id3Txxx(description: String, lyrics: String, encoding: Int = 0): ByteArray {
+        val charset = when (encoding) { 1 -> Charsets.UTF_16; 3 -> Charsets.UTF_8; else -> Charsets.ISO_8859_1 }
+        val terminator = if (encoding == 1) byteArrayOf(0, 0) else byteArrayOf(0)
+        val frameBody = byteArrayOf(encoding.toByte()) + description.toByteArray(charset) + terminator +
+            lyrics.toByteArray(charset)
+        val size = frameBody.size
+        val frameSize = byteArrayOf((size ushr 24).toByte(), (size ushr 16).toByte(), (size ushr 8).toByte(), size.toByte())
+        val frame = "TXXX".toByteArray() + frameSize + byteArrayOf(0, 0) + frameBody
+        return byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0) +
+            syncsafe(frame.size + 16) + frame + ByteArray(16)
+    }
+
     private fun syncsafe(v: Int) = byteArrayOf(
         ((v ushr 21) and 0x7F).toByte(), ((v ushr 14) and 0x7F).toByte(), ((v ushr 7) and 0x7F).toByte(), (v and 0x7F).toByte(),
     )
@@ -55,6 +68,16 @@ class EmbeddedLyricsTest {
         assertEquals(lrc, EmbeddedLyrics.fromBytes(id3(major = 3, encoding = 0, lyrics = lrc)))
         assertEquals(lrc, EmbeddedLyrics.fromBytes(id3(major = 4, encoding = 3, lyrics = lrc, description = "desc")))
         assertEquals("слова песни", EmbeddedLyrics.fromBytes(id3(major = 3, encoding = 1, lyrics = "слова песни")))
+    }
+
+    @Test
+    fun `lyrics in a TXXX frame, as ffmpeg writes them, are read`() {
+        // ffmpeg puts `-metadata lyrics=` in a freeform TXXX frame described
+        // "USLT", not in a real USLT frame. A file tagged that way has its
+        // words in it and every other player shows them.
+        assertEquals(lrc, EmbeddedLyrics.fromBytes(id3Txxx(description = "USLT", lyrics = lrc)))
+        assertEquals(lrc, EmbeddedLyrics.fromBytes(id3Txxx(description = "LYRICS", lyrics = lrc, encoding = 3)))
+        assertNull(EmbeddedLyrics.fromBytes(id3Txxx(description = "ARTIST", lyrics = lrc)))
     }
 
     @Test

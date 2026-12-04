@@ -155,6 +155,10 @@ tap_text "Lyrics" || true
 sleep 8
 adb exec-out screencap -p > shots/06_lyrics.png
 adb shell uiautomator dump /sdcard/ui_lyrics.xml; adb pull /sdcard/ui_lyrics.xml shots/ui_lyrics.xml || true
+# Which branch the lyrics screen took: the file's own words, a source, or
+# nothing at all. The reader logs the uri it could not read, so a screen that
+# says "No lyrics for this track" can be traced to the read or to the lookup.
+adb logcat -d | grep -iE "BitChord|EmbeddedLyrics|Lyrics" | tail -80 > shots/lyrics_log.txt || true
 
 # The translate disc, and what the service actually answered.
 adb logcat -c
