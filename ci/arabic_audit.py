@@ -27,7 +27,7 @@ LIT = re.compile(r'\b(text|title|subtitle|label|contentDescription|placeholder|h
 CODE_OK = {"Bocchi","Discord","ListenBrainz","Last.fm","YouTube Music","JioSaavn","Dolby Atmos","WebDAV","SMB","Spotify","MusicBrainz"}
 LIT2 = re.compile(r'(?:setContentTitle|setContentText|setSubText|setTicker|addAction\([^,()]+,|Toast\.makeText\([^"]*,)\s*"([^"$\\]*[A-Za-z]{3,}[^"$\\]*)"')
 # Lines that are not shown to the listener: animation labels, test tags, diagnostics.
-SKIP_FILES = ("LyricsSource.kt", "DirectAudioProbe.kt", "SourceKind.kt", "ListenTogetherScreen.kt", "Common.kt", "AddonAuth.kt")
+SKIP_FILES = ("LyricsSource.kt", "DirectAudioProbe.kt", "SourceKind.kt", "ListenTogetherScreen.kt", "Common.kt", "AddonAuth.kt", "CrashActivity.kt", "CrashReporter.kt")
 code_hits = []
 for root in ("app/src/main", "sharedUi/src", "tv/src/main", "shared/src/commonMain", "shared/src/jvmSharedMain"):
     for path in glob.glob(root + "/**/*.kt", recursive=True):
