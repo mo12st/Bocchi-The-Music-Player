@@ -73,6 +73,7 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.data.metadata.TrackEnrichment
 import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.Downloads
 import android.util.LruCache
@@ -1591,6 +1592,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         startSearchPipeline()
         viewModelScope.launch {
+            // A lookup landed, so the library can now name a track it could
+            // only call "Unknown Artist" a minute ago. Re-read what is on
+            // screen; the cache makes the second read the only network-free one.
+            TrackEnrichment.updated.collect {
+                if (AppSettings.homeSource.value == HOME_SOURCE_LOCAL) {
+                    loadHome()
+                    loadLibrarySongs()
+                }
+            }
+        }
+        viewModelScope.launch {
             // A finished download is a new file in the folder Local scans. The
             // list on screen was read before it existed, and nothing else in the
             // app watches the media store, so re-read here: Home when Local is
@@ -1975,7 +1987,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _home.value = UiState.Error(text(R.string.home_local_no_permission))
                 return@launch
             }
-            val songs = runCatching { LocalMediaRepository.getLocalMusic(ctx) }.getOrDefault(emptyList())
+            val songs = runCatching { LocalMediaRepository.getLocalMusicEnriched(ctx) }.getOrDefault(emptyList())
+            // Names and covers the library could not supply, asked for in the
+            // background: the page is already drawn by the time an answer comes
+            // back, and [TrackEnrichment.updated] re-reads it when one does.
+            viewModelScope.launch { runCatching { TrackEnrichment.enrichMissing(ctx, songs) } }
             if (!isCurrentHomeLoad(identity, generation)) return@launch
             _homePendingShelves.value = 0
             _homeRecentlyPlayedLoading.value = false
@@ -2570,7 +2586,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _librarySongs.value = if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
             } else {
-                runCatching { LocalMediaRepository.getLocalMusic(context) }.fold(
+                runCatching { LocalMediaRepository.getLocalMusicEnriched(context) }.fold(
                     onSuccess = { songs ->
                         if (songs.isEmpty()) UiState.Error(text(R.string.no_local_audio_found))
                         else UiState.Success(songs)

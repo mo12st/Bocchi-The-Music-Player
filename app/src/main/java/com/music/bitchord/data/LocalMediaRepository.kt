@@ -15,6 +15,7 @@ import com.music.bitchord.data.DebugLog as Log
 import androidx.core.content.ContextCompat
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.metadata.TrackEnrichment
 import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.Downloads
 import kotlinx.coroutines.Dispatchers
@@ -350,6 +351,15 @@ object LocalMediaRepository {
      * permission is missing — are kept: hiding a track because it couldn't be
      * looked at would empty a playlist over a permission prompt.
      */
+    /**
+     * The device's library with whatever MusicBrainz and the Cover Art Archive
+     * have already said about it. A pure cache read on top of [getLocalMusic],
+     * so it costs nothing offline; fetching is [TrackEnrichment.enrichMissing]'s
+     * job, on its own schedule.
+     */
+    suspend fun getLocalMusicEnriched(context: Context): List<Song> =
+        TrackEnrichment.applyCached(context, getLocalMusic(context))
+
     suspend fun present(context: Context, songs: List<Song>): List<Song> = withContext(Dispatchers.IO) {
         val mediaIds = songs.mapNotNull { it.localUri?.mediaStoreAudioId() }
         val existing = HashSet<Long>()

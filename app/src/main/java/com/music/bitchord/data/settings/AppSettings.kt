@@ -768,6 +768,14 @@ object AppSettings {
      * Music so the files stay somewhere the user's own file manager sees them.
      */
     val downloadFolder = MutableStateFlow(DEFAULT_DOWNLOAD_FOLDER)
+
+    /**
+     * Whether Local may fill in what a file's own tags did not say, from
+     * MusicBrainz and the Cover Art Archive. On by default: a library of
+     * "Unknown Artist" rows with grey squares is the thing this fixes, and the
+     * lookup never touches the files themselves.
+     */
+    val enrichLocalTags = MutableStateFlow(true)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val localMusicViewType = MutableStateFlow(LibraryViewType.LIST)
     val downloadedMusicViewType = MutableStateFlow(LibraryViewType.LIST)
@@ -1231,6 +1239,7 @@ object AppSettings {
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
+        enrichLocalTags.value = prefs.getBoolean(KEY_ENRICH_LOCAL_TAGS, true)
         downloadFolder.value = prefs.getString(KEY_DOWNLOAD_FOLDER, DEFAULT_DOWNLOAD_FOLDER)
             ?.takeIf { it.isNotBlank() } ?: DEFAULT_DOWNLOAD_FOLDER
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
@@ -2192,6 +2201,11 @@ object AppSettings {
      * cleaned rather than rejected: the field takes a name, and a slash or a
      * `..` in it would either fail the write or escape Music entirely.
      */
+    fun setEnrichLocalTags(value: Boolean) {
+        enrichLocalTags.value = value
+        prefs.edit().putBoolean(KEY_ENRICH_LOCAL_TAGS, value).apply()
+    }
+
     fun setDownloadFolder(raw: String) {
         val clean = cleanDownloadFolder(raw)
         if (downloadFolder.value == clean) return
@@ -2605,6 +2619,7 @@ object AppSettings {
     /** The folder downloads land in when nothing else has been chosen. */
     const val DEFAULT_DOWNLOAD_FOLDER = "Bocchi"
     private const val KEY_DOWNLOAD_FOLDER = "download_folder"
+    private const val KEY_ENRICH_LOCAL_TAGS = "enrich_local_tags"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"

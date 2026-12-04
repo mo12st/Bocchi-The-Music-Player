@@ -1547,4 +1547,6 @@
     <string name="download_folder">فولدر التنزيل</string>
     <string name="download_folder_hint">اسم الفولدر</string>
     <string name="change">غيّر</string>
+    <string name="enrich_local_tags">كمّل البيانات الناقصة</string>
+    <string name="enrich_local_tags_subtitle">الفنان والألبوم وصورة الغلاف من MusicBrainz. ملفاتك مش بتتغير.</string>
 </resources>

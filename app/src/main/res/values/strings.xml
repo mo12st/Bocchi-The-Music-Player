@@ -1541,4 +1541,6 @@
     <string name="download_folder">Download folder</string>
     <string name="download_folder_hint">Folder name</string>
     <string name="change">Change</string>
+    <string name="enrich_local_tags">Fill in missing tags</string>
+    <string name="enrich_local_tags_subtitle">Artist, album and cover art from MusicBrainz. Your files are never changed.</string>
 </resources>

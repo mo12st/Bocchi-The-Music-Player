@@ -294,6 +294,7 @@ fun SettingsScreen(
     val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
     val downloadFolder by AppSettings.downloadFolder.collectAsStateWithLifecycle()
+    val enrichLocalTags by AppSettings.enrichLocalTags.collectAsStateWithLifecycle()
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
     val downloadLikedSongs by AppSettings.downloadLikedSongs.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
@@ -666,6 +667,17 @@ fun SettingsScreen(
                     subtitle = "Music/$downloadFolder",
                     value = stringResource(R.string.change),
                     onClick = { showDownloadFolderDialog = true },
+                )
+            }
+            // What a file cannot say about itself. Looked up, never written
+            // into the file, and cached, so the library reads the same offline.
+            val enrichTitle = stringResource(R.string.enrich_local_tags)
+            row(enrichTitle, "musicbrainz", "cover", "artwork", "tags", "metadata") {
+                SettingsSubRow(
+                    title = enrichTitle,
+                    checked = enrichLocalTags,
+                    onCheckedChange = AppSettings::setEnrichLocalTags,
+                    subtitle = stringResource(R.string.enrich_local_tags_subtitle),
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
