@@ -548,17 +548,22 @@ private fun HomeTitle(
                     .aspectRatio(LOGO_ASPECT),
             )
             Spacer(Modifier.width(8.dp))
-            Column {
+            Column(Modifier.weight(1f, fill = false)) {
                 Text(
                     text = stringResource(Res.string.brand_name),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Gives way first when the line is tight, so the source name
+                    // beside it is never the thing that gets split mid-word.
                     Text(
                         text = stringResource(Res.string.home_greeting),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -571,6 +576,8 @@ private fun HomeTitle(
                         text = sourceLabel,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
@@ -600,7 +607,7 @@ private fun HomeTitle(
  */
 @Composable
 private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(bottom = 10.dp)) {
         Text(
             text = stringResource(Res.string.home_continue_title),
             style = MaterialTheme.typography.labelMedium,

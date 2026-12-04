@@ -261,17 +261,28 @@ fun GlassNavBar(
                 )
             }
             val title = @Composable {
-                Text(
-                    text = tab.label,
-                    style = tabLabelStyle(),
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // The library's Tab stacks the glyph and the label
-                    // with nothing between them; the plain bar spaces
-                    // them, and this is where that gap goes.
-                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                )
+                // Five labels share one bar, so they stay at the normal text size
+                // even when the phone's font size is turned up; at 1.3x a word
+                // like "استكشف" no longer fits its tab and was cut to "ستكش..".
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density.density,
+                        fontScale = minOf(density.fontScale, 1f),
+                    ),
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = tabLabelStyle(),
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // The library's Tab stacks the glyph and the label
+                        // with nothing between them; the plain bar spaces
+                        // them, and this is where that gap goes.
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                    )
+                }
             }
             if (index == standaloneIndex) {
                 // Titled for the expanded bar, where it is the pill's last tab.

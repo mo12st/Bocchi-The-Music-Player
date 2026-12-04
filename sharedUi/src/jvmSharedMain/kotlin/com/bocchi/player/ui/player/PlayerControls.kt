@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
@@ -128,6 +129,11 @@ import com.bocchi.player.ui.graphics.fadingEdges
 import com.bocchi.player.ui.haptics.Haptic
 import com.bocchi.player.ui.haptics.rememberHaptics
 import com.bocchi.player.ui.icons.BocchiIcons
+import com.bocchi.player.sharedui.resources.eight_d_title
+import com.bocchi.player.sharedui.resources.sound_chip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.listentogether.PartyMember
@@ -240,6 +246,9 @@ internal fun PlayerScrubber(
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
+    // The seek bar runs left to right in every language, elapsed on the left and
+    // remaining on the right, like the transport row above it.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
         ThinSlider(
@@ -303,7 +312,7 @@ internal fun PlayerScrubber(
                 MixingLabel(mixPulse, Modifier.align(Alignment.Center))
             }
         }
-    }
+    }    }
 }
 
 /**
@@ -661,6 +670,9 @@ internal fun TransportRow(
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
         reduceMotion = reduceAnimation,
     )
+    // Media controls keep their left-to-right order in every language: previous on
+    // the left, next on the right, the way the arrows point.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
@@ -713,6 +725,7 @@ internal fun TransportRow(
             skipMotion = nextMotion,
         )
     }
+    }
 }
 
 /** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
@@ -730,6 +743,8 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
+    // Quiet on the left, loud on the right, in every language, like the seek bar.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -761,6 +776,7 @@ internal fun VolumeRow(
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
         )
     }
+    }
 }
 
 /**
@@ -786,11 +802,17 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    /** 8D lit in the capsule while a mode is on. */
+    eightDOn: Boolean = false,
+    onOpenEightD: () -> Unit = {},
+    onOpenSound: () -> Unit = {},
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
-    val compact = !queueOpen && !showPartyButton && !inParty
+    // The sound, 8D and output capsule is as wide as the queue one, so the glyphs
+    // either side never have to move closer in.
+    val compact = false
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Sized for the wider of the two capsules — the three-up one — whether
         // that or the output/party one is up, so the lyrics and queue glyphs
@@ -888,6 +910,9 @@ internal fun PlayerActionRow(
                     }
                 } else {
                     OutputPartyPill(
+                        eightDOn = eightDOn,
+                        onOpenEightD = onOpenEightD,
+                        onOpenSound = onOpenSound,
                         onOutput = onOpenOutput,
                         onParty = onListenTogether,
                         onOpenMembers = onOpenListenTogetherMembers,
@@ -1368,6 +1393,9 @@ private fun PillDivider() {
  */
 @Composable
 private fun OutputPartyPill(
+    eightDOn: Boolean,
+    onOpenEightD: () -> Unit,
+    onOpenSound: () -> Unit,
     onOutput: () -> Unit,
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
@@ -1376,20 +1404,24 @@ private fun OutputPartyPill(
     val badge = rememberPartyBadge()
     val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
-        BottomGlyph(
-            icon = output.icon,
-            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
+    // Sound and 8D live here, as icons, instead of as text chips under the row.
+    val partyVisible = shown || badge.inParty
+    Pill {
+        PillSegment(
+            icon = Icons.Rounded.Tune,
+            contentDescription = stringResource(Res.string.sound_chip),
+            onClick = onOpenSound,
             vibrant = true,
         )
-        return
-    }
-    Pill {
+        PillDivider()
+        PillSegment(
+            label = "8D",
+            contentDescription = stringResource(Res.string.eight_d_title),
+            onClick = onOpenEightD,
+            highlighted = eightDOn,
+            vibrant = true,
+        )
+        PillDivider()
         PillSegment(
             icon = output.icon,
             iconSize = output.size,
@@ -1397,28 +1429,21 @@ private fun OutputPartyPill(
             onClick = onOutput,
             vibrant = true,
         )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
+        if (partyVisible) {
+            PillDivider()
+            PillSegment(
+                icon = Icons.Rounded.Person,
+                iconSize = PILL_PARTY_SIZE,
+                contentDescription = if (badge.inParty) {
+                    stringResource(Res.string.listen_together_open_count, badge.members)
+                } else {
+                    stringResource(Res.string.listen_together_open)
+                },
+                onClick = if (badge.inParty) onOpenMembers else onParty,
+                highlighted = badge.inParty,
+                trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
+            )
+        }
     }
 }
 

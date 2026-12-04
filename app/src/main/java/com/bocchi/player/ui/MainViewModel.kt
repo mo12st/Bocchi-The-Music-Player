@@ -2075,8 +2075,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _home.value = UiState.Error(text(R.string.home_local_empty))
                 return@launch
             }
+            val unknownArtist = text(R.string.unknown_artist)
             fun item(s: com.bocchi.player.data.model.Song) = ShelfItem(
-                title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
+                title = s.title,
+                subtitle = if (s.artist.equals("Unknown Artist", ignoreCase = true)) unknownArtist else s.artist,
+                thumbnailUrl = s.thumbnailUrl,
                 videoId = s.videoId, browseId = null,
             )
             // What he actually played, newest first, narrowed to the files on
@@ -2129,7 +2132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 artistsToShow.take(3).forEach { (name, list) ->
                     add(
                         HomeShelf(
-                            name,
+                            if (name.equals("Unknown Artist", ignoreCase = true)) unknownArtist else name,
                             list.take(15).map(::item),
                             text(R.string.home_made_for_you),
                         ),
@@ -4186,7 +4189,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> message ?: text(R.string.something_went_wrong)
     }
 
-    private fun text(id: Int): String = getApplication<Application>().getString(id)
+    /**
+     * A string in the app's own language. The application context follows the
+     * phone's language, not the one picked inside the app (on Android 12 and
+     * older the per-app choice only reaches activities), so Home's shelf titles
+     * came out in English on an Arabic app.
+     */
+    private fun text(id: Int): String {
+        val app = getApplication<Application>()
+        val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)
+            ?: return app.getString(id)
+        val config = android.content.res.Configuration(app.resources.configuration)
+        config.setLocale(locale)
+        return app.createConfigurationContext(config).getString(id)
+    }
 }
 
 /** Waits before each retry of a page's fill-in, as the service's own loader waits. */

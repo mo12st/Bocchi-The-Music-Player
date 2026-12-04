@@ -1915,16 +1915,10 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
+            eightDOn = com.bocchi.player.data.model.EightD.isMode(eightDMode),
+            onOpenEightD = { showEightDModes = true },
+            onOpenSound = { showSoundSheet = true },
         )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
-            SoundChip(onClick = { showSoundSheet = true })
-        }
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
         // and the sleeve needs that room more than the caption does. A
@@ -4239,6 +4233,19 @@ fun NowPlayingScreen(
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
                                     val artistColor = chromeWhite(0.55f)
+                                    // The header is a fixed 60dp and holds two lines. At
+                                    // a large system font the pair outgrew it and the
+                                    // title was cut under the row above, so the type
+                                    // here stays at its normal size and long titles
+                                    // scroll instead of growing.
+                                    val headerDensity = androidx.compose.ui.platform.LocalDensity.current
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        androidx.compose.ui.platform.LocalDensity provides
+                                            androidx.compose.ui.unit.Density(
+                                                headerDensity.density,
+                                                fontScale = minOf(headerDensity.fontScale, 1f),
+                                            ),
+                                    ) {
                                     Column {
                                         MarqueeText(
                                             text = song.title,
@@ -4276,6 +4283,7 @@ fun NowPlayingScreen(
                                             startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                                             onOpenArtist = onOpenArtist,
                                         )
+                                    }
                                     }
                                 }
                             }
@@ -4358,7 +4366,10 @@ fun NowPlayingScreen(
                                     reduceMotion = lyricsTranslation.reduceMotion,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(top = HEADER_HEIGHT)
+                                        // The bottom 36dp is where the translate and
+                                        // romanize discs sit, so the words end above them
+                                        // instead of running underneath.
+                                        .padding(top = HEADER_HEIGHT, bottom = 36.dp)
                                         // Keep the prepared list measured but completely
                                         // outside hit-testing/drawing until it is needed.
                                         .offset {
