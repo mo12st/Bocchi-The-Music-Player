@@ -57,12 +57,12 @@ class JamInviteLinkTest {
     @Test
     fun `builds the custom server share URL`() {
         assertEquals(
-            "https://my-party.onrender.com/invite/ABC123",
-            JamInviteLink.url("abc123", "https://my-party.onrender.com"),
+            "https://party.example/invite/ABC123",
+            JamInviteLink.url("abc123", "https://party.example"),
         )
         assertEquals(
-            "https://my-party.onrender.com/invite/ABC123",
-            JamInviteLink.url("abc123", "https://my-party.onrender.com/"),
+            "https://party.example/invite/ABC123",
+            JamInviteLink.url("abc123", "https://party.example/"),
         )
         assertEquals(
             "https://party.invalid/invite/ABC123",
@@ -77,25 +77,25 @@ class JamInviteLinkTest {
     @Test
     fun `builds custom scheme URL`() {
         assertEquals(
-            "bitchord://party/ABC123?server=https%3A%2F%2Fmy-party.onrender.com",
-            JamInviteLink.schemeUrl("abc123", "https://my-party.onrender.com"),
+            "bocchi://party/ABC123?server=https%3A%2F%2Fparty.example",
+            JamInviteLink.schemeUrl("abc123", "https://party.example"),
         )
         assertEquals(
-            "bitchord://party/ABC123",
+            "bocchi://party/ABC123",
             JamInviteLink.schemeUrl("abc123", null),
         )
     }
 
     @Test
     fun `parses custom scheme invite with server`() {
-        val invite = JamInviteLink.parseInvite("bitchord://party/a1b2c3?server=https%3A%2F%2Fmy-party.onrender.com")
+        val invite = JamInviteLink.parseInvite("bocchi://party/a1b2c3?server=https%3A%2F%2Fparty.example")
         assertEquals("A1B2C3", invite?.code)
-        assertEquals("https://my-party.onrender.com", invite?.serverUrl)
+        assertEquals("https://party.example", invite?.serverUrl)
     }
 
     @Test
     fun `parses custom scheme invite without server`() {
-        val invite = JamInviteLink.parseInvite("bitchord://party/XYZ789")
+        val invite = JamInviteLink.parseInvite("bocchi://party/XYZ789")
         assertEquals("XYZ789", invite?.code)
         assertNull(invite?.serverUrl)
     }

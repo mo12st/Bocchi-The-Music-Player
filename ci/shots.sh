@@ -269,7 +269,12 @@ adb logcat -d | grep -iE "LyricsTranslation|UnknownHost|Unable to resolve" | tai
 # A crash, or a network call that threw while there was no network, fails the run.
 adb logcat -d -s AndroidRuntime:E > shots/airplane_crash.txt || true
 adb logcat -d | grep -iE "UnknownHostException|ConnectException|SocketTimeout|No address associated|Unable to resolve host" | head -20 > shots/airplane_network_errors.txt || true
+# Privacy check: every host the app tried to resolve while offline, and any log line that names a BitChord host.
+adb logcat -d | grep -ioE "(resolve host|UnknownHostException:)[^a-z0-9]*[a-z0-9._-]+\.[a-z]{2,}" | sed -E 's/.*[^a-z0-9._-]([a-z0-9._-]+\.[a-z]{2,})$/\1/I' | sort | uniq -c | sort -rn > shots/hosts_attempted.txt || true
+adb logcat -d | grep -iE "kushagrasingh|bitchord[-.]|onrender\.com" > shots/bitchord_host_hits.txt || true
+echo "bitchord_host_hits_lines=$(wc -l < shots/bitchord_host_hits.txt)" >> shots/airplane_summary.txt
 adb logcat -d | grep -iE "ANR in $P|FATAL EXCEPTION" | head -5 > shots/airplane_anr.txt || true
 wc -c shots/airplane_crash.txt shots/airplane_network_errors.txt shots/airplane_anr.txt > shots/airplane_summary.txt
+echo "bitchord_host_hits_lines=$(wc -l < shots/bitchord_host_hits.txt)" >> shots/airplane_summary.txt
 cat shots/airplane_playback.txt >> shots/airplane_summary.txt
 ls -la shots

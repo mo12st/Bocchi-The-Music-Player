@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-BitChord ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/kushagrasinghx/BitChord/releases) page before reporting.
+Bocchi ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/mo12st/bocchi-player/releases) page before reporting.
 
 | Version | Supported |
 |---|---|
