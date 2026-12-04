@@ -5,7 +5,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -25,28 +28,52 @@ import com.music.bitchord.data.settings.AppFont
 // spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFF5B5BD6)
 
+/*
+ * Bocchi's own palette. Charcoal, not black: black is BitChord's, and a lifted
+ * base lets a card sit on the page as a surface rather than as a hole. Indigo
+ * is the accent, a warm amber the one secondary, and every grey between them
+ * leans blue so the two belong to the same room.
+ */
+val BocchiCharcoal = Color(0xFF0E1015)
+val BocchiCharcoalRaised = Color(0xFF161922)
+val BocchiCharcoalCard = Color(0xFF1E222C)
+val BocchiIndigo = Color(0xFF7B6CFF)
+val BocchiIndigoDeep = Color(0xFF4B3FD0)
+val BocchiAmber = Color(0xFFE8A33D)
+val BocchiMuted = Color(0xFF9AA1B2)
+
 private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    primary = BocchiIndigo,
+    onPrimary = Color(0xFF0B0A1F),
+    primaryContainer = Color(0xFF241F52),
+    onPrimaryContainer = Color(0xFFD9D3FF),
+    secondary = BocchiAmber,
+    onSecondary = Color(0xFF221503),
+    background = BocchiCharcoal,
+    onBackground = Color(0xFFF2F3F7),
+    surface = BocchiCharcoalRaised,
+    onSurface = Color(0xFFF2F3F7),
+    surfaceVariant = BocchiCharcoalCard,
+    onSurfaceVariant = BocchiMuted,
+    outline = Color(0xFF313746),
+    outlineVariant = Color(0xFF232833),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color.Black,
+    primary = BocchiIndigoDeep,
     onPrimary = Color.White,
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
+    primaryContainer = Color(0xFFE4E1FF),
+    onPrimaryContainer = Color(0xFF160F4D),
+    secondary = Color(0xFFB4690E),
+    onSecondary = Color.White,
+    background = Color(0xFFF7F7FB),
+    onBackground = Color(0xFF12141A),
+    surface = Color.White,
+    onSurface = Color(0xFF12141A),
+    surfaceVariant = Color(0xFFEFEFF6),
+    onSurfaceVariant = Color(0xFF5B6070),
+    outline = Color(0xFFDCDEE8),
+    outlineVariant = Color(0xFFE9EAF1),
 )
 
 /**
@@ -84,15 +111,15 @@ val SFProDisplay = FontFamily(
  * measure against and follow the same trend.
  */
 private val BitChordTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = 0.05.sp),
-    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.2.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.6).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 27.sp, lineHeight = 32.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 21.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.1.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.4.sp),
 ).withFamily(SFProDisplay)
 
 /**
@@ -151,6 +178,21 @@ private val KufiFamily = FontFamily(
     },
 )
 
+/**
+ * Bocchi's shape language: rounded, but never the pill BitChord rounds to.
+ *
+ * Cards are 20dp, sheets and dialogs 28dp, chips and buttons 14dp — three
+ * steps far enough apart to read as a system rather than as one radius used
+ * everywhere.
+ */
+val BocchiShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun BitChordTheme(
@@ -160,6 +202,7 @@ fun BitChordTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
+        shapes = BocchiShapes,
         typography = if (LocalConfiguration.current.locales[0].language == "ar") {
             ArabicTypography
         } else when (font) {
