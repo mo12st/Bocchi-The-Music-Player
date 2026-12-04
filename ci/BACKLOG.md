@@ -1,0 +1,61 @@
+# Bocchi backlog — what Mostafa asked for, in his order
+
+Read this file at the start of every wake. It is the list; the wake prompt is
+only where we are in it.
+
+## Shipping
+- Publish v0.1.2-bocchi from the newest green build (5ccd869d at the time of
+  writing). Direct arm64 APK link and SHA-256 to main. No narrative.
+- Every new string needs `values/` and `values-ar/` (app and sharedUi).
+
+## Layout (his 56769386)
+- The 8D and Sound chips must not sit above the progress bar and push it up.
+  One row, below it, aligned with the transport controls. Tighten the vertical
+  spacing so the progress bar returns to where it was.
+
+## Home and Local as first class (his 56755785)
+- Home: section order and rhythm, card sizes, the hero, the recents row,
+  spacing between sections, the source dropdown's place and look.
+- Local: song rows (art, title, artist, duration, overflow), sorting and
+  grouping, recently added, folders, the empty state with no files.
+- Local must feel like the player, not a fallback tab.
+
+## Sources visibly different (his 56756197)
+- Local: files, folders, recently added, sort/group, no recommendations.
+- Spotify: account playlists/albums/artists, its own sections, a badge.
+- YouTube Music: its feed and suggestions.
+- Different section order and different empty/signed-out states per source.
+- The source name visible in the header so he always knows where he is.
+
+## Downloads into Local (his 56762907)
+- Already true: files land in Music/Bocchi, MediaStore row inserted, Local
+  scans Music. Missing: the open Local list does not refresh itself, and there
+  is no configurable download folder. Add both; default to the scanned folder.
+- Spotify cannot be downloaded (licence): browse/import only.
+- No stream-ripper, ever.
+
+## Sign-in (his 56763818)
+- Spotify and YouTube Music sign-in end to end: opens, returns, stores the
+  session, the source shows content. Real messages and a retry on failure,
+  never a blank screen or a silent bounce. Test both on the emulator and
+  report what actually worked. Local never asks for anything.
+
+## Local metadata (his 56773352)
+- Fill missing artist/title from filename patterns (Artist - Title,
+  01 - Title, track numbers).
+- Enrich from a free source: MusicBrainz + Cover Art Archive, and/or AcoustID.
+- A clear "unknown artist" state, never blank rows.
+- Manual tag editing: write back to the file or keep an override.
+- Cache, work offline for what was already fetched, never rename or move a
+  file without an explicit action.
+
+## Cancelled / out
+- Vocal isolation: cancelled by him (56753440/56753527). No stem models, no
+  Prototype entry, no button.
+- BitChord layout, Apple red, SF Pro/SF Symbols, pill everything: out.
+
+## Honest status
+- Playback, 8D, presets and offline browsing are still unproven on a device.
+  The emulator harness has never started a track. Green means it compiles,
+  installs and reaches Home.
+- There is no visualizer in this fork. Do not claim one.
