@@ -186,11 +186,16 @@ fi
 # onboarding the way a person does: type a name, then Next/Continue/Done.
 if grep -q "pref failed" shots/onboarding.txt; then
   echo "onboarding walk: start" >> shots/onboarding.txt
-  for i in $(seq 1 10); do
-    adb shell uiautomator dump /sdcard/uiw.xml >/dev/null 2>&1; adb pull /sdcard/uiw.xml /tmp/uiw.xml >/dev/null 2>&1 || true
-    if grep -q "Recently added" /tmp/uiw.xml 2>/dev/null; then echo "onboarding walk: home seen at step $i" >> shots/onboarding.txt; break; fi
-    if xy=$(tap_node "Your name" 2>/dev/null); then adb shell input tap $xy; sleep 1; adb shell input text "Mostafa"; sleep 1; fi
-    for t in "Next" "Continue" "Get started" "Allow" "While using the app" "Done" "Skip" "Not now"; do
+  # Home stays composed under the onboarding pages, so "Recently added" alone
+  # proves nothing here: Home counts only once no onboarding text is on screen.
+  onboarding_showing() {
+    adb shell uiautomator dump /sdcard/uiw.xml >/dev/null 2>&1; adb pull /sdcard/uiw.xml /tmp/uiw.xml >/dev/null 2>&1 || return 0
+    grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Get started|Your music, on your" /tmp/uiw.xml
+  }
+  for i in $(seq 1 14); do
+    if ! onboarding_showing; then echo "onboarding walk: onboarding gone at step $i" >> shots/onboarding.txt; break; fi
+    if xy=$(tap_node "Your name" 2>/dev/null); then adb shell input tap $xy; sleep 1; adb shell input text "Mostafa"; sleep 1; adb shell input keyevent 111; sleep 1; fi
+    for t in "Skip, use my own" "Next" "Continue" "Get started" "Allow" "While using the app" "Done" "Not now"; do
       if tap_text "$t" >/dev/null 2>&1; then echo "onboarding walk: tapped $t" >> shots/onboarding.txt; sleep 4; break; fi
     done
   done
@@ -202,7 +207,7 @@ fi
 # with the sign-in page on screen. "Recently added" only exists on Home.
 HOME_UP=0
 for i in $(seq 1 12); do
-  if tap_node "Recently added" >/dev/null 2>&1; then HOME_UP=1; break; fi
+  if tap_node "Recently added" >/dev/null 2>&1 && ! grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/ui.xml; then HOME_UP=1; break; fi
   sleep 5
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt
