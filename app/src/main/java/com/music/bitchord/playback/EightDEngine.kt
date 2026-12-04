@@ -107,7 +107,7 @@ private class Biquad(private val b0: Float, private val b1: Float, private val b
 }
 
 /** Schroeder reverb building block: a feedback delay with a damped tail. */
-private class Comb(length: Int, private val feedback: Float, private val damping: Float) {
+private class Comb(private val length: Int, private val feedback: Float, private val damping: Float) {
     private val buffer = FloatArray(length)
     private var index = 0
     private var low = 0f
@@ -127,7 +127,7 @@ private class Comb(length: Int, private val feedback: Float, private val damping
     }
 }
 
-private class Allpass(length: Int, private val gain: Float) {
+private class Allpass(private val length: Int, private val gain: Float) {
     private val buffer = FloatArray(length)
     private var index = 0
 

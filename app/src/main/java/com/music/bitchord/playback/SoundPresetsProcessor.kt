@@ -137,7 +137,7 @@ internal class DspBiquad(
 }
 
 /** A feedback delay with a damped tail: one quarter of a Schroeder room. */
-private class DspComb(length: Int, private val feedback: Float, private val damping: Float) {
+private class DspComb(private val length: Int, private val feedback: Float, private val damping: Float) {
     private val buffer = FloatArray(length)
     private var index = 0
     private var low = 0f
@@ -157,7 +157,7 @@ private class DspComb(length: Int, private val feedback: Float, private val damp
     }
 }
 
-private class DspAllpass(length: Int, private val gain: Float) {
+private class DspAllpass(private val length: Int, private val gain: Float) {
     private val buffer = FloatArray(length)
     private var index = 0
 
