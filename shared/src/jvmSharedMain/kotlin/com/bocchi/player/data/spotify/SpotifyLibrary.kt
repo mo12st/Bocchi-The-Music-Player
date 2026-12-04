@@ -251,14 +251,17 @@ object SpotifyLibrary {
     /** Spotify's own home as shelves of playlists; empty when the query is refused, never an error. */
     suspend fun home(timeZone: String, country: String): List<SpotifyShelf> = withContext(Dispatchers.IO) {
         runCatching {
+            val headers = authHeaders()
+            // The web player sends its own token here as well; psst does the same.
+            val session = headers["Authorization"].orEmpty().removePrefix("Bearer ")
             val variables = buildJsonObject {
                 put("timeZone", timeZone)
-                put("sp_t", "")
+                put("sp_t", session)
                 put("country", country)
                 put("facet", null as String?)
                 put("sectionItemsLimit", 10)
             }
-            val root = gql("home", HOME, variables, authHeaders())
+            val root = gql("home", HOME, variables, headers)
             parseHome(root)
         }.getOrDefault(emptyList())
     }
@@ -451,7 +454,9 @@ internal fun parseHome(root: JsonObject): List<SpotifyShelf> {
         val title = data?.obj("title")?.str("transformedLabel").orEmpty()
         if (title.isBlank()) return@mapNotNull null
         val items = section.jsonObject.obj("sectionItems")?.arr("items").orEmpty().mapNotNull { item ->
-            val content = item.jsonObject.obj("content")?.obj("data") ?: return@mapNotNull null
+            val content = item.jsonObject.obj("content")?.obj("data")
+                ?: item.jsonObject.obj("item")?.obj("data")
+                ?: return@mapNotNull null
             val uri = content.str("uri")?.takeIf { it.startsWith("spotify:playlist:") } ?: return@mapNotNull null
             val name = content.str("name").orEmpty().ifBlank { return@mapNotNull null }
             SpotifyPlaylist(
