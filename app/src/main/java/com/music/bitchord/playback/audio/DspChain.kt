@@ -4,6 +4,7 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.LoudnessProcessor
+import com.music.bitchord.playback.SoundPresetsProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
 
@@ -33,6 +34,7 @@ import com.music.bitchord.playback.TransitionFilterProcessor
  */
 class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
+    val presets: SoundPresetsProcessor = SoundPresetsProcessor(),
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
@@ -44,6 +46,7 @@ class DspChain(
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
         spatial.configure(sampleRate, channelCount)
+        presets.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
@@ -78,6 +81,7 @@ class DspChain(
         }
 
         spatial.process(block)
+        presets.process(block)
         equalizer.process(block)
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
@@ -86,7 +90,7 @@ class DspChain(
         // past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
-            spatialEnabled = spatial.isActive,
+            spatialEnabled = spatial.isActive || presets.isActive,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
         )
@@ -97,6 +101,7 @@ class DspChain(
     @Suppress("DEPRECATION")
     override fun flush() {
         spatial.flush()
+        presets.flush()
         equalizer.flush()
         transition.flush()
         loudness.flush()
@@ -105,6 +110,7 @@ class DspChain(
     override fun reset() {
         processCounter = 0L
         spatial.reset()
+        presets.reset()
         equalizer.reset()
         transition.reset()
         loudness.reset()

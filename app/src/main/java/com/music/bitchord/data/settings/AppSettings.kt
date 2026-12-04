@@ -417,6 +417,12 @@ object AppSettings {
     val eightDMode = MutableStateFlow(EightD.OFF)
 
     /**
+     * The sound preset in force, one of `SoundPresets`' constants. Off by
+     * default: a preset is a colour the listener chooses, not a default sound.
+     */
+    val soundPreset = MutableStateFlow(com.music.bitchord.playback.SoundPresets.OFF)
+
+    /**
      * The app's own equaliser, master switch.
      *
      * Separate from the system equaliser row beside it, which is still there and
@@ -1104,6 +1110,7 @@ object AppSettings {
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         eightDMode.value = prefs.getInt(KEY_EIGHT_D_MODE, EightD.OFF)
+        soundPreset.value = prefs.getInt(KEY_SOUND_PRESET, com.music.bitchord.playback.SoundPresets.OFF)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1470,6 +1477,16 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
         // Remembered URLs were picked under the old route; the next play asks again.
         StreamResolver.forgetResolved()
+    }
+
+    fun setSoundPreset(value: Int) {
+        val preset = if (com.music.bitchord.playback.SoundPresets.isValid(value)) {
+            value
+        } else {
+            com.music.bitchord.playback.SoundPresets.OFF
+        }
+        soundPreset.value = preset
+        prefs.edit().putInt(KEY_SOUND_PRESET, preset).apply()
     }
 
     fun setEightDMode(value: Int) {
@@ -2464,6 +2481,7 @@ object AppSettings {
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_EIGHT_D_MODE = "eight_d_mode"
+    private const val KEY_SOUND_PRESET = "sound_preset"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"

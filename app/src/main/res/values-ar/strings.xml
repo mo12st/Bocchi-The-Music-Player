@@ -1518,4 +1518,14 @@
     <string name="home_spotify_empty">مفيش قوائم تشغيل على حساب سبوتيفاي ده.</string>
     <string name="home_spotify_shelf">قوائم التشغيل على سبوتيفاي</string>
     <string name="home_spotify_note">تصفح بس. سبوتيفاي مش بيسمح بالتشغيل هنا</string>
+    <string name="sound_preset">بريست الصوت</string>
+    <string name="sound_preset_off">مقفول</string>
+    <string name="sound_preset_radio">راديو</string>
+    <string name="sound_preset_concert">حفلة</string>
+    <string name="sound_preset_water">تحت الماية</string>
+    <string name="sound_preset_cathedral">كنيسة</string>
+    <string name="sound_preset_bass">باس أقوى</string>
+    <string name="sound_preset_vocal">غنا</string>
+    <string name="sound_preset_night">بالليل</string>
+    <string name="sound_preset_karaoke">كاراوكي</string>
 </resources>

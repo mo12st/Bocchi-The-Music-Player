@@ -673,6 +673,8 @@ class PlaybackService : MediaLibraryService() {
      */
     private val spatialAudioProcessorA = SpatialAudioProcessor()
     private val spatialAudioProcessorB = SpatialAudioProcessor()
+    private val soundPresetsProcessorA = SoundPresetsProcessor()
+    private val soundPresetsProcessorB = SoundPresetsProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
     private val equalizerProcessorB = EqualizerProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
@@ -1910,6 +1912,7 @@ class PlaybackService : MediaLibraryService() {
         configuredFloatOutput = shouldEnableFloatOutput()
         val exoPlayer = buildPlayer(
             spatialAudioProcessorA,
+            soundPresetsProcessorA,
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
@@ -1917,6 +1920,7 @@ class PlaybackService : MediaLibraryService() {
         )
         val sparePlayer = buildPlayer(
             spatialAudioProcessorB,
+            soundPresetsProcessorB,
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
@@ -4197,12 +4201,13 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun buildPlayer(
         spatial: SpatialAudioProcessor,
+        presets: SoundPresetsProcessor,
         equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, presets, equalizer, filter, loudness))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -7604,6 +7609,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun silenceSkippingRenderers(
         spatial: SpatialAudioProcessor,
+        presets: SoundPresetsProcessor,
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
@@ -7687,7 +7693,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness)
+            val dspChain = DspChain(spatial, presets, equalizer, transition, loudness)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -7940,6 +7946,7 @@ class PlaybackService : MediaLibraryService() {
         spareFilter = transitionFilterB
         val newActive = buildPlayer(
             spatialAudioProcessorA,
+            soundPresetsProcessorA,
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
@@ -7947,6 +7954,7 @@ class PlaybackService : MediaLibraryService() {
         )
         val newSpare = buildPlayer(
             spatialAudioProcessorB,
+            soundPresetsProcessorB,
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
@@ -8156,6 +8164,9 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.eightDMode.collect { applyEightDMode() }
         }
         scope.launch {
+            AppSettings.soundPreset.collect { applySoundPreset() }
+        }
+        scope.launch {
             AppSettings.loudnessNormalization.collect {
                 setupLoudness(player?.currentMediaItem?.mediaId)
             }
@@ -8237,6 +8248,12 @@ class PlaybackService : MediaLibraryService() {
      * starts, and a transition whose two halves were shaped differently would
      * hear the effect arrive with the crossfade.
      */
+    private fun applySoundPreset() {
+        val preset = AppSettings.soundPreset.value
+        soundPresetsProcessorA.preset = preset
+        soundPresetsProcessorB.preset = preset
+    }
+
     private fun applyEightDMode() {
         val mode = AppSettings.eightDMode.value
         spatialAudioProcessorA.eightDMode = mode

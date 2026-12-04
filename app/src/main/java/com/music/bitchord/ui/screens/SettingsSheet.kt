@@ -163,6 +163,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.SoundPresets
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.playback.smart.AutomixModels
@@ -247,6 +248,7 @@ fun SettingsScreen(
     // which caches the codec-list walk for the life of the process.
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val soundPreset by AppSettings.soundPreset.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
@@ -415,6 +417,7 @@ fun SettingsScreen(
             )
         }
     }
+    var showSoundPresets by remember { mutableStateOf(false) }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
@@ -1005,6 +1008,19 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            // The presets sit beside the widener: both colour the sound rather
+            // than correct it, and both are one tap from the music.
+            val soundPresetTitle = stringResource(R.string.sound_preset)
+            row(soundPresetTitle, "preset", "radio", "cathedral", "water", "karaoke", "night", "vocal") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = soundPresetTitle,
+                        subtitle = soundPresetLabel(soundPreset),
+                        onClick = { showSoundPresets = true },
                     )
                 }
             }
@@ -1990,6 +2006,42 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmClearSongCache = false }) {
                     Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showSoundPresets) {
+        AlertDialog(
+            onDismissRequest = { showSoundPresets = false },
+            title = { Text(stringResource(R.string.sound_preset)) },
+            text = {
+                Column {
+                    for (preset in 0 until SoundPresets.COUNT) {
+                        val selected = soundPreset == preset
+                        Text(
+                            text = soundPresetLabel(preset),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    AppSettings.setSoundPreset(preset)
+                                    showSoundPresets = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSoundPresets = false }) {
+                    Text(stringResource(R.string.close))
                 }
             },
         )
@@ -3283,4 +3335,18 @@ internal fun <T> ChoiceGroup(
             }
         }
     }
+}
+
+/** A preset's name, for the row's subtitle and the picker. */
+@Composable
+private fun soundPresetLabel(preset: Int): String = when (preset) {
+    SoundPresets.RADIO -> stringResource(R.string.sound_preset_radio)
+    SoundPresets.CONCERT -> stringResource(R.string.sound_preset_concert)
+    SoundPresets.WATER -> stringResource(R.string.sound_preset_water)
+    SoundPresets.CATHEDRAL -> stringResource(R.string.sound_preset_cathedral)
+    SoundPresets.BASS -> stringResource(R.string.sound_preset_bass)
+    SoundPresets.VOCAL -> stringResource(R.string.sound_preset_vocal)
+    SoundPresets.NIGHT -> stringResource(R.string.sound_preset_night)
+    SoundPresets.KARAOKE -> stringResource(R.string.sound_preset_karaoke)
+    else -> stringResource(R.string.sound_preset_off)
 }
