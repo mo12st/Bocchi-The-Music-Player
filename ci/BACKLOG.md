@@ -13,6 +13,14 @@ only where we are in it.
   One row, below it, aligned with the transport controls. Tighten the vertical
   spacing so the progress bar returns to where it was.
 
+## Home and Library structure (his 56776483)
+- Home: a big "continue listening" banner at the top (last played track or
+  album, tap resumes), then a "recently played" row, then "made for you" built
+  from his own library (most played, same artist, same genre), then the rest.
+- Library: his own playlists (create/rename/delete), liked songs, all songs
+  (dense, sort/group), then artists, albums, folders.
+- All of it with Local only, offline, no account.
+
 ## Home and Local as first class (his 56755785)
 - Home: section order and rhythm, card sizes, the hero, the recents row,
   spacing between sections, the source dropdown's place and look.
