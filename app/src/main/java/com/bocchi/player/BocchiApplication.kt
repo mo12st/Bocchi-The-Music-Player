@@ -60,6 +60,11 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
     }
 
     /** Asked for on first use rather than at launch; see [PlaylistSync.init]. */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        CrashReporter.install(this)
+    }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
