@@ -54,8 +54,20 @@ adb shell am start -n $P/com.music.bitchord.MainActivity
 sleep 25
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
-sleep 15
+
+# The welcome is two pages: a name, then the account page, which is skippable
+# and has to be skipped here because nothing on this emulator is signed in.
+tap_text "Your name" || adb shell input tap $((W / 2)) $((H * 76 / 100))
+sleep 2
+adb shell input text "Mostafa"
+sleep 1
+tap_text "Next" || adb shell input tap $((W / 2)) $((H * 92 / 100))
+sleep 6
+adb exec-out screencap -p > shots/01b_welcome_connect.png
+tap_text "Skip" || adb shell input tap $((W / 2)) $((H * 82 / 100))
+sleep 20
 adb exec-out screencap -p > shots/02_home.png
+adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2a.xml || true
 tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
 sleep 10
 adb exec-out screencap -p > shots/03_after_tap.png
