@@ -203,10 +203,10 @@ fun BocchiTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         shapes = BocchiShapes,
-        typography = if (LocalConfiguration.current.locales[0].language == "ar") {
-            ArabicTypography
-        } else when (font) {
-            AppFont.DEFAULT -> BocchiTypography
+        // One typography for every locale: Cairo for Arabic and Latin alike,
+        // same sizes, weights and line heights. No branch on language.
+        typography = when (font) {
+            AppFont.DEFAULT -> ArabicTypography
             AppFont.LEGACY -> LegacyTypography
         },
         content = content,
