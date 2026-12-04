@@ -3919,7 +3919,10 @@ private fun BitChordApp(
                                             ),
                                         )
                                     },
-                                    tabs = LocalFolderTab.BASIC,
+                                    // The whole device, not just the three
+                                    // readings: playlists and the folders his
+                                    // files actually sit in belong here too.
+                                    tabs = LocalFolderTab.DEVICE,
                                     playlists = offlinePlaylistGroups,
                                     onCreatePlaylist = { creatingOfflinePlaylist = true },
                                 )
