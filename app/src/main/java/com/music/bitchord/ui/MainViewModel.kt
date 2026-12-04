@@ -1982,7 +1982,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val recent = played?.songs.orEmpty()
                 .filter { localById.containsKey(it.song.videoId) }
                 .sortedByDescending { it.lastPlayedMs }
-            _homeContinue.value = recent.firstOrNull()
+            homeContinue.value = recent.firstOrNull()
                 ?.let { item(localById.getValue(it.song.videoId)) }
             val shelves = buildList {
                 add(
