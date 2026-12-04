@@ -1011,6 +1011,9 @@ fun NowPlayingScreen(
     var showAudioOutput by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
     var showLyricsProviders by remember { mutableStateOf(false) }
+    // The 8D chip's sheet: the effect belongs where the music is.
+    var showEightDModes by remember { mutableStateOf(false) }
+    val eightDMode by PlayerSettings.eightDMode.collectAsStateWithLifecycle()
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
     // Listening in a party whose host has taken the controls: the transport
@@ -1891,6 +1894,8 @@ fun NowPlayingScreen(
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
     val playerActions: @Composable () -> Unit = {
+        EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
+        Spacer(Modifier.height(12.dp))
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
@@ -1929,6 +1934,16 @@ fun NowPlayingScreen(
     // whichever layout is on screen, by [FrostedPlayerFrame] — they are
     // overlays over the player, not part of any shape of it.
     val playerOverlays: @Composable () -> Unit = {
+        if (showEightDModes) {
+            EightDModeSheet(
+                current = eightDMode,
+                onSelect = { mode ->
+                    PlayerSettings.setEightDMode(mode)
+                    showEightDModes = false
+                },
+                onDismiss = { showEightDModes = false },
+            )
+        }
         if (showVideoQuality) {
             VideoQualitySheet(
                 hazeState = playerHaze,

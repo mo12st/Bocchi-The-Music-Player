@@ -1,5 +1,6 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.data.model.EightD
 import com.music.bitchord.data.model.HOME_SOURCE_LOCAL
 import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
@@ -405,6 +406,15 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+
+    /**
+     * The 8D mode in force, one of `EightD`'s constants or `EightD.OFF`.
+     *
+     * 8D is its own effect, not a preset of [spatialAudio]: it places the
+     * sound in a space around the listener's head and moves it, where the
+     * widener only stretches the stereo image. One at a time, and 8D wins.
+     */
+    val eightDMode = MutableStateFlow(EightD.OFF)
 
     /**
      * The app's own equaliser, master switch.
@@ -1093,6 +1103,7 @@ object AppSettings {
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        eightDMode.value = prefs.getInt(KEY_EIGHT_D_MODE, EightD.OFF)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1459,6 +1470,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
         // Remembered URLs were picked under the old route; the next play asks again.
         StreamResolver.forgetResolved()
+    }
+
+    fun setEightDMode(value: Int) {
+        val mode = if (EightD.isMode(value)) value else EightD.OFF
+        eightDMode.value = mode
+        prefs.edit().putInt(KEY_EIGHT_D_MODE, mode).apply()
     }
 
     fun setSpatialAudio(value: Boolean) {
@@ -2446,6 +2463,7 @@ object AppSettings {
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_EIGHT_D_MODE = "eight_d_mode"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"

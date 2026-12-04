@@ -8153,6 +8153,9 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
         scope.launch {
+            AppSettings.eightDMode.collect { applyEightDMode() }
+        }
+        scope.launch {
             AppSettings.loudnessNormalization.collect {
                 setupLoudness(player?.currentMediaItem?.mediaId)
             }
@@ -8226,6 +8229,18 @@ class PlaybackService : MediaLibraryService() {
         val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
         spatialAudioProcessorA.enabled = enabled
         spatialAudioProcessorB.enabled = enabled
+    }
+
+    /**
+     * Hands the chosen 8D mode to both players, for the reason
+     * [applySpatialAudioEnabled] gives: the idle one is where the next song
+     * starts, and a transition whose two halves were shaped differently would
+     * hear the effect arrive with the crossfade.
+     */
+    private fun applyEightDMode() {
+        val mode = AppSettings.eightDMode.value
+        spatialAudioProcessorA.eightDMode = mode
+        spatialAudioProcessorB.eightDMode = mode
     }
 
     /**

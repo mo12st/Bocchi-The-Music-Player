@@ -4,4 +4,13 @@
     <string name="home_source_local">المحلي</string>
     <string name="home_source_spotify">سبوتيفاي</string>
     <string name="home_source_youtube">يوتيوب ميوزيك</string>
+    <string name="eight_d_chip">8D</string>
+    <string name="eight_d_title">صوت 8D</string>
+    <string name="eight_d_subtitle">الصوت بيلف حوالين دماغك. أحسن حاجة بالهيدفون.</string>
+    <string name="eight_d_off">مقفول</string>
+    <string name="eight_d_outside">برة</string>
+    <string name="eight_d_around">حوالين</string>
+    <string name="eight_d_behind">ورا</string>
+    <string name="eight_d_ear">جوه ودنك</string>
+    <string name="eight_d_surround">محيط</string>
 </resources>

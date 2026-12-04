@@ -296,4 +296,13 @@
     <string name="home_source_local">Local</string>
     <string name="home_source_spotify">Spotify</string>
     <string name="home_source_youtube">YouTube Music</string>
+    <string name="eight_d_chip">8D</string>
+    <string name="eight_d_title">8D audio</string>
+    <string name="eight_d_subtitle">The sound moves around your head. Best on headphones.</string>
+    <string name="eight_d_off">Off</string>
+    <string name="eight_d_outside">Outside</string>
+    <string name="eight_d_around">Around</string>
+    <string name="eight_d_behind">Behind</string>
+    <string name="eight_d_ear">In your ear</string>
+    <string name="eight_d_surround">Surround</string>
 </resources>

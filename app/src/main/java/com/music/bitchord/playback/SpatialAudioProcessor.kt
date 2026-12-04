@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.data.model.EightD
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
@@ -27,6 +28,30 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
     @Volatile
     var enabled: Boolean = false
+
+    /**
+     * The 8D mode in force, one of [EightD]'s constants, or [EightD.OFF].
+     *
+     * Separate from [enabled] on purpose: [enabled] is the plain stereo
+     * widener, and 8D replaces it with a moving source rather than adding to
+     * it. Only one of the two shapes the block at a time.
+     */
+    @Volatile
+    var eightDMode: Int = EightD.OFF
+        set(value) {
+            if (field == value) return
+            field = value
+            // A new mode starts from silence: carrying the last mode's reverb
+            // tails and delay lines into it would sound like a glitch.
+            engine = null
+        }
+
+    /** Whether either shape of this processor is doing anything to the block. */
+    val isActive: Boolean get() = enabled || EightD.isMode(eightDMode)
+
+    private var engine: EightDEngine? = null
+    private var engineMode: Int = EightD.OFF
+    private var eightDScratch: AudioBlock? = null
 
     /** How much wider the stereo image gets. 1.0 = untouched. */
     private val widthGain = 2.5f
@@ -80,8 +105,18 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
      * Preserves dynamic headroom without clamping to [-1.0f, +1.0f].
      */
     fun process(block: AudioBlock) {
-        if (!enabled || block.frameCount == 0) return
-        if (block.channelCount != 2) return // Spatial widening only applies to stereo
+        if (block.frameCount == 0) return
+        if (block.channelCount != 2) return // Both shapes need a left and a right
+        val eightD = eightDMode
+        if (EightD.isMode(eightD)) {
+            if (engine == null || engineMode != eightD) {
+                engine = EightDEngine(sampleRate, eightD)
+                engineMode = eightD
+            }
+            engine?.process(block)
+            return
+        }
+        if (!enabled) return
 
         val delaySize = delayLeft.size
         if (delaySize == 0) return
@@ -152,6 +187,7 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
+        engine?.reset()
         delayLeft.fill(0f)
         delayRight.fill(0f)
         delayIndex = 0
@@ -161,6 +197,8 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
+        engine = null
+        engineMode = EightD.OFF
         delayLeft = FloatArray(0)
         delayRight = FloatArray(0)
         delayIndex = 0
@@ -175,6 +213,27 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         val frameCount = inputBuffer.remaining() / BYTES_PER_FRAME
         if (frameCount == 0) return
         val outputBuffer = replaceOutputBuffer(frameCount * BYTES_PER_FRAME)
+
+        val eightD = eightDMode
+        if (EightD.isMode(eightD)) {
+            if (engine == null || engineMode != eightD) {
+                engine = EightDEngine(inputAudioFormatSampleRate(), eightD)
+                engineMode = eightD
+            }
+            inputBuffer.order(ByteOrder.nativeOrder())
+            // Reused across calls: the audio thread must not allocate per buffer.
+            val block = eightDScratch?.takeIf { it.capacityFrames >= frameCount }
+                ?: AudioBlock(channelCount = 2, capacityFrames = frameCount).also { eightDScratch = it }
+            for (i in 0 until frameCount * 2) block.samples[i] = inputBuffer.short / 32768f
+            block.setFrameCount(frameCount)
+            engine?.process(block)
+            outputBuffer.order(ByteOrder.nativeOrder())
+            for (i in 0 until frameCount * 2) {
+                outputBuffer.putShort(PcmBoundary.clamp16FromFloat(block.samples[i]))
+            }
+            outputBuffer.flip()
+            return
+        }
 
         if (!enabled) {
             outputBuffer.put(inputBuffer)
@@ -231,6 +290,9 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
         outputBuffer.flip()
     }
+
+    /** The rate the sink was configured with, or a plain 44.1k before that. */
+    private fun inputAudioFormatSampleRate(): Int = sampleRate.takeIf { it > 0 } ?: 44_100
 
     private companion object {
         const val BYTES_PER_FRAME = 4 // stereo, 16-bit
