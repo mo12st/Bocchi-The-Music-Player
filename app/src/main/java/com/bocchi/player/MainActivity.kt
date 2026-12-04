@@ -4076,8 +4076,10 @@ private fun BocchiApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                links = libraryLinks(),
-                                deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                // YouTube Music mode shows YouTube Music only: downloads,
+                                // local files and Spotify each have their own section.
+                                links = emptyList(),
+                                deviceItems = emptyList(),
                             )
                         }
                     }
