@@ -15,6 +15,7 @@ import com.music.bitchord.data.model.Song
 import java.io.File
 import java.io.OutputStream
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * Where a downloaded track goes, and how it gets there.
@@ -56,10 +57,22 @@ object DownloadStore {
 
     private const val TAG = "Bocchi"
 
-    /** The subfolder of Music that everything lands in. */
-    const val FOLDER = "Bocchi"
+    /** The subfolder of Music that everything lands in when nothing else is chosen. */
+    const val FOLDER = AppSettings.DEFAULT_DOWNLOAD_FOLDER
 
-    private val relativePath = "${Environment.DIRECTORY_MUSIC}/$FOLDER"
+    /**
+     * Fires after a download's file is finished and indexed, so a Local list
+     * already on screen can re-read instead of showing yesterday's library.
+     * Nothing else in the app polls the media store, and a file that appears
+     * while the list is open would otherwise stay invisible until a restart.
+     */
+    val completed = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** The folder downloads land in now: the user's choice, or the default. */
+    fun folder(context: Context): String =
+        AppSettings.downloadFolder.value.ifBlank { FOLDER }
+
+    private fun relativePath(context: Context) = "${Environment.DIRECTORY_MUSIC}/${folder(context)}"
 
     /**
      * Whether saving needs `WRITE_EXTERNAL_STORAGE` asked for at runtime.
@@ -269,7 +282,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             mediaStoreEntry(context, name)
         } else {
-            legacyFile(name).takeIf { it.exists() }?.let(Uri::fromFile)
+            legacyFile(context, name).takeIf { it.exists() }?.let(Uri::fromFile)
         }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -279,7 +292,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
             arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
                 "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-            arrayOf(name, "%$FOLDER%"),
+            arrayOf(name, "%${folder(context)}%"),
             null,
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
@@ -354,7 +367,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         /** @return the uri the finished file can be reached at. */
         fun commit(): Uri {
             try {
-                return commitNow()
+                return commitNow().also { completed.tryEmit(Unit) }
             } finally {
                 releaseOnce()
             }
@@ -413,7 +426,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(context))
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             // A MIME type the audio collection doesn't recognise is not a null
@@ -432,7 +445,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
             return Pending(context, uri, name, part = null, target = null)
         }
 
-        val target = legacyFile(name)
+        val target = legacyFile(context, name)
         val folder = target.parentFile ?: error("No Music folder on this device")
         if (!folder.exists() && !folder.mkdirs()) error("Could not create ${folder.path}")
         val part = File(folder, "$name.part")
@@ -441,8 +454,8 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
     }
 
     @Suppress("DEPRECATION")
-    private fun legacyFile(name: String) = File(
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER),
+    private fun legacyFile(context: Context, name: String) = File(
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), folder(context)),
         name,
     )
 

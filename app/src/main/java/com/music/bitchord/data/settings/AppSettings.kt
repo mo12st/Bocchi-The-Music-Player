@@ -759,6 +759,15 @@ object AppSettings {
     val filterNonMusicAudio = MutableStateFlow(true)
 
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
+
+    /**
+     * The folder downloads land in, as a name under Music. "Bocchi" by default,
+     * which is also the folder Local scans, so a download shows up in Local
+     * without the two having to be told about each other. A name, not a path:
+     * scoped storage mints the path, and everything here is a subfolder of
+     * Music so the files stay somewhere the user's own file manager sees them.
+     */
+    val downloadFolder = MutableStateFlow(DEFAULT_DOWNLOAD_FOLDER)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val localMusicViewType = MutableStateFlow(LibraryViewType.LIST)
     val downloadedMusicViewType = MutableStateFlow(LibraryViewType.LIST)
@@ -1222,6 +1231,8 @@ object AppSettings {
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
+        downloadFolder.value = prefs.getString(KEY_DOWNLOAD_FOLDER, DEFAULT_DOWNLOAD_FOLDER)
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_DOWNLOAD_FOLDER
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
         downloadedMusicViewType.value = readLibraryViewType(KEY_DOWNLOADED_MUSIC_VIEW_TYPE)
@@ -2176,6 +2187,36 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FILTER_NON_MUSIC_AUDIO, value).apply()
     }
 
+    /**
+     * Sets the download folder. Anything that is not a plain folder name is
+     * cleaned rather than rejected: the field takes a name, and a slash or a
+     * `..` in it would either fail the write or escape Music entirely.
+     */
+    fun setDownloadFolder(raw: String) {
+        val clean = cleanDownloadFolder(raw)
+        if (downloadFolder.value == clean) return
+        downloadFolder.value = clean
+        prefs.edit().putString(KEY_DOWNLOAD_FOLDER, clean).apply()
+    }
+
+    /**
+     * A folder name that is safe to create under Music: one path segment, no
+     * separators, no relative-path tricks, nothing Android's own file APIs
+     * refuse. An empty result means the default.
+     */
+    fun cleanDownloadFolder(raw: String): String {
+        val cleaned = raw.trim()
+            .replace('/', ' ')
+            .replace('\\', ' ')
+            .filter { it.code >= 32 && it != ':' && it != '*' && it != '?' && it != '"' && it != '<' && it != '>' && it != '|' }
+            .trim()
+            .trim('.')
+            .replace(Regex("\\s+"), " ")
+            .take(48)
+            .trim()
+        return cleaned.ifBlank { DEFAULT_DOWNLOAD_FOLDER }
+    }
+
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
@@ -2561,6 +2602,9 @@ object AppSettings {
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
+    /** The folder downloads land in when nothing else has been chosen. */
+    const val DEFAULT_DOWNLOAD_FOLDER = "Bocchi"
+    private const val KEY_DOWNLOAD_FOLDER = "download_folder"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"

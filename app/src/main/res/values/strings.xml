@@ -1538,4 +1538,7 @@
     <string name="eight_d_ear">In your ear</string>
     <string name="eight_d_surround">Surround</string>
     <string name="home_made_for_you">Made for you</string>
+    <string name="download_folder">Download folder</string>
+    <string name="download_folder_hint">Folder name</string>
+    <string name="change">Change</string>
 </resources>

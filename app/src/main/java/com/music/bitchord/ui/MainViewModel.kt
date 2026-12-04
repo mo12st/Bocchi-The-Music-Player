@@ -73,6 +73,7 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.Downloads
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
@@ -1589,6 +1590,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         startSearchPipeline()
+        viewModelScope.launch {
+            // A finished download is a new file in the folder Local scans. The
+            // list on screen was read before it existed, and nothing else in the
+            // app watches the media store, so re-read here: Home when Local is
+            // the source, the Library's Local list, and any Local page open on
+            // top of them.
+            DownloadStore.completed.collect {
+                if (AppSettings.homeSource.value == HOME_SOURCE_LOCAL) {
+                    loadHome()
+                    loadLibrarySongs()
+                }
+                _detailStack.value.map { it.browseId }
+                    .filter { it.startsWith("local:") }
+                    .forEach(::reloadLocalDetail)
+            }
+        }
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
         loadHome()

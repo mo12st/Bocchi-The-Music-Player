@@ -94,7 +94,7 @@ object LocalMediaRepository {
                     MediaStore.Audio.Media.DATE_MODIFIED,
                 )
                 val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-                val selectionArgs = arrayOf("%${DownloadStore.FOLDER}%")
+                val selectionArgs = arrayOf("%${DownloadStore.folder(context)}%")
 
                 context.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -130,7 +130,7 @@ object LocalMediaRepository {
                     android.os.Environment.getExternalStoragePublicDirectory(
                         android.os.Environment.DIRECTORY_MUSIC,
                     ),
-                    DownloadStore.FOLDER,
+                    DownloadStore.folder(context),
                 )
                 if (folder.exists() && folder.isDirectory) {
                     folder.listFiles()?.forEach { file ->

@@ -293,6 +293,7 @@ fun SettingsScreen(
     val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
     val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
+    val downloadFolder by AppSettings.downloadFolder.collectAsStateWithLifecycle()
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
     val downloadLikedSongs by AppSettings.downloadLikedSongs.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
@@ -419,6 +420,7 @@ fun SettingsScreen(
     }
     var showSoundPresets by remember { mutableStateOf(false) }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+    var showDownloadFolderDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
 
@@ -650,7 +652,20 @@ fun SettingsScreen(
                     title = exportDownloadsTitle,
                     checked = exportDownloads,
                     onCheckedChange = AppSettings::setExportDownloads,
-                    subtitle = "Music/Bocchi".takeIf { exportDownloads },
+                    subtitle = "Music/$downloadFolder".takeIf { exportDownloads },
+                )
+            }
+            // Where those files go. A name under Music, not a free path: the
+            // store owns the path, and Music is the folder the user's own file
+            // manager and this app's Local list both already read.
+            val downloadFolderTitle = stringResource(R.string.download_folder)
+            row(downloadFolderTitle, "folder", "directory", "music") {
+                SettingsRow(
+                    icon = SfIcons.Download,
+                    title = downloadFolderTitle,
+                    subtitle = "Music/$downloadFolder",
+                    value = stringResource(R.string.change),
+                    onClick = { showDownloadFolderDialog = true },
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
@@ -2151,6 +2166,44 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
+                }
+            },
+        )
+    }
+
+    if (showDownloadFolderDialog) {
+        var folderInput by remember { mutableStateOf(downloadFolder) }
+        AlertDialog(
+            onDismissRequest = { showDownloadFolderDialog = false },
+            title = { Text(stringResource(R.string.download_folder)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = folderInput,
+                        onValueChange = { folderInput = it },
+                        label = { Text(stringResource(R.string.download_folder_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "Music/${AppSettings.cleanDownloadFolder(folderInput)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSettings.setDownloadFolder(folderInput)
+                    showDownloadFolderDialog = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDownloadFolderDialog = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
