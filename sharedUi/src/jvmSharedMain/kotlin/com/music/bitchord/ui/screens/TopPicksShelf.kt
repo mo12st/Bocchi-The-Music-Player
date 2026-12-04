@@ -1558,17 +1558,26 @@ private fun spiral(path: Path, f: Frame) {
  * queue a Mood for You card starts.
  */
 @Composable
+private val MOOD_TILE_GAP = 14.dp
+
 internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll: () -> Unit) {
     val rowState = rememberLazyListState()
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            state = rowState,
-        ) {
-            items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
-                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH))
+        BoxWithConstraints {
+            // Two tiles fill the page, gutters and the gap between them
+            // included, so the third is off the screen instead of sliced by
+            // its edge. The slice cut the tile's own name in half ("Feeling
+            // B"), which read as an overflow rather than as a row to swipe.
+            val tileWidth = (maxWidth - PAGE_GUTTER * 2 - MOOD_TILE_GAP) / 2f
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(MOOD_TILE_GAP),
+                state = rowState,
+            ) {
+                items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
+                    MoodTile(mood, onClick, Modifier.width(tileWidth))
+                }
             }
         }
     }

@@ -174,6 +174,21 @@ adb shell uiautomator dump /sdcard/ui5.xml; adb pull /sdcard/ui5.xml shots/ui_so
 adb shell input keyevent 4
 sleep 2
 
+# Home, scrolled all the way down with the mini player up: the last row has to
+# clear the mini player and the tab bar, which is what "the card labels are cut
+# off" was about. Scrolled back afterwards so the Arabic pass starts where it
+# always did.
+adb shell input keyevent 4
+sleep 2
+tap_text "Home" || true
+sleep 3
+for i in $(seq 1 10); do adb shell input swipe $((W/2)) $((H*62/100)) $((W/2)) $((H*22/100)) 200; sleep 1; done
+sleep 2
+adb exec-out screencap -p > shots/02b_home_end.png
+adb shell uiautomator dump /sdcard/ui6.xml; adb pull /sdcard/ui6.xml shots/ui_home_end.xml || true
+for i in $(seq 1 12); do adb shell input swipe $((W/2)) $((H*25/100)) $((W/2)) $((H*65/100)) 200; sleep 1; done
+sleep 2
+
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 
 # Arabic: the whole app has to read right to left, and the mini player has to
