@@ -26,81 +26,136 @@ echo "screen ${W}x${H}" > shots/screen.txt
 
 # Taps a visible node by its text or content description. Prints nothing and
 # fails when the node is not on screen, so the caller can fall back.
+# $1 = text to look for, $2 = optional minimum centre-y as a percentage of the
+# screen (used to pick the mini player's copy of a title over the shelf's own).
+# The smallest matching node wins: Compose reports the whole row and the label
+# inside it, and the label is the one whose centre is really on the control.
 tap_node() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
-  python3 - "$1" <<'PY'
+  python3 - "$1" "${2:-0}" "$H" <<'PY'
 import sys, re, xml.etree.ElementTree as ET
 want = sys.argv[1].lower()
+miny = float(sys.argv[2]) / 100.0 * float(sys.argv[3])
 root = ET.parse('/tmp/ui.xml').getroot()
+best = None
 for n in root.iter('node'):
-    text = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
-    if want in text.lower():
-        b = [int(v) for v in re.findall(r'\d+', n.get('bounds'))]
-        print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
-        sys.exit(0)
-sys.exit(1)
+    text = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
+    if want not in text.lower():
+        continue
+    b = [int(v) for v in re.findall(r'\d+', n.get('bounds') or '')]
+    if len(b) != 4:
+        continue
+    cy = (b[1] + b[3]) // 2
+    if cy < miny:
+        continue
+    area = (b[2] - b[0]) * (b[3] - b[1])
+    if best is None or area < best[0]:
+        best = (area, (b[0] + b[2]) // 2, cy)
+if best is None:
+    sys.exit(1)
+print(best[1], best[2])
 PY
 }
 
-tap_text() {  # $1 = text, $2 = screenshot to take right after (optional)
+tap_text() {  # $1 = text, optional $2 = min y percentage
   local xy
-  xy=$(tap_node "$1") || return 1
+  xy=$(tap_node "$1" "${2:-0}") || return 1
   adb shell input tap $xy
   return 0
 }
 
+# The mini player sits over the bottom of the page, above the tab bar.
+tap_mini_player() { tap_text "$1" 70; }
+
+# Waits for the media session to report PLAYING, then says so. A tap that lands
+# and a tap that misses look identical in a screenshot, so the session state is
+# the test, not the picture.
+wait_playing() {  # $1 = file to append the states to, $2 = title to start if idle
+  local out="$1" title="$2" i
+  : > "$out"
+  for attempt in 1 2 3; do
+    if ! adb shell dumpsys media_session | grep -q "state=PLAYING\|state=3"; then
+      tap_text "$title" || tap_text "Midnight Drive" || true
+    fi
+    for i in $(seq 1 6); do
+      sleep 3
+      adb shell dumpsys media_session | grep -E "state=PlaybackState" | head -3 >> "$out"
+      if adb shell dumpsys media_session | grep -q "state=PLAYING\|state=3"; then
+        echo "playing=1" >> "$out"
+        return 0
+      fi
+    done
+  done
+  echo "playing=0" >> "$out"
+  return 1
+}
+
+# The welcome is two pages and its skip button has been missed by fixed
+# coordinates on every run. The app is debuggable, so set the preference that
+# ends the welcome directly; that is the state the skip button writes anyway.
+# The tap route stays as a fallback in case the pref name ever changes.
+mark_onboarding_done() {
+  adb shell am force-stop $P
+  cat > /tmp/onboarding.xml <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="onboarding_complete" value="true" />
+</map>
+XML
+  adb push /tmp/onboarding.xml /data/local/tmp/onboarding.xml >/dev/null 2>&1 || return 1
+  adb shell "run-as $P mkdir -p shared_prefs" >/dev/null 2>&1 || return 1
+  adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bitchord_settings.xml'" >/dev/null 2>&1 || return 1
+  adb shell "run-as $P cat shared_prefs/bitchord_settings.xml" 2>/dev/null | grep -q onboarding_complete
+}
+
+mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
+
 adb shell am start -n $P/com.music.bitchord.MainActivity
-sleep 25
+sleep 22
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
 
-# The welcome is two pages: a name, then the account page, which is skippable
-# and has to be skipped here because nothing on this emulator is signed in.
-tap_text "Your name" || adb shell input tap $((W / 2)) $((H * 76 / 100))
-sleep 2
-adb shell input text "Mostafa"
-sleep 1
-# The keyboard's own Done is what the field answers to; tapping "Next" under it
-# was landing on the keyboard instead.
-adb shell input keyevent 66
-sleep 6
-tap_text "Next" || true
-sleep 4
-adb exec-out screencap -p > shots/01b_welcome_connect.png
-# The welcome's skip says "Skip, use my own files", and it is drawn after the
-# name step, so one tap can land before it exists. Keep tapping until it is
-# gone: a screen with no skip left is the only proof the welcome is behind us.
-for i in $(seq 1 6); do
-  if tap_text "Skip" >/dev/null 2>&1; then sleep 4; else break; fi
-done
-# Wait for Home itself rather than for a fixed number of seconds: the brand
-# name only exists once the welcome is gone.
+# If the pref route did not work, fall back to tapping the welcome's own skip.
+if tap_node "Skip" >/dev/null 2>&1; then
+  echo "welcome: still up, tapping skip" >> shots/onboarding.txt
+  for i in $(seq 1 6); do
+    if tap_text "Skip" >/dev/null 2>&1; then sleep 4; else break; fi
+  done
+fi
+
+# Home is proven by one of its own shelf headings, not by the wordmark: the
+# welcome carries the brand too, which is how a run once reported home_up=1
+# with the sign-in page on screen. "Recently added" only exists on Home.
 HOME_UP=0
-# Home is proven by a library row, not by the wordmark: the welcome can carry
-# the brand too, which is how a run once reported home_up=1 with the sign-in
-# page on screen.
-for i in $(seq 1 18); do
-  if tap_node "Midnight Drive" >/dev/null 2>&1; then HOME_UP=1; break; fi
-  if tap_node "Skip" >/dev/null 2>&1; then tap_text "Skip" >/dev/null 2>&1 || true; fi
+for i in $(seq 1 12); do
+  if tap_node "Recently added" >/dev/null 2>&1; then HOME_UP=1; break; fi
   sleep 5
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt
-sleep 8
+sleep 4
 adb exec-out screencap -p > shots/02_home.png
 adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2a.xml || true
-tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
-sleep 10
+
+# Play a track from Home's own shelf, and prove it started.
+wait_playing shots/playback.txt "Afterglow"
+sleep 2
 adb exec-out screencap -p > shots/03_after_tap.png
-adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -5 > shots/playback.txt
 adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.xml || true
 
-# Now Playing: the mini player at the foot of the page.
-adb shell input tap $((W / 2)) $((H * 94 / 100)); sleep 8
+# Now Playing: the mini player's own title, which sits over the bottom of the
+# page. Tapping a fraction of the height used to land on the tab bar instead.
+tap_mini_player "Afterglow" || true
+sleep 8
 adb exec-out screencap -p > shots/05_now_playing.png
-tap_text "Open lyrics"; sleep 8
-adb exec-out screencap -p > shots/06_lyrics.png
 adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
+
+# Lyrics: the control's description is the lyrics label itself.
+tap_text "Lyrics" || true
+sleep 8
+adb exec-out screencap -p > shots/06_lyrics.png
+adb shell uiautomator dump /sdcard/ui_lyrics.xml; adb pull /sdcard/ui_lyrics.xml shots/ui_lyrics.xml || true
+
 # The translate disc, and what the service actually answered.
 adb logcat -c
 tap_text "Translate lyrics" || true
@@ -120,13 +175,24 @@ adb shell input keyevent 4
 sleep 2
 
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
+
+# Arabic: the whole app has to read right to left, and the mini player has to
+# open Now Playing there too. The track titles stay Latin, so the same tap
+# works in either locale.
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
-adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 25
+adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 22
 adb exec-out screencap -p > shots/04_arabic_home.png
+adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/ui_arabic_home.xml || true
+tap_mini_player "Afterglow" || true
+sleep 8
+adb exec-out screencap -p > shots/04b_arabic_now_playing.png
+adb shell "cmd locale set-app-locales $P --locales en-US" || true
+sleep 2
 
 # ---------------------------------------------------------------------------
 # Airplane mode: the whole app has to work with no connection at all.
 # Launch, browse the local library, play, open Now Playing, open lyrics.
+# English again, so the controls can be found by their labels.
 # ---------------------------------------------------------------------------
 adb shell cmd connectivity airplane-mode enable || adb shell settings put global airplane_mode_on 1
 adb shell svc wifi disable || true
@@ -145,36 +211,25 @@ cat /tmp/ping.txt >> shots/airplane_network.txt || true
 adb shell am force-stop $P
 adb logcat -c
 adb shell am start -n $P/com.music.bitchord.MainActivity
-sleep 30
+sleep 26
 adb exec-out screencap -p > shots/10_airplane_launch.png
 adb shell uiautomator dump /sdcard/ui10.xml; adb pull /sdcard/ui10.xml shots/ui_airplane_launch.xml || true
-sleep 10
+sleep 6
 adb exec-out screencap -p > shots/11_airplane_home.png
 
-# Play from the local shelf, and prove it: tap the row by its text, then wait
-# for the session to report PLAYING. A tap that lands and a tap that misses
-# look identical in a screenshot, so the state is the test.
-: > shots/airplane_playback.txt
-PLAYING=0
-for attempt in 1 2 3; do
-  tap_text "Afterglow" || tap_text "Midnight Drive" || adb shell input tap $((W * 3 / 10)) $((H * 55 / 100))
-  for i in $(seq 1 6); do
-    sleep 3
-    adb shell dumpsys media_session | grep -E "state=PlaybackState" | head -3 >> shots/airplane_playback.txt
-    if adb shell dumpsys media_session | grep -q "state=3\|state=PLAYING"; then PLAYING=1; break 2; fi
-  done
-done
-echo "playing=$PLAYING" >> shots/airplane_playback.txt
+wait_playing shots/airplane_playback.txt "Afterglow"
 sleep 3
 adb exec-out screencap -p > shots/12_airplane_playing.png
 
-# Now Playing, then lyrics.
-adb shell input tap $((W / 2)) $((H * 94 / 100)); sleep 10
+# Now Playing, then lyrics, then a translation attempt with no network: it has
+# to say so rather than fail silently.
+tap_mini_player "Afterglow" || true
+sleep 8
 adb exec-out screencap -p > shots/13_airplane_now_playing.png
-tap_text "Open lyrics"; sleep 10
+tap_text "Lyrics" || true
+sleep 8
 adb exec-out screencap -p > shots/14_airplane_lyrics.png
 adb shell uiautomator dump /sdcard/ui14.xml; adb pull /sdcard/ui14.xml shots/ui_airplane_lyrics.xml || true
-# Translate with the network down: it must say so, not fail silently.
 adb logcat -c
 tap_text "Translate lyrics" || true
 sleep 10

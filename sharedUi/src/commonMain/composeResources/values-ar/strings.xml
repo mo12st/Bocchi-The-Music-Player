@@ -24,4 +24,24 @@
     <string name="sound_chip">الصوت</string>
     <string name="home_continue_title">كمّل اللي كنت بتسمعه</string>
     <string name="top_picks_for_you">مختاراتك</string>
+    <string name="show_all">عرض الكل</string>
+    <string name="find_your_mood">اختار مزاجك</string>
+    <string name="mood_energy">طاقة</string>
+    <string name="mood_energy_line">تراكات سريعة تخلّيك في الحركة.</string>
+    <string name="mood_relax">استرخاء</string>
+    <string name="mood_relax_line">صوت هادي يبطّأ الدنيا شوية.</string>
+    <string name="mood_feeling_blue">مزاج زعلان</string>
+    <string name="mood_feeling_blue_line">أغاني حزينة لما تحتاجها.</string>
+    <string name="mood_feel_good">مزاج حلو</string>
+    <string name="mood_feel_good_line">أغاني مبسوطة ترفع يومك.</string>
+    <string name="mood_focus">تركيز</string>
+    <string name="mood_focus_line">موسيقى ثابتة تخلّيك في المود.</string>
+    <string name="mood_heartbreak">انكسار</string>
+    <string name="mood_heartbreak_line">أغاني الفراق، دمعة كل مرة.</string>
+    <string name="mood_love">حب</string>
+    <string name="mood_love_line">أغاني رومانسية للحظة.</string>
+    <string name="sign_in_youtube_music">سجّل دخول يوتيوب ميوزيك</string>
+    <string name="sign_in_with_google">سجّل دخول بجوجل</string>
+    <string name="library_sign_in_description">سجّل دخول بحساب جوجل عشان تشوف أغانيك المحفوظة وقوائم التشغيل.</string>
+    <string name="personalized_recommendations">اقتراحات مخصصة ليك</string>
 </resources>
