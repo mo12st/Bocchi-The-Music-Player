@@ -710,7 +710,19 @@ fun DetailScreen(
             if (!isArtist) aboutItem()
 
             when (val state = page.songs) {
-                is UiState.Loading -> detailSkeleton(isArtist)
+                is UiState.Loading -> {
+                    if (folder != null && folder.tabs == LocalFolderTab.DEVICE) {
+                        item(key = "folder-scanning") {
+                            Text(
+                                text = stringResource(R.string.perm_media_scanning),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.onBackground.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    detailSkeleton(isArtist)
+                }
                 is UiState.Error -> item { MessageState(state.message) }
                 is UiState.Success -> if (folder != null && folderState != null) {
                     localFolderItems(
