@@ -10,6 +10,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -18,8 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -43,7 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.replay_subtitle
+import com.music.bitchord.sharedui.resources.your_replay
 import com.music.bitchord.ui.player.PlayerSettings
+import org.jetbrains.compose.resources.stringResource
 import com.music.bitchord.ui.player.rememberArtworkColors
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -220,3 +229,45 @@ private const val PLAY_MS = 300f
 private const val OUT_STAGGER = 30f
 private const val OUT_MS = 240f
 private const val LOOP_PAUSE_MS = 5_000L
+
+/**
+ * Home's card for the year story: the pill, what the story is, and a chevron.
+ *
+ * The pill was drawn beside the wordmark, where a looping animation on the
+ * header of a shipping build read as a leftover debug control rather than as
+ * something to open. At the end of the feed it is a card that says what it is.
+ */
+@Composable
+fun ReplayYearCard(badge: ReplayYearBadge, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .clickable(role = Role.Button) { badge.onOpen() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ReplayYearButton(badge, height = 24.dp, modifier = Modifier.widthIn(max = 132.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.your_replay),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(Res.string.replay_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}

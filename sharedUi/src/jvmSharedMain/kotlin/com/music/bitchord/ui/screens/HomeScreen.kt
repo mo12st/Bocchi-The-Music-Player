@@ -208,7 +208,7 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, replayYear, homeSource, onHomeSourceChange) }
+                item { HomeTitle(title, homeSource, onHomeSourceChange) }
             }
             // The banner is for the services. Local needs no account, so asking
             // for one above the listener's own files would be noise.
@@ -266,6 +266,12 @@ fun HomeScreen(
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
+            }
+            // The year story belongs at the end of the feed, as a card that
+            // says what it is, not as a looping pill beside the account icon
+            // where it read as a leftover dev control.
+            if (replayYear != null) {
+                item(key = "replay-year") { ReplayYearCard(replayYear) }
             }
         }
     }
@@ -489,7 +495,6 @@ fun CompactTrackRow(
 @Composable
 private fun HomeTitle(
     title: String,
-    replayYear: ReplayYearBadge? = null,
     homeSource: String = HOME_SOURCE_LOCAL,
     onHomeSourceChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -571,10 +576,6 @@ private fun HomeTitle(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-            }
-            if (replayYear != null) {
-                Spacer(Modifier.width(14.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
         }

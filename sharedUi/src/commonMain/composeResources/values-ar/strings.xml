@@ -67,4 +67,6 @@
         <item>الكلمات بتتجمع</item>
         <item>قربنا نلاقي الكلام</item>
     </string-array>
+    <string name="your_replay">الريكاب بتاعك</string>
+    <string name="replay_subtitle">أكتر أغانيك وفنانينك وألبوماتك</string>
 </resources>
