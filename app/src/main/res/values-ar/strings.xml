@@ -181,10 +181,10 @@
     <string name="dolby_atmos_open_failed">مقدرتش أفتح إعدادات Dolby Atmos</string>
     <string name="update_available">تحديث متاح: v%1$s</string>
     <string name="software_update">تحديث التطبيق</string>
-    <string name="update_available_body">bitchord %1$s متاح للتنزيل.</string>
-    <string name="update_downloading_body">بينزّل bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s جاهز للتثبيت.</string>
-    <string name="update_failed_body">مقدرتش أنزّل bitchord %1$s.</string>
+    <string name="update_available_body">Bocchi %1$s متاح للتنزيل.</string>
+    <string name="update_downloading_body">بينزّل Bocchi %1$s…</string>
+    <string name="update_ready_body">Bocchi %1$s جاهز للتثبيت.</string>
+    <string name="update_failed_body">مقدرتش أنزّل Bocchi %1$s.</string>
     <string name="download_now">نزّل دلوقتي</string>
     <string name="install_now">ثبّت دلوقتي</string>
     <string name="later">بعدين</string>
