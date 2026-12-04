@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
+import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HOME_SOURCE_LOCAL
@@ -168,6 +169,13 @@ fun HomeScreen(
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
+    /**
+     * The track to pick up again: Home's banner, above everything else. Null
+     * until something has been played, and null again when the last thing
+     * played is not in the library on screen.
+     */
+    continueItem: ShelfItem? = null,
+    onContinueClick: ((ShelfItem) -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -213,6 +221,11 @@ fun HomeScreen(
                         modifier = Modifier.padding(bottom = 8.dp),
                         motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
                     )
+                }
+            }
+            if (continueItem != null && onContinueClick != null) {
+                item(key = "continue-listening") {
+                    ContinueListeningBanner(item = continueItem, onClick = onContinueClick)
                 }
             }
             if (onTopPickClick != null) {
@@ -571,6 +584,77 @@ private fun HomeTitle(
         //     style = style,
         //     color = MaterialTheme.colorScheme.onBackground,
         // )
+    }
+}
+
+/**
+ * Home's "continue listening" banner: the last thing played, at full width.
+ *
+ * Artwork on the left at the size of a list row's, the words beside it, and a
+ * play disc on the right, so the whole card is the tap target and the eye has
+ * one obvious thing to press.
+ */
+@Composable
+private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Text(
+            text = stringResource(Res.string.home_continue_title),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onClick(item) }
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .thumbnailBorder(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.subtitle.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(Res.string.play),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
     }
 }
 

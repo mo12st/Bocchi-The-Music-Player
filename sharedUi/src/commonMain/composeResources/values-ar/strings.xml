@@ -22,4 +22,5 @@
     <string name="lyrics_translation_unavailable">مش قادرين نترجم الكلمات دي دلوقتي</string>
     <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>
     <string name="sound_chip">الصوت</string>
+    <string name="home_continue_title">كمّل اللي كنت بتسمعه</string>
 </resources>

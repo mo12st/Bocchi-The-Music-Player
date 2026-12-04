@@ -705,6 +705,7 @@ object ListeningStats {
                             ),
                             ms = ms,
                             plays = plays,
+                            lastPlayedMs = entry.last,
                         )
                     }
             } else {
@@ -723,6 +724,7 @@ object ListeningStats {
                             ),
                             ms = it.ms,
                             plays = it.plays,
+                            lastPlayedMs = it.last,
                         )
                     }
             }
@@ -1141,7 +1143,13 @@ data class ReplayYearData(
 data class ReplayMonthTop(val month: YearMonth, val song: RankedSong)
 
 /** A song row, which keeps the whole [Song] so tapping it can play it. */
-data class RankedSong(val song: Song, val ms: Long, val plays: Int)
+data class RankedSong(
+    val song: Song,
+    val ms: Long,
+    val plays: Int,
+    /** When this track was last played, in epoch millis. Zero if unknown. */
+    val lastPlayedMs: Long = 0L,
+)
 
 /** How far back a Replay reaches. */
 enum class ReplayPeriod(val chip: String) {

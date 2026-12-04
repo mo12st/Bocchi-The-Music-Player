@@ -3584,6 +3584,13 @@ private fun BitChordApp(
                                             }
                                     }
                                 },
+                                continueItem = viewModel.homeContinue.collectAsStateWithLifecycle().value,
+                                onContinueClick = { item ->
+                                    val song = shelfSong(item)
+                                    if (song != null) {
+                                        playRadio(song, QueueSource("Continue listening", PlaybackSourceType.HOME))
+                                    }
+                                },
                                 onItemClick = { item, shelfTitle ->
                                     val song = shelfSong(item)
                                     // Hoisted because ShelfItem lives in :shared, and

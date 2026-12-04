@@ -153,6 +153,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * goes Success while several shelves are still on the wire — counted here
      * so the feed can say more is coming instead of just ending mid-load.
      */
+    /** Home's continue-listening banner: the last local track played, or null. */
+    val homeContinue = MutableStateFlow<ShelfItem?>(null)
+
     private val _homePendingShelves = MutableStateFlow(0)
 
     /** True whenever shelves are still due at the end of the feed, from either source. */
@@ -1967,11 +1970,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
                 videoId = s.videoId, browseId = null,
             )
+            // What he actually played, newest first, narrowed to the files on
+            // this phone — so the banner and the rows are his own listening, not
+            // the library in alphabetical order.
+            val played = runCatching {
+                com.music.bitchord.data.stats.ListeningStats.summary(
+                    com.music.bitchord.data.stats.ReplayPeriod.THIS_MONTH,
+                )
+            }.getOrNull()
+            val localById = songs.associateBy { it.videoId }
+            val recent = played?.songs.orEmpty()
+                .filter { localById.containsKey(it.song.videoId) }
+                .sortedByDescending { it.lastPlayedMs }
+            _homeContinue.value = recent.firstOrNull()
+                ?.let { item(localById.getValue(it.song.videoId)) }
             val shelves = buildList {
                 add(
                     HomeShelf(
                         text(R.string.home_local_recent),
-                        songs.take(12).map(::item),
+                        (if (recent.isNotEmpty()) recent.map { localById.getValue(it.song.videoId) }
+                        else songs).take(12).map(::item),
                         text(R.string.home_local_recent_sub),
                         layout = ShelfLayout.LIST,
                     ),
