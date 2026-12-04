@@ -1552,7 +1552,6 @@
     <string name="edit_tags">عدّل الاسم والبيانات</string>
     <string name="song_title">الاسم</string>
     <string name="edit_tags_note">بتتحفظ في بوتشي بس. ملفك مش بيتغير.</string>
-    <string name="listen_as">اسمع بصفة</string>
     <string name="choose_in_youtube_music">اختار من يوتيوب ميوزك</string>
     <string name="replay_year_label">ريكاب %1$s</string>
 </resources>
