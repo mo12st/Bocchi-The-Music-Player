@@ -1013,6 +1013,8 @@ fun NowPlayingScreen(
     var showLyricsProviders by remember { mutableStateOf(false) }
     // The 8D chip's sheet: the effect belongs where the music is.
     var showEightDModes by remember { mutableStateOf(false) }
+    // The whole sound chain, one tap from the middle of the player.
+    var showSoundSheet by remember { mutableStateOf(false) }
     val eightDMode by PlayerSettings.eightDMode.collectAsStateWithLifecycle()
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
@@ -1894,7 +1896,10 @@ fun NowPlayingScreen(
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
     val playerActions: @Composable () -> Unit = {
-        EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
+            SoundChip(onClick = { showSoundSheet = true })
+        }
         Spacer(Modifier.height(12.dp))
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
@@ -1934,6 +1939,9 @@ fun NowPlayingScreen(
     // whichever layout is on screen, by [FrostedPlayerFrame] — they are
     // overlays over the player, not part of any shape of it.
     val playerOverlays: @Composable () -> Unit = {
+        if (showSoundSheet) {
+            PlayerPlatform.host.SoundSheet(onDismiss = { showSoundSheet = false })
+        }
         if (showEightDModes) {
             EightDModeSheet(
                 current = eightDMode,

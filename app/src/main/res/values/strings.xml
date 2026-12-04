@@ -1522,4 +1522,14 @@
     <string name="sound_preset_vocal">Vocal</string>
     <string name="sound_preset_night">Night</string>
     <string name="sound_preset_karaoke">Karaoke</string>
+    <string name="sound_sheet_title">Sound</string>
+    <string name="sound_sheet_subtitle">Everything that shapes the sound, while the music keeps playing.</string>
+    <string name="sound_group_8d">8D audio</string>
+    <string name="sound_group_presets">Presets</string>
+    <string name="sound_group_eq">Equalizer</string>
+    <string name="sound_group_reverb">Reverb</string>
+    <string name="sound_eq_enabled">Equalizer on</string>
+    <string name="sound_bass">Bass (60–400 Hz)</string>
+    <string name="sound_reverb_amount">Room</string>
+    <string name="sound_reverb_hint">Adds a tail after the presets. The presets keep their own room.</string>
 </resources>

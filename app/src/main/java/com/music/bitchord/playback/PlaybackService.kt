@@ -8165,6 +8165,10 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             AppSettings.soundPreset.collect { applySoundPreset() }
+            AppSettings.reverbMix.collect { mix ->
+                soundPresetsProcessorA.reverbMix = mix
+                soundPresetsProcessorB.reverbMix = mix
+            }
         }
         scope.launch {
             AppSettings.loudnessNormalization.collect {

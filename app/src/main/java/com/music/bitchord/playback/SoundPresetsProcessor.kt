@@ -357,6 +357,52 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
     }
 }
 
+/**
+ * A standalone Schroeder room for the reverb dial.
+ *
+ * Four parallel combs into two allpasses per channel, the same shape Cathedral
+ * is built from, with the wet level set by [mix]. Only the wet signal is added
+ * to the dry one, so the effect can be taken to full wet without ducking the
+ * music.
+ */
+internal class DspRoom(sampleRate: Int, mix: Float) {
+    private val combLengths = listOf(0.0297f, 0.0371f, 0.0411f, 0.0437f)
+    private val allpassLengths = listOf(0.005f, 0.0017f)
+    private val combsLeft = combLengths.map { DspComb((sampleRate * it).toInt(), 0.84f, 0.2f) }
+    private val combsRight = combLengths.map { DspComb((sampleRate * it * 1.03f).toInt(), 0.84f, 0.2f) }
+    private val allpassLeft = allpassLengths.map { DspAllpass((sampleRate * it).toInt(), 0.5f) }
+    private val allpassRight = allpassLengths.map { DspAllpass((sampleRate * it).toInt(), 0.5f) }
+
+    @Volatile
+    var mix: Float = mix
+
+    fun process(block: AudioBlock) {
+        val wet = mix.coerceIn(0f, 1f) * 0.9f
+        if (wet <= 0f) return
+        val samples = block.samples
+        for (frame in 0 until block.frameCount) {
+            val left = samples[2 * frame]
+            val right = samples[2 * frame + 1]
+            val input = (left + right) * 0.5f * 0.3f
+            var leftRoom = 0f
+            var rightRoom = 0f
+            for (comb in combsLeft) leftRoom += comb.process(input)
+            for (comb in combsRight) rightRoom += comb.process(input)
+            for (allpass in allpassLeft) leftRoom = allpass.process(leftRoom)
+            for (allpass in allpassRight) rightRoom = allpass.process(rightRoom)
+            val outLeft = left + leftRoom * wet
+            val outRight = right + rightRoom * wet
+            samples[2 * frame] = if (outLeft.isFinite()) outLeft else left
+            samples[2 * frame + 1] = if (outRight.isFinite()) outRight else right
+        }
+    }
+
+    fun reset() {
+        for (comb in combsLeft + combsRight) comb.reset()
+        for (allpass in allpassLeft + allpassRight) allpass.reset()
+    }
+}
+
 /** The chain stage: one engine per sample rate and preset, rebuilt on change. */
 class SoundPresetsProcessor {
 
@@ -368,7 +414,26 @@ class SoundPresetsProcessor {
             engine = null
         }
 
-    val isActive: Boolean get() = preset != SoundPresets.OFF
+    /**
+     * How much room is added after the preset: 0 is dry, 1 a full hall.
+     *
+     * Its own dial rather than a preset, because the room is a matter of taste
+     * on top of whatever shape is chosen — a listener may want Cathedral's tail
+     * without Cathedral's darkness, or a little room on a flat chain. The room
+     * is the same four combs and two allpasses Cathedral uses, so the two agree.
+     */
+    @Volatile
+    var reverbMix: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field == clamped) return
+            field = clamped
+            if (clamped == 0f) room = null
+        }
+
+    val isActive: Boolean get() = preset != SoundPresets.OFF || reverbMix > 0f
+
+    private var room: DspRoom? = null
 
     private var sampleRate: Int = 0
     private var engine: SoundPresetsEngine? = null
@@ -378,25 +443,34 @@ class SoundPresetsProcessor {
         this.sampleRate = sampleRate
         engine = null
         enginePreset = -1
+        room = null
     }
 
     fun process(block: AudioBlock) {
         if (!isActive || block.channelCount != 2 || block.frameCount == 0) return
         val rate = sampleRate.takeIf { it > 0 } ?: 44_100
-        if (engine == null || enginePreset != preset) {
+        if (preset != SoundPresets.OFF && (engine == null || enginePreset != preset)) {
             engine = SoundPresetsEngine(rate, preset)
             enginePreset = preset
         }
-        engine?.process(block)
+        if (preset != SoundPresets.OFF) engine?.process(block)
+        val mix = reverbMix
+        if (mix > 0f) {
+            val stage = room ?: DspRoom(rate, mix).also { room = it }
+            stage.mix = mix
+            stage.process(block)
+        }
     }
 
     fun flush() {
         engine?.reset()
+        room?.reset()
     }
 
     fun reset() {
         engine = null
         enginePreset = -1
+        room = null
         sampleRate = 0
     }
 }

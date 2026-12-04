@@ -40,6 +40,7 @@ import com.music.bitchord.sharedui.resources.eight_d_off
 import com.music.bitchord.sharedui.resources.eight_d_outside
 import com.music.bitchord.sharedui.resources.eight_d_subtitle
 import com.music.bitchord.sharedui.resources.eight_d_surround
+import com.music.bitchord.sharedui.resources.sound_chip
 import com.music.bitchord.sharedui.resources.eight_d_title
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,6 +87,30 @@ internal fun EightDChip(mode: Int, onClick: () -> Unit, modifier: Modifier = Mod
             text = eightDModeName(mode),
             style = MaterialTheme.typography.labelMedium,
             color = Color.White.copy(alpha = if (on) 0.9f else 0.55f),
+        )
+    }
+}
+
+/**
+ * The sound chip, beside the 8D one: one tap from the middle of the player to
+ * everything that shapes the sound — 8D, the presets, the equaliser and the
+ * reverb — without leaving the track.
+ */
+@Composable
+internal fun SoundChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.sound_chip),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.85f),
         )
     }
 }

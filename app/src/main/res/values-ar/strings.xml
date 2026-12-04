@@ -1528,4 +1528,14 @@
     <string name="sound_preset_vocal">غنا</string>
     <string name="sound_preset_night">بالليل</string>
     <string name="sound_preset_karaoke">كاراوكي</string>
+    <string name="sound_sheet_title">الصوت</string>
+    <string name="sound_sheet_subtitle">كل حاجة بتظبط الصوت، والمزيكا شغالة.</string>
+    <string name="sound_group_8d">صوت 8D</string>
+    <string name="sound_group_presets">البريستات</string>
+    <string name="sound_group_eq">الإيكولايزر</string>
+    <string name="sound_group_reverb">الريفيرب</string>
+    <string name="sound_eq_enabled">الإيكولايزر شغال</string>
+    <string name="sound_bass">الباس (60–400 هرتز)</string>
+    <string name="sound_reverb_amount">الصدى</string>
+    <string name="sound_reverb_hint">بيضيف صدى بعد البريست. كل بريست ليه صدى بتاعه.</string>
 </resources>

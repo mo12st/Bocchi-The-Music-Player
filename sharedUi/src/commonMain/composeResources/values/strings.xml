@@ -307,4 +307,5 @@
     <string name="eight_d_surround">Surround</string>
     <string name="home_source_change">Change music source</string>
     <string name="lyrics_translation_offline">Translation needs a connection. It will work as soon as you are back online.</string>
+    <string name="sound_chip">Sound</string>
 </resources>

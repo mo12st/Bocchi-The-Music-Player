@@ -248,6 +248,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     @Composable
+    override fun SoundSheet(onDismiss: () -> Unit) = BocchiSoundSheet(onDismiss = onDismiss)
+
+    @Composable
     override fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) =
         com.music.bitchord.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 

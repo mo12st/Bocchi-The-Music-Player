@@ -422,6 +422,9 @@ object AppSettings {
      */
     val soundPreset = MutableStateFlow(com.music.bitchord.playback.SoundPresets.OFF)
 
+    /** The reverb dial on the chain: 0 dry, 1 a full hall. */
+    val reverbMix = MutableStateFlow(0f)
+
     /**
      * The app's own equaliser, master switch.
      *
@@ -1111,6 +1114,7 @@ object AppSettings {
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         eightDMode.value = prefs.getInt(KEY_EIGHT_D_MODE, EightD.OFF)
         soundPreset.value = prefs.getInt(KEY_SOUND_PRESET, com.music.bitchord.playback.SoundPresets.OFF)
+        reverbMix.value = prefs.getFloat(KEY_REVERB_MIX, 0f)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1477,6 +1481,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
         // Remembered URLs were picked under the old route; the next play asks again.
         StreamResolver.forgetResolved()
+    }
+
+    fun setReverbMix(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        reverbMix.value = clamped
+        prefs.edit().putFloat(KEY_REVERB_MIX, clamped).apply()
     }
 
     fun setSoundPreset(value: Int) {
@@ -2481,6 +2491,7 @@ object AppSettings {
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_EIGHT_D_MODE = "eight_d_mode"
+    private const val KEY_REVERB_MIX = "reverb_mix"
     private const val KEY_SOUND_PRESET = "sound_preset"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"

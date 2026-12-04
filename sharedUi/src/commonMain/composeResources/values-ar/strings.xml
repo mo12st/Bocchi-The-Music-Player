@@ -21,4 +21,5 @@
     <string name="lyrics_already_in_language">الكلمات أصلاً بـ%1$s</string>
     <string name="lyrics_translation_unavailable">مش قادرين نترجم الكلمات دي دلوقتي</string>
     <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>
+    <string name="sound_chip">الصوت</string>
 </resources>

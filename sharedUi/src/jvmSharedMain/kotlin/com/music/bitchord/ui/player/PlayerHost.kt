@@ -138,6 +138,10 @@ interface PlayerHost {
         targetLanguageTag: String,
     ): LyricsRomanizationResult
 
+    /** The sound sheet: 8D, presets, equaliser, reverb, over the player. */
+    @Composable
+    fun SoundSheet(onDismiss: () -> Unit)
+
     /** A short, non-blocking notice — a Toast on the phone. */
     fun showMessage(message: String)
 
