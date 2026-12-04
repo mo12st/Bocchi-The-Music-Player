@@ -72,3 +72,24 @@ only where we are in it.
   The emulator harness has never started a track. Green means it compiles,
   installs and reaches Home.
 - There is no visualizer in this fork. Do not claim one.
+
+## Polish pass (main, 10:45 — his eye, in this order)
+- The orange REPLAY badge on Home reads as a leftover dev control. Give it a
+  real home or remove it.
+- Home's scroll content needs bottom padding equal to mini player + tab bar:
+  card labels ("Echo Valley / Layla Rahman", "Paper Boats", "Static Blo…") are
+  cut off behind the chrome today.
+- The equalizer sliders in the Sound sheet disagree with themselves: at 0 dB
+  the thumb is at the far right while a separate marker sits in the centre.
+  Thumb and marker must be the same value.
+- Chip rows and carousels clip labels mid-word ("In your", "Cathedra") and the
+  mood carousel runs off the edge. Scroll them with proper edge padding.
+- The final screenshot set must include the same screens in Arabic, since that
+  is what he actually sees.
+
+## Open finding (10:40)
+- A local file carrying a LYRICS tag shows "No lyrics for this track". The
+  embedded reader and its unit test exist, so the failure is in the path, not
+  the parser. Until it is fixed, translation cannot be shown for Local and the
+  release notes may not claim it. Capture the Lyrics tag in logcat on the next
+  shots run to see which branch returns empty.
