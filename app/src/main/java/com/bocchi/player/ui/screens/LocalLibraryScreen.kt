@@ -69,7 +69,12 @@ fun LocalLibraryScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER - 4.dp, top = 2.dp, bottom = 2.dp),
+                .padding(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER - 4.dp,
+                    top = contentPadding.calculateTopPadding() + 2.dp,
+                    bottom = 2.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -116,7 +121,12 @@ fun LocalLibraryScreen(
         if (sorted.isEmpty()) {
             MessageState(stringResource(R.string.home_local_empty))
         } else {
-            LazyColumn(state = listState, contentPadding = contentPadding) {
+            // The top padding already sits above the header; the list keeps only the
+            // bottom clearance for the mini player and tab bar, so no gap is doubled.
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+            ) {
                 itemsIndexed(sorted, key = { _, song -> song.videoId }) { index, song ->
                     SongRow(
                         song = song,

@@ -227,7 +227,24 @@ object LocalMediaRepository {
     }
 
     private fun String?.cleanTag(): String? =
-        takeUnless { it.isNullOrBlank() || it == "<unknown>" }
+        takeUnless { it.isNullOrBlank() || it == "<unknown>" }?.let(::repairMojibake)
+
+    /**
+     * Some taggers store UTF-8 bytes in a field read as Windows-1252, so
+     * "You're" with a curly apostrophe arrives as "Youâ€™re". Undo that when
+     * the text round-trips cleanly as UTF-8; leave anything else alone.
+     */
+    internal fun repairMojibake(text: String): String {
+        if (text.none { it == '\u00C3' || it == '\u00C2' || it == '\u00E2' }) return text
+        return runCatching {
+            val bytes = text.toByteArray(charset("windows-1252"))
+            val decoder = Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            val fixed = decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+            if (fixed.length < text.length && '?' !in fixed.filter { it !in text }) fixed else text
+        }.getOrDefault(text)
+    }
 
     /**
      * A way for a build to look beyond MediaStore — the Android TV app reads USB
