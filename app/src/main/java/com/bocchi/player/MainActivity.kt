@@ -1014,7 +1014,15 @@ private fun BocchiApp(
     // surface that draws a heart — the player and the track menu alike.
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
-    val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
+    val offlinePlaylistGroups = remember(offlinePlaylists, context.resources.configuration) {
+        offlinePlaylists.map { pl ->
+            pl.toGroup().copy(
+                subtitle = context.resources.getQuantityString(
+                    R.plurals.song_count_plural, pl.songs.size, pl.songs.size,
+                ),
+            )
+        }
+    }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
         val uri = song.localUri
         when {
