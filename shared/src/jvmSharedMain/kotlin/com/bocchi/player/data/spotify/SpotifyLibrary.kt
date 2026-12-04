@@ -266,7 +266,7 @@ object SpotifyLibrary {
         }.getOrDefault(emptyList())
     }
 
-    private fun apiGet(path: String): JsonObject {
+    private suspend fun apiGet(path: String): JsonObject {
         val request = Request.Builder()
             .url("https://api.spotify.com/v1/$path")
             .apply { authHeaders().forEach { (name, value) -> header(name, value) } }
@@ -298,7 +298,7 @@ object SpotifyLibrary {
         )
     }
 
-    private fun apiTracks(id: String): List<SpotifyTrack> =
+    private suspend fun apiTracks(id: String): List<SpotifyTrack> =
         if (id == RECENT_ID) {
             apiGet("me/player/recently-played?limit=50").arr("items").orEmpty()
                 .mapNotNull { it.jsonObject.obj("track")?.let(::apiTrack) }
