@@ -15,8 +15,20 @@ import java.io.File
 class CrashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val text = runCatching { File(filesDir, CrashReporter.FILE_NAME).readText() }
-            .getOrDefault("No crash report found.")
+        val crash = runCatching { File(filesDir, CrashReporter.FILE_NAME).readText() }
+            .getOrDefault("No uncaught-exception report.")
+        val steps = runCatching { File(filesDir, "startup.log").readLines().takeLast(60).joinToString("\n") }
+            .getOrDefault("No startup log.")
+        val exits = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val am = getSystemService(android.app.ActivityManager::class.java)
+                am.getHistoricalProcessExitReasons(packageName, 0, 6).joinToString("\n") {
+                    java.util.Date(it.timestamp).toString() + " " + it.processName + " reason=" + it.reason +
+                        " status=" + it.status + " " + (it.description ?: "")
+                }
+            } else "exit reasons need Android 11+"
+        }.getOrElse { "exit reasons failed: $it" }
+        val text = "== EXIT REASONS (system) ==\n$exits\n\n== LAST STARTUP STEPS ==\n$steps\n\n== UNCAUGHT EXCEPTION ==\n$crash"
         val body = TextView(this).apply {
             this.text = text
             textSize = 11f
