@@ -268,6 +268,26 @@ adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/u
 tap_mini_player "Afterglow" || true
 sleep 8
 adb exec-out screencap -p > shots/04b_arabic_now_playing.png
+# Same screens end to end, Arabic then English, so the two can be laid side by
+# side: Home scrolled to the end (mood cards vs mini player and nav), and the
+# player again after a large font size.
+adb shell input keyevent KEYCODE_BACK; sleep 2
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 400 250; done; sleep 2
+adb exec-out screencap -p > shots/04c_arabic_home_end.png
+adb shell settings put system font_scale 1.3; sleep 2
+adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
+adb exec-out screencap -p > shots/04d_arabic_home_bigfont.png
+tap_mini_player "Afterglow" || true; sleep 8
+adb exec-out screencap -p > shots/04e_arabic_player_bigfont.png
+adb shell "cmd locale set-app-locales $P --locales en-US" || true
+adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
+adb exec-out screencap -p > shots/05c_english_home_bigfont.png
+tap_mini_player "Afterglow" || true; sleep 8
+adb exec-out screencap -p > shots/05d_english_player_bigfont.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 400 250; done; sleep 2
+adb exec-out screencap -p > shots/05b_english_home_end.png
+adb shell settings put system font_scale 1.0; sleep 2
 adb shell "cmd locale set-app-locales $P --locales en-US" || true
 sleep 2
 
