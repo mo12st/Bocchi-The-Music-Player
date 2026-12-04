@@ -2166,6 +2166,11 @@ private fun BitChordApp(
                 artist = InnertubeParser.artistFromSubtitle(item.subtitle),
                 thumbnailUrl = item.thumbnailUrl,
                 isVideo = item.isVideo,
+                // A file on the phone has its own address as its id. Dropping
+                // it here made every track played from a Home shelf look like
+                // a streamed one, so the lyrics lookup never opened the file
+                // and "No lyrics for this track" sat over a tagged song.
+                localUri = videoId.takeIf { it.startsWith("content://") || it.startsWith("file://") },
             )
         }
     }
