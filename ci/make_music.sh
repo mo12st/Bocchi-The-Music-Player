@@ -3,6 +3,7 @@
 set -e
 mkdir -p music tmp
 i=0
+LYRICS=$'The city hums beneath my feet\nI keep the headlights in my eyes\nEvery street remembers me\nAnd every window holds the night'
 while IFS='|' read -r title artist album color freq; do
   i=$((i+1))
   ffmpeg -y -loglevel error -f lavfi -i "color=c=${color}:s=500x500:d=1" \
@@ -10,6 +11,7 @@ while IFS='|' read -r title artist album color freq; do
   ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=${freq}:duration=40" -c:a libmp3lame -b:a 64k tmp/$i.mp3
   ffmpeg -y -loglevel error -i tmp/$i.mp3 -i tmp/$i.jpg -map 0:a -map 1:v -c copy -id3v2_version 3 \
     -metadata title="$title" -metadata artist="$artist" -metadata album="$album" -metadata track="$i" \
+    -metadata lyrics="$LYRICS" \
     -disposition:v attached_pic music/$i.mp3
 done <<'LIST'
 Midnight Drive|Nova Lane|Neon Hours|0x8E2DE2|220

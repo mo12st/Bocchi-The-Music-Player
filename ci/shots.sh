@@ -92,6 +92,13 @@ adb exec-out screencap -p > shots/05_now_playing.png
 tap_text "Open lyrics"; sleep 8
 adb exec-out screencap -p > shots/06_lyrics.png
 adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
+# The translate disc, and what the service actually answered.
+adb logcat -c
+tap_text "Translate lyrics" || true
+sleep 14
+adb exec-out screencap -p > shots/07_translated.png
+adb shell uiautomator dump /sdcard/ui4.xml; adb pull /sdcard/ui4.xml shots/ui_translated.xml || true
+adb logcat -d | grep -iE "LyricsTranslation|OkHttp|HTTP" | tail -40 > shots/translation_log.txt || true
 
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
@@ -137,6 +144,12 @@ adb exec-out screencap -p > shots/13_airplane_now_playing.png
 tap_text "Open lyrics"; sleep 10
 adb exec-out screencap -p > shots/14_airplane_lyrics.png
 adb shell uiautomator dump /sdcard/ui14.xml; adb pull /sdcard/ui14.xml shots/ui_airplane_lyrics.xml || true
+# Translate with the network down: it must say so, not fail silently.
+adb logcat -c
+tap_text "Translate lyrics" || true
+sleep 10
+adb exec-out screencap -p > shots/15_airplane_translate.png
+adb logcat -d | grep -iE "LyricsTranslation|UnknownHost|Unable to resolve" | tail -20 > shots/airplane_translation_log.txt || true
 
 # A crash, or a network call that threw while there was no network, fails the run.
 adb logcat -d -s AndroidRuntime:E > shots/airplane_crash.txt || true
