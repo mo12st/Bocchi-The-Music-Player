@@ -90,7 +90,7 @@ class DspChain(
         // past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
-            spatialEnabled = spatial.isActive || presets.isActive,
+            spatialEnabled = spatial.shapesOutput || presets.isActive,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
         )

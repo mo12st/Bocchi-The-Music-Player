@@ -47,7 +47,8 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         }
 
     /** Whether either shape of this processor is doing anything to the block. */
-    val isActive: Boolean get() = enabled || EightD.isMode(eightDMode)
+    /** Named away from isActive: the AudioProcessor base class already has one. */
+    val shapesOutput: Boolean get() = enabled || EightD.isMode(eightDMode)
 
     private var engine: EightDEngine? = null
     private var engineMode: Int = EightD.OFF
