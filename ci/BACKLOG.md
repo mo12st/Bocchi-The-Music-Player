@@ -28,6 +28,11 @@ only where we are in it.
   grouping, recently added, folders, the empty state with no files.
 - Local must feel like the player, not a fallback tab.
 
+## Source picker on the logo (his 56777726)
+- Tapping the app logo / ring mark at the top of Home opens the source menu
+  (Local, Spotify, YouTube Music) instead of a separate dropdown arrow.
+- The active source stays visible in the header.
+
 ## Sources visibly different (his 56756197)
 - Local: files, folders, recently added, sort/group, no recommendations.
 - Spotify: account playlists/albums/artists, its own sections, a badge.
