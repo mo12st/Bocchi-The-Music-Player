@@ -95,7 +95,7 @@ object UpdateChecker {
                 }
                 .filter { isNewer(it.version, currentVersion) }
                 .maxByOrNull { rank(it.version) }
-        }.onFailure { DebugLog.log(TAG, "update check failed: ${it.message}") }.getOrNull()
+        }.onFailure { DebugLog.w(TAG, "update check failed: ${it.message}") }.getOrNull()
     }
 
     /** 0.1.16 as a number a list can be sorted by. */
