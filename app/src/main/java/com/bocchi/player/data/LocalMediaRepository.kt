@@ -179,6 +179,53 @@ object LocalMediaRepository {
     )
 
     /** What MediaStore writes into a column it has nothing for. */
+    /** Folders that say where a file lives, not who made it. */
+    private val GENERIC_FOLDERS = setOf(
+        "music", "download", "downloads", "audio", "audios", "sounds", "media", "0", "emulated", "storage",
+        "sdcard", "internal", "documents", "dcim", "recordings", "voice", "voice recorder", "ringtones",
+        "notifications", "alarms", "podcasts", "audiobooks", "telegram", "telegram audio", "whatsapp",
+        "whatsapp audio", "bluetooth", "my music", "songs", "mp3", "new folder", "android", "data",
+        "unknown", "<unknown>", "bocchi",
+    )
+
+    /**
+     * Who made a track, trying each source in turn: the embedded tag, then an
+     * "Artist - Title" file name, then the folder the file sits in. Only when all
+     * three say nothing does it come out as the placeholder, which the screens
+     * translate when they show it.
+     */
+    internal fun resolveArtist(tag: String?, fileName: String?, path: String?): String {
+        tag.cleanTag()?.let { return tidyArtist(it) }
+        fileName?.let { parseFileName(it.substringBeforeLast('.')).artist }
+            ?.takeIf { it.isNotBlank() }?.let { return tidyArtist(it) }
+        path?.substringBeforeLast('/', "")?.substringAfterLast('/')?.trim()
+            ?.takeIf { it.isNotBlank() && it.lowercase() !in GENERIC_FOLDERS && !it.all { c -> c.isDigit() } }
+            ?.let { return tidyArtist(it) }
+        return "Unknown Artist"
+    }
+
+    /** Trimmed and with runs of spaces collapsed. */
+    internal fun tidyArtist(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
+
+    /**
+     * One spelling per artist: "Daft Punk", "Daft Punk " and "daft punk" become
+     * whichever of them the library uses most, so the artist list has one entry.
+     */
+    internal fun canonicalArtists(songs: List<Song>): List<Song> {
+        val byKey = HashMap<String, HashMap<String, Int>>()
+        for (song in songs) {
+            val spelling = tidyArtist(song.artist)
+            byKey.getOrPut(spelling.lowercase()) { HashMap() }.merge(spelling, 1, Int::plus)
+        }
+        val chosen = byKey.mapValues { (_, spellings) ->
+            spellings.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).first().key
+        }
+        return songs.map { song ->
+            val canonical = chosen[tidyArtist(song.artist).lowercase()] ?: song.artist
+            if (canonical == song.artist) song else song.copy(artist = canonical)
+        }
+    }
+
     private fun String?.cleanTag(): String? =
         takeUnless { it.isNullOrBlank() || it == "<unknown>" }
 
@@ -267,7 +314,7 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        extraLocalMusic?.invoke(context, songs) ?: songs
+        canonicalArtists(extraLocalMusic?.invoke(context, songs) ?: songs)
     }
 
     private val AUDIO_PROJECTION = arrayOf(
@@ -318,7 +365,11 @@ object LocalMediaRepository {
             return Song(
                 videoId = videoIdByUri[contentUri] ?: contentUri,
                 title = songTitle,
-                artist = cursor.getString(artist).cleanTag() ?: "Unknown Artist",
+                artist = resolveArtist(
+                    tag = cursor.getString(artist),
+                    fileName = name,
+                    path = cursor.getString(data),
+                ),
                 thumbnailUrl = trackArtworkUrl(contentUri),
                 durationText = durationMs.takeIf { it > 0 }?.let { formatDuration(it) },
                 albumName = cursor.getString(album).cleanTag(),
