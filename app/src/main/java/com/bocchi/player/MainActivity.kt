@@ -3898,7 +3898,7 @@ private fun BocchiApp(
                                 val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
                                 val localViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
                                 LocalFolder(
-                                    state = localFolderStates.getOrPut("library:local") { LocalFolderState() },
+                                    state = localFolderStates.getOrPut("library:local") { LocalFolderState().also { it.tab = LocalFolderTab.PLAYLISTS } },
                                     sort = localSort,
                                     viewType = localViewType,
                                     onOpenGroup = viewModel::openLocalGroup,
