@@ -367,6 +367,7 @@ import com.bocchi.player.data.OfflinePlaylists
 import com.bocchi.player.data.toGroup
 import com.bocchi.player.data.settings.LibraryViewType
 import com.bocchi.player.data.settings.LocalMusicSort
+import androidx.compose.foundation.layout.asPaddingValues
 import com.bocchi.player.ui.screens.HomeScreen
 import com.bocchi.player.ui.screens.MixesScreen
 import com.bocchi.player.ui.screens.LibraryGridPage
@@ -2514,7 +2515,11 @@ private fun BocchiApp(
     // See [topBarContentPadding].
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
+        // Nav bar, mini player, the gesture inset and a margin: at the end of
+        // the scroll the last row has to sit clear of all of them, at any
+        // system font size, which makes the glass taller.
+        bottom = (if (player.song != null) 224.dp else 152.dp) +
+            androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
 
     // What colour the page currently under the bars is. The fades either end
