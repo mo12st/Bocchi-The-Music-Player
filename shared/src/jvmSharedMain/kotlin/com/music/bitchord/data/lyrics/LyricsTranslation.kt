@@ -1,5 +1,6 @@
 package com.music.bitchord.data.lyrics
 
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.Http
 import java.io.File
 import java.io.FileInputStream
@@ -52,6 +53,9 @@ object LyricsTranslation {
 
         data class SameLanguage(val language: String) : Result
         data object Unavailable : Result
+
+        /** The service could not be reached at all — offline, blocked or throttled. */
+        data object Network : Result
     }
 
     sealed interface RomanizationResult {
@@ -66,6 +70,10 @@ object LyricsTranslation {
     }
 
     private const val ENDPOINT = "https://translate.googleapis.com/translate_a/single"
+    // The same API on a second host. When one is blocked or throttled on a
+    // carrier the other often still answers, and a listener on a phone in a
+    // country that filters Google sees no difference.
+    private const val FALLBACK_ENDPOINT = "https://translate.google.com/translate_a/single"
     private const val INPUT_TOOLS_ENDPOINT = "https://inputtools.google.com/request"
     // Version 3 invalidates answers cached before the Latin-script retry existed;
     // otherwise a song that once came back untranslated would never take the
@@ -105,6 +113,13 @@ object LyricsTranslation {
      */
     @Volatile
     var cacheDir: File? = null
+
+    private const val TAG = "LyricsTranslation"
+    private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
+    /** Set when no host answered at all, cleared at the start of every attempt. */
+    @Volatile
+    private var networkFailure = false
     private val client by lazy {
         Http.client.newBuilder()
             .callTimeout(12, TimeUnit.SECONDS)
@@ -148,6 +163,7 @@ object LyricsTranslation {
         // to "zh" hands back Simplified whichever one was asked for. The
         // narrowing is still done, but only where it belongs — in
         // [sameLanguage], which is asking a different question.
+        networkFailure = false
         val target = targetLanguageTag.trim()
         if (target.isBlank() || lines.isEmpty()) return Result.Unavailable
 
@@ -177,14 +193,14 @@ object LyricsTranslation {
                 group.map { batch -> async { requestBatch(batch, target) } }.awaitAll()
             }
         }
-        if (answers.any { it == null }) return Result.Unavailable
+        if (answers.any { it == null }) return if (networkFailure) Result.Network else Result.Unavailable
         val complete = answers.filterNotNull()
         val source = complete
             .groupBy { canonicalLanguage(it.sourceLanguage) }
             .maxByOrNull { (_, values) -> values.sumOf { it.sourceWeight } }
             ?.key
             .orEmpty()
-        if (source.isBlank()) return Result.Unavailable
+        if (source.isBlank()) return if (networkFailure) Result.Network else Result.Unavailable
 
         var translated = complete.flatMap { it.translations }
         if (translated.size != slots.size) return Result.Unavailable
@@ -334,85 +350,128 @@ object LyricsTranslation {
         return result
     }
 
-    private fun payload(slots: List<TextSlot>): String = buildString {
-        slots.forEachIndexed { index, slot ->
-            if (index > 0) append('\n').append(marker(index)).append('\n')
-            append(slot.text)
+    /**
+     * The lines of one batch, one per line.
+     *
+     * This used to wrap every line in private-use markers (U+E000 … U+E001) and
+     * cut the answer back apart on them. The endpoint stopped echoing those
+     * characters: they come back stripped, leaving a bare "0001" behind, so a
+     * whole song came back as one unsplittable part and every translation ended
+     * as Unavailable — the control was there, it just always failed. Newlines
+     * still survive, and the answer comes back one segment per line with the
+     * source text beside its translation, so the lines are matched by position
+     * and never by a marker that the service can silently delete.
+     */
+    private fun payload(slots: List<TextSlot>): String = slots.joinToString("\n") { it.text }
+
+    /** One answered segment: the text that was sent and what came back for it. */
+    private data class Segment(val source: String, val translated: String)
+
+    private data class Answer(val segments: List<Segment>, val language: String)
+
+    private fun parseAnswer(response: String): Answer? = runCatching {
+        val root = json.parseToJsonElement(response).jsonArray
+        val segments = root[0].jsonArray.map { segment ->
+            val parts = segment.jsonArray
+            Segment(
+                source = parts.getOrNull(1)?.jsonPrimitive?.contentOrNull.orEmpty(),
+                translated = parts.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
         }
+        Answer(segments, root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty())
+    }.getOrNull()
+
+    /**
+     * Put an answer back on the lines that were sent, in order.
+     *
+     * The endpoint keeps line order, so a matching count is the whole answer.
+     * When it merges short lines, the translated text still carries its own
+     * newlines and those are used instead.
+     */
+    private fun assign(slots: List<TextSlot>, segments: List<Segment>): List<String>? {
+        if (segments.isEmpty()) return null
+        if (segments.size == slots.size) {
+            val byPosition = segments.map { it.translated.trim() }
+            if (byPosition.none { it.isBlank() }) return byPosition
+        }
+        val joined = segments.joinToString("") { it.translated }
+        val byNewline = joined.split('\n').map(String::trim).filter { it.isNotEmpty() }
+        if (byNewline.size == slots.size && byNewline.none { it.isBlank() }) return byNewline
+        return null
     }
 
-    private fun marker(index: Int): String = "\uE000${index.toString().padStart(4, '0')}\uE001"
+    /**
+     * One request to the endpoint, trying the second host when the first is
+     * unreachable. The status code is logged either way: a phone that cannot
+     * translate should leave a line in logcat saying whether it was a 403, a
+     * 429, or no route to the host at all.
+     */
+    private suspend fun post(
+        payload: String,
+        target: String,
+        sourceLanguage: String,
+        format: String,
+    ): String? {
+        var reached = false
+        listOf(ENDPOINT, FALLBACK_ENDPOINT).forEach { endpoint ->
+            val body = FormBody.Builder()
+                .add("client", "dict-chrome-ex")
+                .add("sl", sourceLanguage)
+                .add("tl", target)
+                .add("dt", format)
+                .add("q", payload)
+                .build()
+            val request = Request.Builder()
+                .url(endpoint)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .post(body)
+                .build()
+            val response = try {
+                client.newCall(request).awaitBody()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: IOException) {
+                DebugLog.d(TAG, "${request.url.host} failed: ${error.message}")
+                return@forEach
+            }
+            DebugLog.d(TAG, "${request.url.host} answered")
+            reached = true
+            return response
+        }
+        if (!reached) networkFailure = true
+        DebugLog.w(TAG, "no host answered for target $target")
+        return null
+    }
 
     private suspend fun requestBatch(
         batch: Batch,
         target: String,
         sourceLanguage: String = "auto",
     ): BatchAnswer? {
-        val body = FormBody.Builder()
-            .add("client", "dict-chrome-ex")
-            .add("sl", sourceLanguage)
-            .add("tl", target)
-            .add("dt", "t")
-            .add("q", batch.payload)
-            .build()
-        val request = Request.Builder()
-            .url(ENDPOINT)
-            .header("User-Agent", "BitChord/1.7.1")
-            .header("Accept", "application/json")
-            .post(body)
-            .build()
-        val response = try {
-            client.newCall(request).awaitBody()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: IOException) {
-            return null
-        }
-        return runCatching {
-            val root = json.parseToJsonElement(response).jsonArray
-            val translatedBody = root[0].jsonArray.joinToString(separator = "") { segment ->
-                segment.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
-            }
-            val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parts = splitMarked(translatedBody)
-            if (parts.size != batch.slots.size || parts.any { it.isBlank() }) return@runCatching null
-            BatchAnswer(parts, source, batch.payload.length)
-        }.getOrNull()
+        val response = post(batch.payload, target, sourceLanguage, "t") ?: return null
+        val answer = parseAnswer(response) ?: return null
+        val parts = assign(batch.slots, answer.segments) ?: return null
+        return BatchAnswer(parts, answer.language, batch.payload.length)
     }
 
     private suspend fun requestRomanizationBatch(batch: Batch, target: String): BatchAnswer? {
-        val body = FormBody.Builder()
-            .add("client", "dict-chrome-ex")
-            .add("sl", "auto")
-            .add("tl", target)
-            .add("dt", "rm")
-            .add("q", batch.payload)
-            .build()
-        val request = Request.Builder()
-            .url(ENDPOINT)
-            .header("User-Agent", "BitChord/1.7.1")
-            .header("Accept", "application/json")
-            .post(body)
-            .build()
-        val response = try {
-            client.newCall(request).awaitBody()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: IOException) {
-            return null
-        }
-        return runCatching {
-            val root = json.parseToJsonElement(response).jsonArray
-            val romanizedBody = root[0].jsonArray.joinToString(separator = "") { segment ->
+        val response = post(batch.payload, target, "auto", "rm") ?: return null
+        val answer = parseAnswer(response) ?: return null
+        if (answer.language.isBlank()) return null
+        // Romanization comes back in the same segment, at index 3.
+        val romanized = runCatching {
+            json.parseToJsonElement(response).jsonArray[0].jsonArray.map { segment ->
                 segment.jsonArray.getOrNull(3)?.jsonPrimitive?.contentOrNull.orEmpty()
             }
-            val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parts = splitMarked(romanizedBody)
-            if (source.isBlank() || parts.size != batch.slots.size || parts.any { it.isBlank() }) {
-                return@runCatching null
-            }
-            BatchAnswer(parts, source, batch.payload.length)
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        val parts = if (romanized.size == batch.slots.size) {
+            romanized.map(String::trim)
+        } else {
+            romanized.joinToString("").split('\n').map(String::trim).filter { it.isNotEmpty() }
+        }
+        if (parts.size != batch.slots.size || parts.any { it.isBlank() }) return null
+        return BatchAnswer(parts, answer.language, batch.payload.length)
     }
 
     private suspend fun retryRomanizedTranslation(

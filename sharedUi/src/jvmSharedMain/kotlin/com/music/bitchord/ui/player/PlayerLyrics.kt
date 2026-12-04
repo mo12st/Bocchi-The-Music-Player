@@ -3141,6 +3141,7 @@ internal fun rememberLyricsTranslation(
     // Resolved here, in composition, for the callbacks below to show.
     val alreadyInLanguageMessage = stringResource(Res.string.lyrics_already_in_language, translationLanguageName)
     val translationUnavailableMessage = stringResource(Res.string.lyrics_translation_unavailable)
+    val translationNetworkMessage = stringResource(Res.string.lyrics_translation_offline)
     val alreadyRomanizedMessage = stringResource(Res.string.lyrics_already_romanized)
     val romanizationUnavailableMessage = stringResource(Res.string.lyrics_romanization_unavailable)
     var translationState by remember(trackId, translationLanguage, lyrics) {
@@ -3231,6 +3232,10 @@ internal fun rememberLyricsTranslation(
                         LyricsTranslationResult.Unavailable -> {
                             translationState = LyricsTranslationUiState.Idle
                             PlayerPlatform.host.showMessage(translationUnavailableMessage)
+                        }
+                        LyricsTranslationResult.Network -> {
+                            translationState = LyricsTranslationUiState.Idle
+                            PlayerPlatform.host.showMessage(translationNetworkMessage)
                         }
                     }
                 }

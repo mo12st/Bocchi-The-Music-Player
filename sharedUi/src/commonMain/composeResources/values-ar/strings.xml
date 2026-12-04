@@ -14,4 +14,11 @@
     <string name="eight_d_ear">جوه ودنك</string>
     <string name="eight_d_surround">محيط</string>
     <string name="home_source_change">غيّر مصدر الموسيقى</string>
+    <string name="lyrics_translation_offline">الترجمة محتاجة إنترنت. هتشتغل أول ما الشبكة ترجع.</string>
+    <string name="translate_lyrics">ترجمة الكلمات</string>
+    <string name="translating_lyrics_to">بنترجم الكلمات إلى %1$s…</string>
+    <string name="lyrics_translated_to">الكلمات مترجمة إلى %1$s</string>
+    <string name="lyrics_already_in_language">الكلمات أصلاً بـ%1$s</string>
+    <string name="lyrics_translation_unavailable">مش قادرين نترجم الكلمات دي دلوقتي</string>
+    <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>
 </resources>

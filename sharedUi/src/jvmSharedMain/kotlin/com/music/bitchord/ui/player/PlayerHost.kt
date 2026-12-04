@@ -398,6 +398,9 @@ sealed interface LyricsTranslationResult {
     data class Translated(val lines: List<LyricLine>) : LyricsTranslationResult
     data class SameLanguage(val language: String) : LyricsTranslationResult
     data object Unavailable : LyricsTranslationResult
+
+    /** No host answered: offline, blocked or throttled. */
+    data object Network : LyricsTranslationResult
 }
 
 sealed interface LyricsRomanizationResult {
