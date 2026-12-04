@@ -1156,6 +1156,8 @@ object AppSettings {
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = false
         homeSource.value = prefs.getString(KEY_HOME_SOURCE, HOME_SOURCE_LOCAL) ?: HOME_SOURCE_LOCAL
+        updateDismissedTag.value = prefs.getString(KEY_UPDATE_DISMISSED_TAG, "").orEmpty()
+        updateCheckedAt.value = prefs.getLong(KEY_UPDATE_CHECKED_AT, 0L)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
@@ -2231,6 +2233,24 @@ object AppSettings {
         return cleaned.ifBlank { DEFAULT_DOWNLOAD_FOLDER }
     }
 
+    /**
+     * The update reminder: which release was waved away, and when the feed was
+     * last asked. One release is mentioned once, and the feed is asked at most
+     * once a day, so the check costs nothing and never nags.
+     */
+    val updateDismissedTag = MutableStateFlow("")
+    val updateCheckedAt = MutableStateFlow(0L)
+
+    fun dismissUpdate(tag: String) {
+        updateDismissedTag.value = tag
+        prefs.edit().putString(KEY_UPDATE_DISMISSED_TAG, tag).apply()
+    }
+
+    fun setUpdateCheckedAt(millis: Long) {
+        updateCheckedAt.value = millis
+        prefs.edit().putLong(KEY_UPDATE_CHECKED_AT, millis).apply()
+    }
+
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
@@ -2615,6 +2635,9 @@ object AppSettings {
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
+    private const val KEY_UPDATE_DISMISSED_TAG = "update_dismissed_tag"
+    private const val KEY_UPDATE_CHECKED_AT = "update_checked_at"
+
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     /** The folder downloads land in when nothing else has been chosen. */
     const val DEFAULT_DOWNLOAD_FOLDER = "Bocchi"

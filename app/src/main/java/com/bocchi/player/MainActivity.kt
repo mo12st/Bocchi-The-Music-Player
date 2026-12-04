@@ -949,6 +949,19 @@ private fun BocchiApp(
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val homeSource by viewModel.homeSource.collectAsStateWithLifecycle()
+
+    // One look at the releases feed a day. A release the listener has already
+    // waved away is not offered again, so an update is mentioned once.
+    var updateOffer by remember { mutableStateOf<com.bocchi.player.data.UpdateChecker.Update?>(null) }
+    LaunchedEffect(Unit) {
+        val day = 24L * 60L * 60L * 1000L
+        if (System.currentTimeMillis() - AppSettings.updateCheckedAt.value < day) return@LaunchedEffect
+        AppSettings.setUpdateCheckedAt(System.currentTimeMillis())
+        val found = runCatching {
+            com.bocchi.player.data.UpdateChecker.latest(BuildConfig.VERSION_NAME)
+        }.getOrNull()
+        if (found != null && found.tag != AppSettings.updateDismissedTag.value) updateOffer = found
+    }
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
@@ -4087,6 +4100,29 @@ private fun BocchiApp(
                     }
                 }
 
+                updateOffer?.let { offer ->
+                    UpdateCard(
+                        version = offer.version,
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        onDownload = {
+                            val url = offer.apkUrl ?: offer.pageUrl
+                            if (url.isNotBlank()) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            }
+                            AppSettings.dismissUpdate(offer.tag)
+                            updateOffer = null
+                        },
+                        onDismiss = {
+                            AppSettings.dismissUpdate(offer.tag)
+                            updateOffer = null
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
+                    )
+                }
                 if ((homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) &&
                     detail == null && route == null &&
                     (selectedTab == TAB_HOME || selectedTab == TAB_LIBRARY) &&
@@ -6850,3 +6886,36 @@ private suspend fun LazyListState.scrollToTopEased() {
 
 /** Safely converts a nullable Float to non-null, defaulting to 0f for null. */
 private fun Float?.orZero(): Float = this ?: 0f
+
+/** The one-line update reminder: what is out, a way to get it, and a way to wave it away. */
+@Composable
+private fun UpdateCard(
+    version: String,
+    currentVersion: String,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Card(modifier = modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.update_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.update_body, version, currentVersion),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
+                Spacer(Modifier.width(4.dp))
+                TextButton(onClick = onDownload) { Text(stringResource(R.string.update_get)) }
+            }
+        }
+    }
+}

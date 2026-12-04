@@ -1523,6 +1523,10 @@
     <string name="home_spotify_shelf">قوائم التشغيل على سبوتيفاي</string>
     <string name="home_spotify_top">أكتر أغانيك سماعًا</string>
     <string name="home_spotify_note">تصفح بس. سبوتيفاي مش بيسمح بالتشغيل هنا</string>
+    <string name="update_title">في تحديث جديد</string>
+    <string name="update_body">بوتشي %1$s نزل. عندك %2$s.</string>
+    <string name="update_get">نزّل</string>
+    <string name="update_later">بعدين</string>
     <string name="home_mixed_empty">مفيش حاجة تتعرض لسه. ضيف أغاني على الموبايل، أو سجّل دخول سبوتيفاي أو يوتيوب ميوزيك.</string>
     <string name="sound_preset">بريست الصوت</string>
     <string name="sound_preset_off">مقفول</string>
