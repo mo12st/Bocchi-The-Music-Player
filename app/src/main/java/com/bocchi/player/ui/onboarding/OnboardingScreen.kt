@@ -307,7 +307,7 @@ private fun Title(text: String) {
         style = MaterialTheme.typography.displayLarge.copy(
             fontSize = 40.sp,
             lineHeight = 44.sp,
-            letterSpacing = (-1.2).sp,
+            letterSpacing = 0.sp,
         ),
         color = Color.White,
     )
@@ -322,7 +322,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     val style = MaterialTheme.typography.displayLarge.copy(
         fontSize = 26.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.6).sp,
+        letterSpacing = 0.sp,
         color = Color.White,
     )
     Box(
