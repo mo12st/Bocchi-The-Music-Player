@@ -1521,6 +1521,7 @@
     <string name="home_spotify_unreachable">مش قادرين نوصل لسبوتيفاي. الموسيقى المحلية شغالة من غير إنترنت.</string>
     <string name="home_spotify_empty">مفيش قوائم تشغيل على حساب سبوتيفاي ده.</string>
     <string name="home_spotify_shelf">قوائم التشغيل على سبوتيفاي</string>
+    <string name="home_spotify_top">أكتر أغانيك سماعًا</string>
     <string name="home_spotify_note">تصفح بس. سبوتيفاي مش بيسمح بالتشغيل هنا</string>
     <string name="sound_preset">بريست الصوت</string>
     <string name="sound_preset_off">مقفول</string>

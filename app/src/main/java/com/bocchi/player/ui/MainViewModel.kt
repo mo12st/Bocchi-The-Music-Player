@@ -2188,24 +2188,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _home.value = UiState.Error(text(R.string.home_spotify_empty))
                 return@launch
             }
-            val items = playlists.map { playlist ->
-                ShelfItem(
-                    title = playlist.name,
-                    subtitle = playlist.owner.orEmpty(),
-                    thumbnailUrl = playlist.imageUrl,
-                    videoId = null,
-                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+            fun card(playlist: com.bocchi.player.data.spotify.SpotifyPlaylist) = ShelfItem(
+                title = playlist.name,
+                subtitle = playlist.owner.orEmpty(),
+                thumbnailUrl = playlist.imageUrl,
+                videoId = null,
+                browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+            )
+            // The reliable layer first: recently played and top tracks from the
+            // public API, offered only when the account answers for them.
+            val apiCards = if (runCatching { SpotifyLibrary.apiLists() }.getOrDefault(false)) {
+                listOf(
+                    com.bocchi.player.data.spotify.SpotifyPlaylist(
+                        SpotifyLibrary.RECENT_ID, text(R.string.home_local_played), null, null,
+                    ),
+                    com.bocchi.player.data.spotify.SpotifyPlaylist(
+                        SpotifyLibrary.TOP_ID, text(R.string.home_spotify_top), null, null,
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+            val base = HomeShelf(
+                text(R.string.home_spotify_shelf),
+                (apiCards + playlists).map(::card),
+                text(R.string.home_spotify_note),
+            )
+            // Show the library at once; Spotify's own sections (Made for you and
+            // the rest) join below when its home query answers. If the query is
+            // refused, the shelf above is all there is and nothing breaks.
+            _home.value = UiState.Success(listOf(base))
+            val country = java.util.Locale.getDefault().country.ifBlank { "US" }
+            val sections = runCatching {
+                SpotifyLibrary.home(java.util.TimeZone.getDefault().id, country)
+            }.getOrDefault(emptyList())
+            if (sections.isNotEmpty() && AppSettings.homeSource.value == HOME_SOURCE_SPOTIFY) {
+                _home.value = UiState.Success(
+                    listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) },
                 )
             }
-            _home.value = UiState.Success(
-                listOf(
-                    HomeShelf(
-                        text(R.string.home_spotify_shelf),
-                        items,
-                        text(R.string.home_spotify_note),
-                    ),
-                ),
-            )
         }
     }
 

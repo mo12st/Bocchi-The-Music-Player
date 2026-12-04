@@ -1515,6 +1515,7 @@
     <string name="home_spotify_unreachable">Spotify could not be reached. Local music still plays with no connection.</string>
     <string name="home_spotify_empty">No Spotify playlists on this account.</string>
     <string name="home_spotify_shelf">Spotify playlists</string>
+    <string name="home_spotify_top">Your top tracks</string>
     <string name="home_spotify_note">Browse only. Spotify does not allow playback here</string>
     <string name="sound_preset">Sound preset</string>
     <string name="sound_preset_off">Off</string>

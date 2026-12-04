@@ -31,6 +31,9 @@ data class SpotifyPlaylist(
     val imageUrl: String?,
 )
 
+/** One row of Spotify's own home: a titled shelf of playlists (Made for you, Daily Mixes and the like). */
+data class SpotifyShelf(val title: String, val items: List<SpotifyPlaylist>)
+
 data class SpotifyTrack(
     val id: String,
     val title: String,
@@ -96,6 +99,9 @@ object SpotifyLibrary {
         playlistId: String,
         onPage: (List<SpotifyTrack>) -> Unit = {},
     ): List<SpotifyTrack> = withContext(Dispatchers.IO) {
+        if (playlistId == RECENT_ID || playlistId == TOP_ID) {
+            return@withContext apiTracks(playlistId).also(onPage)
+        }
         val headers = authHeaders()
         val collected = mutableListOf<SpotifyTrack>()
         var offset = 0
@@ -155,6 +161,7 @@ object SpotifyLibrary {
      */
     suspend fun cover(playlistId: String): String? = withContext(Dispatchers.IO) {
         if (playlistId == LIKED_ID) return@withContext LIKED_COVER
+        if (playlistId == RECENT_ID || playlistId == TOP_ID) return@withContext null
         val variables = buildJsonObject {
             put("uri", "spotify:playlist:$playlistId")
             put("offset", 0)
@@ -187,7 +194,118 @@ object SpotifyLibrary {
         }
     }
 
-    private fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject {
+    /** Pseudo-playlist ids for the two public-API lists, opened like Liked Songs. */
+    const val RECENT_ID = "recent"
+    const val TOP_ID = "top"
+
+    /**
+     * The `home` query's last hash seen in a web player capture. Spotify rotates
+     * these without notice, so it is only a first guess: [gql] swaps in the
+     * live one from the web player's own bundle when the first try is refused.
+     */
+    private const val HOME = "5fb7da7a03ee2776c0670856609cb85a189a3cecc36cc160b91cde79063b9cf1"
+    private val liveHashes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var hashesRefreshedAt = 0L
+
+    private fun staleHash(e: Throwable): Boolean {
+        val m = e.message.orEmpty()
+        return m.contains("PersistedQuery", ignoreCase = true) ||
+            m.contains("failed (400)") || m.contains("failed (404)")
+    }
+
+    /**
+     * Reads every `new X("operation","query","<sha256>"` constant out of the
+     * web player's scripts and keeps them as the hashes to use. At most once
+     * every ten minutes; true when it found any.
+     */
+    @Synchronized
+    private fun refreshHashes(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - hashesRefreshedAt < 10 * 60_000L) return liveHashes.isNotEmpty()
+        hashesRefreshedAt = now
+        val client = Http.client.newBuilder().callTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+        fun fetch(url: String): String = client.newCall(
+            Request.Builder().url(url).header("User-Agent", USER_AGENT).build(),
+        ).execute().use { it.body?.string().orEmpty() }
+        return runCatching {
+            val page = fetch("https://open.spotify.com/")
+            val scripts = Regex("""https://open\.spotifycdn\.com/[^"'\s>]+\.js""").findAll(page)
+                .map { it.value }.distinct().filter { it.contains("web-player") }.take(6).toList()
+            val pattern = Regex("""new [\w$]+(?:\.[\w$]+)?\("(\w+)","(?:query|mutation|subscription)","([0-9a-f]{64})"""")
+            for (url in scripts) {
+                val text = runCatching { fetch(url) }.getOrDefault("")
+                pattern.findAll(text).forEach { liveHashes[it.groupValues[1]] = it.groupValues[2] }
+            }
+            liveHashes.isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    private fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject =
+        try {
+            gqlOnce(operation, liveHashes[operation] ?: hash, variables, headers)
+        } catch (e: IllegalStateException) {
+            if (!staleHash(e) || !refreshHashes() || liveHashes[operation] == null) throw e
+            gqlOnce(operation, liveHashes.getValue(operation), variables, headers)
+        }
+
+    /** Spotify's own home as shelves of playlists; empty when the query is refused, never an error. */
+    suspend fun home(timeZone: String, country: String): List<SpotifyShelf> = withContext(Dispatchers.IO) {
+        runCatching {
+            val variables = buildJsonObject {
+                put("timeZone", timeZone)
+                put("sp_t", "")
+                put("country", country)
+                put("facet", null as String?)
+                put("sectionItemsLimit", 10)
+            }
+            val root = gql("home", HOME, variables, authHeaders())
+            parseHome(root)
+        }.getOrDefault(emptyList())
+    }
+
+    private fun apiGet(path: String): JsonObject {
+        val request = Request.Builder()
+            .url("https://api.spotify.com/v1/$path")
+            .apply { authHeaders().forEach { (name, value) -> header(name, value) } }
+            .build()
+        val text = Http.client.newCall(request).execute().use { response ->
+            val payload = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("Spotify api failed (${response.code})")
+            payload
+        }
+        return json.parseToJsonElement(text).jsonObject
+    }
+
+    /** True when the public API answers for this account: recently played and top tracks are then offered. */
+    suspend fun apiLists(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { apiGet("me/player/recently-played?limit=1"); true }.getOrDefault(false)
+    }
+
+    private fun apiTrack(t: JsonObject): SpotifyTrack? {
+        val id = t.str("id") ?: return null
+        val title = t.str("name").orEmpty().ifBlank { return null }
+        val album = t.obj("album")
+        return SpotifyTrack(
+            id = id,
+            title = title,
+            artist = t.arr("artists").orEmpty().mapNotNull { it.jsonObject.str("name") }.joinToString(", "),
+            album = album?.str("name"),
+            durationMs = t.int("duration_ms") ?: 0,
+            imageUrl = album?.arr("images")?.firstOrNull()?.jsonObject?.str("url"),
+        )
+    }
+
+    private fun apiTracks(id: String): List<SpotifyTrack> =
+        if (id == RECENT_ID) {
+            apiGet("me/player/recently-played?limit=50").arr("items").orEmpty()
+                .mapNotNull { it.jsonObject.obj("track")?.let(::apiTrack) }
+                .distinctBy { it.id }
+        } else {
+            apiGet("me/top/tracks?limit=50&time_range=medium_term").arr("items").orEmpty()
+                .mapNotNull { apiTrack(it.jsonObject) }
+        }
+
+    private fun gqlOnce(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject {
         val body = buildJsonObject {
             put("variables", variables)
             put("operationName", operation)
@@ -323,3 +441,26 @@ private fun JsonObject.str(key: String): String? =
 
 private fun JsonObject.int(key: String): Int? =
     this[key]?.takeIf { it !is JsonNull }?.jsonPrimitive?.intOrNull
+
+/** Spotify's home response: `data.home.sectionContainer.sections.items`, keeping only sections made of playlists. */
+internal fun parseHome(root: JsonObject): List<SpotifyShelf> {
+    val sections = root.obj("data")?.obj("home")?.obj("sectionContainer")?.obj("sections")?.arr("items")
+        ?: return emptyList()
+    return sections.mapNotNull { section ->
+        val data = section.jsonObject.obj("data")
+        val title = data?.obj("title")?.str("transformedLabel").orEmpty()
+        if (title.isBlank()) return@mapNotNull null
+        val items = section.jsonObject.obj("sectionItems")?.arr("items").orEmpty().mapNotNull { item ->
+            val content = item.jsonObject.obj("content")?.obj("data") ?: return@mapNotNull null
+            val uri = content.str("uri")?.takeIf { it.startsWith("spotify:playlist:") } ?: return@mapNotNull null
+            val name = content.str("name").orEmpty().ifBlank { return@mapNotNull null }
+            SpotifyPlaylist(
+                id = uri.substringAfterLast(":"),
+                name = name,
+                owner = content.obj("ownerV2")?.obj("data")?.str("name"),
+                imageUrl = largestSource(content.obj("images")),
+            )
+        }
+        if (items.isEmpty()) null else SpotifyShelf(title, items)
+    }
+}
