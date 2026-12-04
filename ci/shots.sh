@@ -68,12 +68,21 @@ sleep 6
 tap_text "Next" || true
 sleep 4
 adb exec-out screencap -p > shots/01b_welcome_connect.png
-tap_text "Skip" || adb shell input tap $((W / 2)) $((H * 82 / 100))
+# The welcome's skip says "Skip, use my own files", and it is drawn after the
+# name step, so one tap can land before it exists. Keep tapping until it is
+# gone: a screen with no skip left is the only proof the welcome is behind us.
+for i in $(seq 1 6); do
+  if tap_text "Skip" >/dev/null 2>&1; then sleep 4; else break; fi
+done
 # Wait for Home itself rather than for a fixed number of seconds: the brand
 # name only exists once the welcome is gone.
 HOME_UP=0
-for i in $(seq 1 15); do
-  if tap_node "Bocchi" >/dev/null 2>&1; then HOME_UP=1; break; fi
+# Home is proven by a library row, not by the wordmark: the welcome can carry
+# the brand too, which is how a run once reported home_up=1 with the sign-in
+# page on screen.
+for i in $(seq 1 18); do
+  if tap_node "Midnight Drive" >/dev/null 2>&1; then HOME_UP=1; break; fi
+  if tap_node "Skip" >/dev/null 2>&1; then tap_text "Skip" >/dev/null 2>&1 || true; fi
   sleep 5
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt
