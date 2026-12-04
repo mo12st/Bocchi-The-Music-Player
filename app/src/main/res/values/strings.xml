@@ -1581,4 +1581,11 @@
     <string name="lyrics_src_detail_lrclib">Whole lines only, and always up</string>
     <string name="lyrics_src_detail_genius">Plain text fallback, massive web catalogue</string>
     <string name="lyrics_src_label_captions">YouTube captions</string>
+    <string name="perm_media_title">Bocchi needs to see your music</string>
+    <string name="perm_media_body">Allow access to audio files so Bocchi can list and play the songs on your phone. Nothing is uploaded.</string>
+    <string name="perm_media_denied">Permission was turned off. Open the app settings, then Permissions, and allow Music and audio (or Storage).</string>
+    <string name="perm_media_allow">Allow access</string>
+    <string name="perm_media_open_settings">Open settings</string>
+    <string name="perm_media_scanning">Scanning your music…</string>
+    <string name="perm_media_none_found">No audio files found on this device</string>
 </resources>

@@ -2274,6 +2274,25 @@ private fun BocchiApp(
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
+    // Whether audio may be read, re-checked every time the app comes back to the
+    // front (the settings page is where a permanent denial gets fixed), and a
+    // rescan as soon as it flips to granted.
+    var mediaGranted by remember { mutableStateOf(LocalMediaRepository.hasStoragePermission(context)) }
+    var mediaAsked by rememberSaveable { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val now = LocalMediaRepository.hasStoragePermission(context)
+        if (now && !mediaGranted) {
+            viewModel.reloadLocalDetail("local:all")
+            viewModel.reloadLocalDetail("local:downloads")
+            viewModel.loadLibrarySongs()
+        }
+        mediaGranted = now
+    }
+    val mediaPermanentlyDenied = !mediaGranted && com.bocchi.player.ui.components.isPermanentlyDenied(
+        context as? android.app.Activity,
+        mediaPermission,
+        mediaAsked,
+    )
     // The Search tab's Library source reads the Local Music folder, so it asks
     // for the same permission opening that folder does.
     val onSearchSourceChange: (SearchSource) -> Unit = { source ->
@@ -3977,6 +3996,20 @@ private fun BocchiApp(
                     }
                 }
 
+                if (homeSource == HOME_SOURCE_LOCAL && detail == null && route == null &&
+                    (selectedTab == TAB_HOME || selectedTab == TAB_LIBRARY) &&
+                    !mediaGranted
+                ) {
+                    com.bocchi.player.ui.components.MediaPermissionCard(
+                        permanentlyDenied = mediaPermanentlyDenied,
+                        onRequest = {
+                            mediaAsked = true
+                            mediaPermissionLauncher.launch(mediaPermission)
+                        },
+                        onOpenSettings = { com.bocchi.player.ui.components.openAppSettings(context) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
                 // The top-bar footprint is transparent on every page so the
                 // shared app-level gradient is continuous; its controls float
                 // as separate circles in both the glass and blur materials.

@@ -1587,4 +1587,11 @@
     <string name="lyrics_src_detail_lrclib">سطر كامل بس، ودايمًا شغّال</string>
     <string name="lyrics_src_detail_genius">نص عادي كبديل، وكتالوج ضخم على الويب</string>
     <string name="lyrics_src_label_captions">ترجمة يوتيوب</string>
+    <string name="perm_media_title">بوتشي محتاج يشوف موسيقتك</string>
+    <string name="perm_media_body">اسمح بالوصول لملفات الصوت عشان بوتشي يعرض ويشغّل الأغاني اللي على موبايلك. مفيش حاجة بتترفع.</string>
+    <string name="perm_media_denied">الإذن اتقفل. افتح إعدادات التطبيق، بعدين الأذونات، واسمح بالموسيقى والصوت (أو التخزين).</string>
+    <string name="perm_media_allow">اسمح بالوصول</string>
+    <string name="perm_media_open_settings">افتح الإعدادات</string>
+    <string name="perm_media_scanning">بندوّر على موسيقتك…</string>
+    <string name="perm_media_none_found">مفيش ملفات صوت على الجهاز ده</string>
 </resources>
