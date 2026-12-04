@@ -305,4 +305,5 @@
     <string name="eight_d_behind">Behind</string>
     <string name="eight_d_ear">In your ear</string>
     <string name="eight_d_surround">Surround</string>
+    <string name="home_source_change">Change music source</string>
 </resources>

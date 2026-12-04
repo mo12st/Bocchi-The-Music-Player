@@ -36,6 +36,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,8 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -479,6 +484,7 @@ private fun HomeTitle(
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
+        HomeSourceSwitch(homeSource, onHomeSourceChange, Modifier.padding(bottom = 10.dp))
         // The wordmark, and the year story's button right after it when there
         // is a year to tell. Sized off the wordmark so the two keep their
         // proportion under the system font scale.
@@ -512,7 +518,6 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
-        HomeSourceSwitch(homeSource, onHomeSourceChange)
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
         //     text = title,
@@ -523,10 +528,12 @@ private fun HomeTitle(
 }
 
 /**
- * Home's source switch: the phone's own files, Spotify, or YouTube Music.
+ * Home's source picker: the phone's own files, Spotify, or YouTube Music.
  *
- * Three pills rather than a menu, because the choice changes what the whole
- * page is and should be one tap away. The selected one is the accent.
+ * A dropdown at the very top of the page rather than a row of pills, because
+ * the choice changes what the whole app is: it belongs above the wordmark, and
+ * it should read as one value you change, not three buttons competing with the
+ * feed below them.
  */
 @Composable
 private fun HomeSourceSwitch(
@@ -534,45 +541,67 @@ private fun HomeSourceSwitch(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SourcePill(stringResource(Res.string.home_source_local), current == HOME_SOURCE_LOCAL) {
-            onSelect(HOME_SOURCE_LOCAL)
+    var open by remember { mutableStateOf(false) }
+    val label = when (current) {
+        HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
+        HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        else -> stringResource(Res.string.home_source_local)
+    }
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                .clickable { open = true }
+                .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Icon(
+                imageVector = Icons.Rounded.ArrowDropDown,
+                contentDescription = stringResource(Res.string.home_source_change),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        SourcePill(stringResource(Res.string.home_source_spotify), current == HOME_SOURCE_SPOTIFY) {
-            onSelect(HOME_SOURCE_SPOTIFY)
-        }
-        SourcePill(stringResource(Res.string.home_source_youtube), current == HOME_SOURCE_YOUTUBE) {
-            onSelect(HOME_SOURCE_YOUTUBE)
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            SourceMenuItem(stringResource(Res.string.home_source_local), current == HOME_SOURCE_LOCAL) {
+                open = false
+                onSelect(HOME_SOURCE_LOCAL)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_spotify), current == HOME_SOURCE_SPOTIFY) {
+                open = false
+                onSelect(HOME_SOURCE_SPOTIFY)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_youtube), current == HOME_SOURCE_YOUTUBE) {
+                open = false
+                onSelect(HOME_SOURCE_YOUTUBE)
+            }
         }
     }
 }
 
 @Composable
-private fun SourcePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+private fun SourceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+        },
+        onClick = onClick,
+    )
 }
 
 /** The wordmark's height against the heading's font size. */
