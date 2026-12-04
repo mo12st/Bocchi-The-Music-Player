@@ -1897,11 +1897,10 @@ fun NowPlayingScreen(
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
     val playerActions: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
-            SoundChip(onClick = { showSoundSheet = true })
-        }
-        Spacer(Modifier.height(12.dp))
+        // The sound controls sit under the transport row, not above it: over
+        // the scrubber they pushed the progress bar up the player and the
+        // whole stack lost its footing. Below the row they read as part of the
+        // same control block, one line, centred under the transport.
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
@@ -1917,12 +1916,21 @@ fun NowPlayingScreen(
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
         )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
+            SoundChip(onClick = { showSoundSheet = true })
+        }
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier.fillMaxWidth().height(20.dp),
                 contentAlignment = Alignment.TopCenter,
