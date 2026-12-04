@@ -164,8 +164,8 @@
     <string name="spotify_empty_tracks">القائمة دي مفيهاش أغاني</string>
     <string name="spotify_track_unavailable">ماقدرتش ألاقي الأغنية دي على YouTube Music</string>
     <string name="account_scrobbling">الحساب والـ scrobbling</string>
-    <string name="rich_presence">Rich presence</string>
-    <string name="scrobbling">Scrobbling</string>
+    <string name="rich_presence">حالة النشاط على ديسكورد</string>
+    <string name="scrobbling">تسجيل الاستماع</string>
     <string name="now_playing">بيشتغل دلوقتي</string>
     <string name="selected">متحدد</string>
     <string name="select_all">تحديد الكل</string>
@@ -239,7 +239,7 @@
     <string name="spatial_audio_subtitle">بيوسّع الأغاني الستيريو لإحساس أعمق</string>
     <string name="spatial_audio_atmos_subtitle">واقف للأغنية دي · Dolby Atmos مكاني أصلاً</string>
     <string name="animated_cover_cellular">شغّل الغلاف المتحرك على داتا الموبايل</string>
-    <string name="replay">Replay</string>
+    <string name="replay">الريكاب</string>
     <string name="replay_subtitle">أكتر أغانيك وفنانينك وألبوماتك وأنواعك سماعاً</string>
     <string name="work_out_genres">استخرج الأنواع</string>
     <string name="export_data">صدّر البيانات</string>
@@ -384,7 +384,7 @@
     <string name="reduce_dynamic_blur_subtitle">بيبدّل الزجاج المضبّب بخلفيات مصمتة في التطبيق كله</string>
     <string name="disable_blend_effects">عطّل تأثيرات المزج</string>
     <string name="disable_blend_effects_subtitle">بيعرض أيقونات المشغّل والنصوص والقوائم الغامقة بالأبيض العادي بدل ما يلوّنها بالغلاف</string>
-    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass">الزجاج السائل</string>
     <string name="liquid_glass_subtitle">زجاج حقيقي بينكسر فيه الضوء على شريط التنقل العايم. أندرويد 12 وأحدث بس؛ بيستهلك جرافيك أكتر.</string>
     <string name="progressive_blur">ضبابية متدرجة</string>
     <string name="glass_performance">أداء أحسن للزجاج</string>
@@ -431,7 +431,7 @@
     <string name="medium">متوسطة</string>
     <string name="high">عالية</string>
     <string name="standard">عادية</string>
-    <string name="lossless">Lossless</string>
+    <string name="lossless">بدون فقدان للجودة</string>
     <string name="system">النظام</string>
     <string name="light">فاتح</string>
     <string name="dark">غامق</string>
@@ -519,7 +519,7 @@
     <string name="shuffle_on">العشوائي شغّال</string>
     <string name="shuffle_off">العشوائي مقفول</string>
     <string name="audio_pipeline">مسار الصوت</string>
-    <string name="cast_dialog_title">Cast</string>
+    <string name="cast_dialog_title">إرسال لجهاز</string>
     <string name="cast_dialog_subtitle">شغّل على Chromecast أو سماعة Google Cast</string>
     <string name="cast_searching">بيدوّر على أجهزة…</string>
     <string name="cast_searching_hint">موبايلك والجهاز لازم يكونوا على نفس شبكة الواي فاي.</string>
@@ -834,7 +834,7 @@
     <string name="lyrics_share_description">السطور اللي اخترتها، على كارت مع الغلاف.</string>
     <string name="lyrics_share_story">حوّل لستوري</string>
     <string name="lyrics_share_story_revert">حوّل لكارت</string>
-    <string name="lyrics_share_canvas">Canvas</string>
+    <string name="lyrics_share_canvas">لوحة</string>
     <string name="lyrics_share_video">فيديو</string>
     <string name="lyrics_share_image">صورة</string>
     <string name="lyrics_share_saving">بيحفظ…</string>
@@ -1205,7 +1205,7 @@
     <string name="pipeline_loudness">علو الصوت</string>
     <string name="pipeline_loudness_gain">التضخيم</string>
     <string name="pipeline_loudness_measured">المقاس</string>
-    <string name="pipeline_bit_exact">Bit-exact</string>
+    <string name="pipeline_bit_exact">مطابق للبت</string>
     <string name="loudness_measuring">بيقيس…</string>
     <string name="loudness_gain_db">%1$s ديسيبل</string>
     <string name="loudness_lufs">%1$s LUFS</string>
@@ -1242,7 +1242,7 @@
     <string name="shelf_artists_on_the_rise">فنانين صاعدين</string>
     <string name="shelf_top_tunes_right_now">أعلى الأغاني دلوقتي</string>
     <string name="shelf_concerts">حفلات</string>
-    <string name="shelf_shorts">Shorts</string>
+    <string name="shelf_shorts">مقاطع قصيرة</string>
     <string name="shelf_single">سينجل</string>
     <string name="shelf_chart">ترتيب</string>
     <string name="shelf_song_item">أغنية</string>
@@ -1552,4 +1552,7 @@
     <string name="edit_tags">عدّل الاسم والبيانات</string>
     <string name="song_title">الاسم</string>
     <string name="edit_tags_note">بتتحفظ في بوتشي بس. ملفك مش بيتغير.</string>
+    <string name="listen_as">اسمع بصفة</string>
+    <string name="choose_in_youtube_music">اختار من يوتيوب ميوزك</string>
+    <string name="replay_year_label">ريكاب %1$s</string>
 </resources>

@@ -309,4 +309,5 @@
     <string name="lyrics_translation_offline">Translation needs a connection. It will work as soon as you are back online.</string>
     <string name="sound_chip">Sound</string>
     <string name="home_continue_title">Continue listening</string>
+    <string name="top_result">Top result</string>
 </resources>

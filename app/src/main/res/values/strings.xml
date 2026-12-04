@@ -1546,4 +1546,7 @@
     <string name="edit_tags">Edit name and tags</string>
     <string name="song_title">Title</string>
     <string name="edit_tags_note">Saved in Bocchi only. Your file is not changed.</string>
+    <string name="listen_as">Listen as</string>
+    <string name="choose_in_youtube_music">Choose in YouTube Music</string>
+    <string name="replay_year_label">Replay %1$s</string>
 </resources>
