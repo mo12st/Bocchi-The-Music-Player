@@ -193,8 +193,27 @@ sleep 2
 # clear the mini player and the tab bar, which is what "the card labels are cut
 # off" was about. Scrolled back afterwards so the Arabic pass starts where it
 # always did.
+# A second track, so the play history has two entries to show.
+adb shell input keyevent 87
+sleep 8
 tap_text "Home" || true
+sleep 4
+# Home's top after listening: the continue-listening banner and the shelves built from the history.
+adb exec-out screencap -p > shots/02c_home_after_listening.png
+adb shell uiautomator dump /sdcard/ui7.xml; adb pull /sdcard/ui7.xml shots/ui_home_after_listening.xml || true
+# The source menu, then the other sources' own empty or signed-out states, then back to Local.
+tap_text "Local" || true
+sleep 2
+adb exec-out screencap -p > shots/02d_source_menu.png
+adb shell uiautomator dump /sdcard/ui8.xml; adb pull /sdcard/ui8.xml shots/ui_source_menu.xml || true
+tap_text "YouTube Music" || true
+sleep 6
+adb exec-out screencap -p > shots/02e_source_youtube.png
+tap_text "YouTube Music" || tap_text "Local" || true
+sleep 2
+tap_text "Local" || true
 sleep 3
+adb exec-out screencap -p > shots/02f_source_back_to_local.png
 for i in $(seq 1 10); do adb shell input swipe $((W/2)) $((H*62/100)) $((W/2)) $((H*22/100)) 200; sleep 1; done
 sleep 2
 adb exec-out screencap -p > shots/02b_home_end.png
