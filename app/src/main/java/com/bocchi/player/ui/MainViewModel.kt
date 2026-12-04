@@ -1638,6 +1638,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             PlaybackTracker.registeredPlays.drop(1).collect { homeStale = true }
         }
         viewModelScope.launch {
+            // A sample filed, which is not the same thing: registering a play
+            // needs an account to register it with, so a file on this phone
+            // never does it, and a minute of a track is already listening that
+            // Home's banner and rows are built from.
+            com.bocchi.player.data.stats.ListeningStats.revision.drop(1).collect { homeStale = true }
+        }
+        viewModelScope.launch {
             BoundedContextRequests.snapshot.collect { snapshot ->
                 snapshot?.let(::applyBoundedContextSnapshot)
             }
@@ -1692,12 +1699,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var homeStale = false
 
+    /**
+     * The ids the Local page was last built from.
+     *
+     * A refresh has to tell this phone's own listening from listening that
+     * happened on YouTube, which lands in the same month of stats. Kept from the
+     * load rather than asked of the folder again: the folder is what the page
+     * already shows, and re-scanning it to answer a narrower question is work
+     * nobody asked for.
+     */
+    private var localLibraryIds: Set<String> = emptySet()
+
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
         if (!homeStale) return
         homeStale = false
+        if (AppSettings.homeSource.value == HOME_SOURCE_LOCAL) {
+            refreshLocalHomeRecents()
+            return
+        }
         // A first load already in flight will pick the new play up by itself.
         if (_home.value is UiState.Success) refreshHomeRecents()
+    }
+
+    /**
+     * Re-reads what was played into the Local home, in place.
+     *
+     * The banner and the row under it are the two things on this page that come
+     * from listening rather than from the library, and a track played while the
+     * tab was away changes both. Only they are swapped in: the rest of the page
+     * was read off the folder, which has not moved, and re-reading it would put
+     * a spinner where the page was every time the tab came back.
+     */
+    private fun refreshLocalHomeRecents() {
+        val identity = listenerKey()
+        val generation = homeLoadGeneration.get()
+        viewModelScope.launch {
+            val played = runCatching {
+                com.bocchi.player.data.stats.ListeningStats.summary(
+                    com.bocchi.player.data.stats.ReplayPeriod.THIS_MONTH,
+                )
+            }.getOrNull() ?: return@launch
+            // A full load that started meanwhile reads all of this itself.
+            if (!isCurrentHomeLoad(identity, generation)) return@launch
+            val current = (_home.value as? UiState.Success)?.data.orEmpty()
+            if (current.isEmpty()) return@launch
+            val onPage = current.flatMap { it.items }.associateBy { it.videoId }
+            val local = localLibraryIds.ifEmpty { onPage.keys.filterNotNull().toSet() }
+            val items = played.songs
+                .filter { it.song.videoId in local }
+                .sortedByDescending { it.lastPlayedMs }
+                .map { entry ->
+                // The row the page already has carries the folder's own title and
+                // the embedded art; the stats entry is the fallback for a track
+                // this page has never listed.
+                onPage[entry.song.videoId] ?: ShelfItem(
+                    title = entry.song.title,
+                    subtitle = entry.song.artist,
+                    thumbnailUrl = entry.song.thumbnailUrl,
+                    videoId = entry.song.videoId,
+                    browseId = null,
+                )
+            }
+            homeContinue.value = items.firstOrNull()
+            if (items.isEmpty()) return@launch
+            val recentTitle = text(R.string.home_local_recent)
+            if (current.none { it.title == recentTitle }) return@launch
+            _home.value = UiState.Success(
+                current.map { shelf ->
+                    if (shelf.title == recentTitle) shelf.copy(items = items.take(12)) else shelf
+                },
+            )
+        }
     }
 
     /**
@@ -1990,6 +2063,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val songs = runCatching { LocalMediaRepository.getLocalMusicEnriched(ctx) }.getOrDefault(emptyList())
+            localLibraryIds = songs.map { it.videoId }.toSet()
             // Names and covers the library could not supply, asked for in the
             // background: the page is already drawn by the time an answer comes
             // back, and [TrackEnrichment.updated] re-reads it when one does.
