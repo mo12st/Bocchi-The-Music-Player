@@ -4672,6 +4672,9 @@ fun NowPlayingScreen(
                     // transport, volume and icons stay one group at the bottom.
                     Spacer(Modifier.height(controlSpread))
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
+                    // Sits 14dp lower than its slot, visually only, so the bar and its
+                    // times read as part of the transport group.
+                    Box(Modifier.offset(y = 14.dp)) {
                     PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
@@ -4694,6 +4697,7 @@ fun NowPlayingScreen(
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),
                         )
+                    }
                     }
 
                     val transport: @Composable () -> Unit = {

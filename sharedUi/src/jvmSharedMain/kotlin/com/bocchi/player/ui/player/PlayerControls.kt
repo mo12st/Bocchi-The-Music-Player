@@ -174,7 +174,7 @@ internal fun playbackOriginText(song: Song, playedBy: String?): String =
         stringResource(Res.string.playing_radio, it)
     } ?: stringResource(
         Res.string.playing_from,
-        song.playbackSource ?: song.albumName ?: stringResource(Res.string.queue),
+        song.playbackSource?.let { PlaybackLabels.resolve(it) } ?: song.albumName ?: stringResource(Res.string.queue),
     )
 
 /**
@@ -2421,4 +2421,16 @@ private fun TrackAnalysisState.localizedLabel(): String = when (this) {
     TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
     TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
     TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
+}
+
+/**
+ * Playback sources are stored as the words they had when playback began.
+ * The app installs a resolver that turns a stored built-in label back into
+ * the current language at display time.
+ */
+object PlaybackLabels {
+    @Volatile
+    var resolver: (String) -> String = { it }
+
+    fun resolve(label: String): String = resolver(label)
 }

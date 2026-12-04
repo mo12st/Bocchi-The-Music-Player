@@ -74,6 +74,7 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         super.onCreate()
         if (android.os.Build.VERSION.SDK_INT >= 28 && getProcessName().endsWith(":crash")) return
         Crumb.mark("Application.onCreate begin")
+        installPlaybackLabelResolver()
         registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { Crumb.mark("activity ${a.javaClass.simpleName} Created" + (if (a.isFinishing) " (finishing)" else "")) }
             override fun onActivityStarted(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Started" + (if (a.isFinishing) " (finishing)" else "")) }
@@ -425,6 +426,33 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
             AppCompatDelegate.setApplicationLocales(
                 androidx.core.os.LocaleListCompat.forLanguageTags(replacement),
             )
+        }
+    }
+}
+
+
+/**
+ * A stored playback label such as "Recently added" is English if playback
+ * began under an English app, so it is matched against the English text of
+ * the built-in shelf names and shown in the current app language.
+ */
+private fun android.app.Application.installPlaybackLabelResolver() {
+    val ids = intArrayOf(
+        R.string.home_local_recent,
+        R.string.home_local_all,
+    )
+    fun ctx(locale: java.util.Locale?): android.content.Context {
+        if (locale == null) return this
+        val config = android.content.res.Configuration(resources.configuration)
+        config.setLocale(locale)
+        return createConfigurationContext(config)
+    }
+    val english = ids.associateBy { ctx(java.util.Locale.ENGLISH).getString(it) }
+    com.bocchi.player.ui.player.PlaybackLabels.resolver = { label ->
+        val id = english[label]
+        if (id == null) label else {
+            val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)
+            ctx(locale).getString(id)
         }
     }
 }

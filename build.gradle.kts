@@ -41,7 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bocchiVersionCode"] = 43
+// Test builds count up with the CI run number so each installs over the last.
+extra["bocchiVersionCode"] = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 43)
 extra["bocchiVersionName"] = "1.10.1"
 
 /*
