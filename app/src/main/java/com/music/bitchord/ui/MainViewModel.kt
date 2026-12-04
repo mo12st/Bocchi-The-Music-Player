@@ -39,6 +39,7 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.model.HOME_SOURCE_LOCAL
 import com.music.bitchord.data.model.HOME_SOURCE_SPOTIFY
 import com.music.bitchord.data.model.HOME_SOURCE_YOUTUBE
 import com.music.bitchord.ui.navigation.AppNavigator
