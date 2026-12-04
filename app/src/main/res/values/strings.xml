@@ -1532,4 +1532,9 @@
     <string name="sound_bass">Bass (60–400 Hz)</string>
     <string name="sound_reverb_amount">Room</string>
     <string name="sound_reverb_hint">Adds a tail after the presets. The presets keep their own room.</string>
+    <string name="eight_d_outside">Outside</string>
+    <string name="eight_d_around">Around</string>
+    <string name="eight_d_behind">Behind</string>
+    <string name="eight_d_ear">In your ear</string>
+    <string name="eight_d_surround">Surround</string>
 </resources>

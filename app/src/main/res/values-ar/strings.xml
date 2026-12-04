@@ -1538,4 +1538,9 @@
     <string name="sound_bass">الباس (60–400 هرتز)</string>
     <string name="sound_reverb_amount">الصدى</string>
     <string name="sound_reverb_hint">بيضيف صدى بعد البريست. كل بريست ليه صدى بتاعه.</string>
+    <string name="eight_d_outside">برة</string>
+    <string name="eight_d_around">حوالين</string>
+    <string name="eight_d_behind">ورا</string>
+    <string name="eight_d_ear">جوه ودنك</string>
+    <string name="eight_d_surround">محيط</string>
 </resources>
