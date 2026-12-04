@@ -68,9 +68,10 @@ object EmbeddedLyrics {
     suspend fun forUri(context: Context, uriString: String): List<LyricLine>? =
         withContext(Dispatchers.IO) {
             val raw = runCatching { read(context, Uri.parse(uriString)) }
-                .onFailure { Log.d(TAG, "no embedded lyrics in $uriString: ${it.message}") }
+                .onFailure { android.util.Log.w("EmbeddedLyrics", "read failed for $uriString: ${it.message}") }
                 .getOrNull()
-                ?: return@withContext null
+            android.util.Log.i("EmbeddedLyrics", "uri=$uriString rawChars=${raw?.length ?: -1}")
+            if (raw == null) return@withContext null
             // The same last pass the network sources get, so a downloaded track
             // and a streamed one draw their backing vocals the same way.
             linesOf(raw)?.withBackgroundVocals()

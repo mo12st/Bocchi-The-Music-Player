@@ -169,7 +169,7 @@ adb shell uiautomator dump /sdcard/ui_lyrics.xml; adb pull /sdcard/ui_lyrics.xml
 # Which branch the lyrics screen took: the file's own words, a source, or
 # nothing at all. The reader logs the uri it could not read, so a screen that
 # says "No lyrics for this track" can be traced to the read or to the lookup.
-adb logcat -d | grep -iE "BitChord|EmbeddedLyrics|Lyrics" | tail -80 > shots/lyrics_log.txt || true
+adb logcat -d | grep -E "EmbeddedLyrics" | tail -40 > shots/lyrics_log.txt || true
 
 # The translate disc, and what the service actually answered.
 adb logcat -c
@@ -203,6 +203,8 @@ for i in $(seq 1 12); do adb shell input swipe $((W/2)) $((H*25/100)) $((W/2)) $
 sleep 2
 
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
+adb logcat -d -b crash > shots/crash_buffer.txt 2>&1 || true
+adb logcat -d | grep -E "FATAL|Process com.bocchi|has died|lowmemorykiller|Killing|ANR in" | tail -30 > shots/process_death.txt || true
 
 # Arabic: the whole app has to read right to left, and the mini player has to
 # open Now Playing there too. The track titles stay Latin, so the same tap

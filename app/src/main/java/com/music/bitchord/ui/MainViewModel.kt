@@ -421,6 +421,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // by nobody — which is what left a paused track loading for ever, since
         // pausing is when the duration is most likely to arrive a frame late.
         if (localUri == null && durationMs <= 0L) return
+        android.util.Log.i("EmbeddedLyrics", "loadLyrics localUri=$localUri sources=${sources.size} duration=$durationMs")
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
