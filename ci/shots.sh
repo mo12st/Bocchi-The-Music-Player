@@ -5,7 +5,8 @@ P=com.bocchi.player
 adb wait-for-device
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell input keyevent 82 || true
-APK=$(ls app/build/outputs/apk/prod/debug/*x86_64*.apk | head -1)
+APK_VARIANT=${APK_VARIANT:-debug}
+APK=$(ls app/build/outputs/apk/prod/$APK_VARIANT/*x86_64*.apk | head -1)
 adb install -r "$APK"
 adb shell pm grant $P android.permission.READ_MEDIA_AUDIO || true
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
