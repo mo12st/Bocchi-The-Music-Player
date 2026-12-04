@@ -44,4 +44,27 @@
     <string name="sign_in_with_google">سجّل دخول بجوجل</string>
     <string name="library_sign_in_description">سجّل دخول بحساب جوجل عشان تشوف أغانيك المحفوظة وقوائم التشغيل.</string>
     <string name="personalized_recommendations">اقتراحات مخصصة ليك</string>
+    <string name="playing_from">بيتشغل من %1$s</string>
+    <string name="this_phone">الموبايل ده</string>
+    <string name="no_lyrics_for_track">مفيش كلمات للأغنية دي</string>
+    <string name="lyrics_not_available">الكلمات مش متاحة</string>
+    <string name="now_playing">بيتشغل دلوقتي</string>
+    <string name="open_lyrics">الكلمات</string>
+    <string name="queue">قائمة الانتظار</string>
+    <string name="up_next">بعد كده</string>
+    <string name="more">المزيد</string>
+    <string-array name="lyrics_loading_lines">
+        <item>بنجيب الكلمات</item>
+        <item>بندوّر على الكلام</item>
+        <item>بنجهّز الكوبليهات</item>
+        <item>الكلمات بتوصل</item>
+        <item>بنشوف ورقة الكلمات</item>
+        <item>بندوّر في الدفتر</item>
+        <item>بنظبّط الكلمات</item>
+        <item>الكلام في السكة</item>
+        <item>بنشوف الأرشيف</item>
+        <item>بنلاقي الكلام الصح</item>
+        <item>الكلمات بتتجمع</item>
+        <item>قربنا نلاقي الكلام</item>
+    </string-array>
 </resources>
