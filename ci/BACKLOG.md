@@ -11,9 +11,13 @@
   the earlier app whose features were carried over. Keep the licence intact.
 - The final release and APK links point at the new repo.
 - Tell main the repo name and URL BEFORE publishing anything to it.
-- Open question to settle with main first: where the Aria source lives and
-  whether the standing rule "never touch the ElTo repos or com.aria.player"
-  allows reading it. Copy only from a source main names; do not touch those repos.
+- Settled by main (13:04): Aria source is https://github.com/mo12st/Aria, read
+  only. Clone it and work from the clone: no commits, branches, force-pushes,
+  release or tag edits on it. Code may be copied into the new repo. The ElTo
+  repos stay untouched. Package stays com.bocchi.player; never com.aria.player;
+  the two identities must not mix. README: BitChord upstream under
+  GPL-3.0-or-later, and plainly that Aria was the earlier app, its code folded
+  in. If the Aria repo lacks what is needed or cannot be read, tell main.
 
 
 Read this file at the start of every wake. It is the list; the wake prompt is
