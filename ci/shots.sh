@@ -134,6 +134,10 @@ adb exec-out screencap -p > shots/00_real_first_launch.png
 } > shots/real_first_launch.txt 2>&1
 adb shell uiautomator dump /sdcard/uif.xml >/dev/null 2>&1; adb pull /sdcard/uif.xml shots/ui_real_first_launch.xml >/dev/null 2>&1 || true
 grep -c "Welcome\|Skip\|Get started" shots/ui_real_first_launch.xml > shots/real_first_launch_welcome_nodes.txt 2>/dev/null || true
+adb logcat -d > shots/real_first_launch_full_logcat.txt 2>&1
+adb shell dumpsys activity exit-info $P > shots/real_first_launch_exit_info.txt 2>&1 || true
+adb shell run-as $P cat files/startup.log > shots/real_first_launch_startup_log.txt 2>&1 || true
+if ! head -1 shots/real_first_launch.txt | grep -q "alive=1"; then echo "REAL FIRST LAUNCH DIED (stopping early, artifacts saved)"; exit 1; fi
 adb logcat -c
 
 mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
