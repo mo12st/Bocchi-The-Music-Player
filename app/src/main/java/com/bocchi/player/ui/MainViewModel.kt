@@ -2278,7 +2278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             publishSourceShelves(source, shelves)
             pending -= 1
             val current = _home.value
-            if (pending <= 0 && current is UiState.Success && current.value.isNullOrEmpty()) {
+            if (pending <= 0 && current is UiState.Success && current.data.isNullOrEmpty()) {
                 _home.value = UiState.Error(text(R.string.home_mixed_empty))
             }
         }
