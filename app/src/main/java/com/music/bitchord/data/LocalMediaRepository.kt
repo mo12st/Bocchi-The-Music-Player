@@ -514,6 +514,33 @@ object LocalMediaRepository {
      * fills in what the retriever couldn't read, since the media scanner and
      * `MediaMetadataRetriever` do not agree on every container.
      */
+    /** What a file's own name says about the track, when the tags say nothing. */
+    private data class NameFacts(val artist: String?, val title: String?, val trackNumber: Int?)
+
+    /**
+     * Reads "Artist - Title", "01 - Title" and "01. Artist - Title".
+     *
+     * The leading number is a track number when it is one or two digits at the
+     * very start, followed by a dot, a dash or a space. What is left is split on
+     * the first " - ": before it is the artist, after it the title. A name with
+     * no dash is a title and nothing else — guessing an artist from a single
+     * word would put more wrong names in the list than it fixes.
+     */
+    private fun parseFileName(raw: String): NameFacts {
+        var rest = raw.trim()
+        var trackNumber: Int? = null
+        Regex("^(\\d{1,2})\\s*[.\\-\\u2013]\\s*").find(rest)?.let { match ->
+            trackNumber = match.groupValues[1].toIntOrNull()
+            rest = rest.substring(match.range.last + 1).trim()
+        }
+        val parts = rest.split(Regex("\\s+[\\-\\u2013]\\s+"), limit = 2)
+        return if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+            NameFacts(parts[0].trim(), parts[1].trim(), trackNumber)
+        } else {
+            NameFacts(null, rest.ifBlank { null }, trackNumber)
+        }
+    }
+
     private fun buildSongFromUri(
         context: Context,
         uriStr: String,
@@ -526,6 +553,15 @@ object LocalMediaRepository {
         var durationText: String? = null
         var trackNumber: Int? = null
         var embeddedArt: String? = null
+
+        // A file with no tags still says who and what it is in its name:
+        // "Artist - Title", "01 - Title", "01. Artist - Title". Read that
+        // before the tags, so a tagged file keeps its tags and an untagged one
+        // stops arriving as "Unknown Artist".
+        val fromName = parseFileName(fileName.substringBeforeLast("."))
+        if (fromName.artist != null) artist = fromName.artist
+        if (fromName.title != null) title = fromName.title
+        if (fromName.trackNumber != null) trackNumber = fromName.trackNumber
 
         runCatching {
             val retriever = MediaMetadataRetriever()
