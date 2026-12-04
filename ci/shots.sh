@@ -123,6 +123,7 @@ XML
 # The REAL first launch: nothing written to the app's prefs, so the welcome
 # screen composes exactly as it does on a phone that just installed it. This is
 # the path a pref shortcut skips, and the one that crashed on a real device.
+real_first_launch() {
 adb logcat -c
 adb shell am start -n $P/com.bocchi.player.MainActivity
 sleep 25
@@ -137,6 +138,21 @@ grep -c "Welcome\|Skip\|Get started" shots/ui_real_first_launch.xml > shots/real
 adb logcat -d > shots/real_first_launch_full_logcat.txt 2>&1
 adb shell dumpsys activity exit-info $P > shots/real_first_launch_exit_info.txt 2>&1 || true
 adb shell run-as $P cat files/startup.log > shots/real_first_launch_startup_log.txt 2>&1 || true
+}
+real_first_launch
+# The emulator's Google Play services crash shortly after boot, and Android then
+# kills every app bound to them ("DEPENDENCY DIED", no crash of ours in the log).
+# That is the emulator, not the app: keep the evidence, clear the app, and take
+# the real first launch once more. Any other cause of death still fails the run.
+if ! grep -qx "alive=1" shots/real_first_launch.txt && grep -q "DEPENDENCY DIED" shots/real_first_launch_exit_info.txt; then
+  echo "First launch killed by a dying Play services process; retrying once"
+  for f in real_first_launch.txt real_first_launch_full_logcat.txt real_first_launch_exit_info.txt real_first_launch_startup_log.txt 00_real_first_launch.png; do
+    cp shots/$f shots/attempt1_$f 2>/dev/null || true
+  done
+  adb shell pm clear $P >/dev/null 2>&1 || true
+  sleep 20
+  real_first_launch
+fi
 if ! grep -qx "alive=1" shots/real_first_launch.txt; then echo "REAL FIRST LAUNCH DIED (stopping early, artifacts saved)"; exit 1; fi
 adb logcat -c
 
