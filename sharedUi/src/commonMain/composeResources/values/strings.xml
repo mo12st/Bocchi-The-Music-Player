@@ -296,6 +296,7 @@
     <string name="home_source_local">Local</string>
     <string name="home_source_spotify">Spotify</string>
     <string name="home_source_youtube">YouTube Music</string>
+    <string name="home_source_mixed">Mixed</string>
     <string name="eight_d_chip">8D</string>
     <string name="eight_d_title">8D audio</string>
     <string name="eight_d_subtitle">The sound moves around your head. Best on headphones.</string>

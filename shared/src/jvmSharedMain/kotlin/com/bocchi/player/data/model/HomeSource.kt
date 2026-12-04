@@ -12,3 +12,14 @@ package com.bocchi.player.data.model
 const val HOME_SOURCE_LOCAL = "local"
 const val HOME_SOURCE_SPOTIFY = "spotify"
 const val HOME_SOURCE_YOUTUBE = "youtube"
+
+/**
+ * One feed out of all three: the device's files, the Spotify account and the
+ * YouTube Music account, stacked in that order. Each part appears as soon as it
+ * can answer, and one that cannot answer is simply absent rather than an error
+ * over the whole page.
+ */
+const val HOME_SOURCE_MIXED = "mixed"
+
+/** The order [HOME_SOURCE_MIXED] stacks its parts in. */
+val MIXED_SOURCE_ORDER = listOf(HOME_SOURCE_LOCAL, HOME_SOURCE_SPOTIFY, HOME_SOURCE_YOUTUBE)

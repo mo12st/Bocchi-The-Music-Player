@@ -143,6 +143,7 @@ import com.bocchi.player.data.TrackLog
 import com.bocchi.player.data.innertube.InnertubeParser
 import com.bocchi.player.data.model.BrowseType
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.data.model.HomeShelf
@@ -4050,7 +4051,8 @@ private fun BocchiApp(
                     }
                 }
 
-                if (homeSource == HOME_SOURCE_LOCAL && detail == null && route == null &&
+                if ((homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) &&
+                    detail == null && route == null &&
                     (selectedTab == TAB_HOME || selectedTab == TAB_LIBRARY) &&
                     !mediaGranted
                 ) {

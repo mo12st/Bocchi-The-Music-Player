@@ -40,6 +40,8 @@ import com.bocchi.player.data.lyrics.LyricsRepository
 import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
+import com.bocchi.player.data.model.MIXED_SOURCE_ORDER
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.ui.navigation.AppNavigator
@@ -1998,6 +2000,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loadSpotifyHome()
                 return
             }
+            HOME_SOURCE_MIXED -> {
+                loadMixedHome(identity, generation)
+                return
+            }
             else -> {
                 loadLocalHome(identity, generation)
                 return
@@ -2053,13 +2059,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Home on the device's own files. The one source that needs neither an
      * account nor a connection, which is why it is the default.
      */
-    private fun loadLocalHome(identity: String?, generation: Long) {
+    private fun loadLocalHome(
+        identity: String?,
+        generation: Long,
+        publish: (List<HomeShelf>) -> Unit = { publishSourceShelves(HOME_SOURCE_LOCAL, it) },
+        /** Mixed: a part that cannot answer is simply absent, never an error over the page. */
+        quiet: Boolean = false,
+    ) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             if (!LocalMediaRepository.hasStoragePermission(ctx)) {
                 _homePendingShelves.value = 0
                 _homeRecentlyPlayedLoading.value = false
-                _home.value = UiState.Error(text(R.string.home_local_no_permission))
+                if (quiet) publish(emptyList()) else _home.value = UiState.Error(text(R.string.home_local_no_permission))
                 return@launch
             }
             val songs = runCatching { LocalMediaRepository.getLocalMusicEnriched(ctx) }.getOrDefault(emptyList())
@@ -2072,7 +2084,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _homePendingShelves.value = 0
             _homeRecentlyPlayedLoading.value = false
             if (songs.isEmpty()) {
-                _home.value = UiState.Error(text(R.string.home_local_empty))
+                if (quiet) publish(emptyList()) else _home.value = UiState.Error(text(R.string.home_local_empty))
                 return@launch
             }
             val unknownArtist = text(R.string.unknown_artist)
@@ -2161,7 +2173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
-            _home.value = UiState.Success(shelves)
+            publish(shelves)
         }
     }
 
@@ -2180,52 +2192,118 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _home.value = UiState.Error(text(R.string.home_spotify_signed_out))
                 return@launch
             }
-            val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse {
+            val shelves = spotifyShelves { base -> _home.value = UiState.Success(base) }
+            if (shelves.isEmpty()) {
                 _home.value = UiState.Error(text(R.string.home_spotify_unreachable))
                 return@launch
             }
-            if (playlists.isEmpty()) {
-                _home.value = UiState.Error(text(R.string.home_spotify_empty))
-                return@launch
-            }
-            fun card(playlist: com.bocchi.player.data.spotify.SpotifyPlaylist) = ShelfItem(
-                title = playlist.name,
-                subtitle = playlist.owner.orEmpty(),
-                thumbnailUrl = playlist.imageUrl,
-                videoId = null,
-                browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+            _home.value = UiState.Success(shelves)
+        }
+    }
+
+    /**
+     * The Spotify part of Home, as shelves: the account's playlists with the
+     * public-API lists on top, then Spotify's own sections when its home query
+     * answers. Empty when the account cannot answer at all. [onBase] gets the
+     * playlist shelf first so the page is never waiting on the sections.
+     */
+    private suspend fun spotifyShelves(onBase: (List<HomeShelf>) -> Unit = {}): List<HomeShelf> {
+        val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse { return emptyList() }
+        if (playlists.isEmpty()) return emptyList()
+        fun card(playlist: com.bocchi.player.data.spotify.SpotifyPlaylist) = ShelfItem(
+            title = playlist.name,
+            subtitle = playlist.owner.orEmpty(),
+            thumbnailUrl = playlist.imageUrl,
+            videoId = null,
+            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+        )
+        // The reliable layer first: recently played and top tracks from the
+        // public API, offered only when the account answers for them.
+        val apiCards = if (runCatching { SpotifyLibrary.apiLists() }.getOrDefault(false)) {
+            listOf(
+                com.bocchi.player.data.spotify.SpotifyPlaylist(
+                    SpotifyLibrary.RECENT_ID, text(R.string.home_local_played), null, null,
+                ),
+                com.bocchi.player.data.spotify.SpotifyPlaylist(
+                    SpotifyLibrary.TOP_ID, text(R.string.home_spotify_top), null, null,
+                ),
             )
-            // The reliable layer first: recently played and top tracks from the
-            // public API, offered only when the account answers for them.
-            val apiCards = if (runCatching { SpotifyLibrary.apiLists() }.getOrDefault(false)) {
-                listOf(
-                    com.bocchi.player.data.spotify.SpotifyPlaylist(
-                        SpotifyLibrary.RECENT_ID, text(R.string.home_local_played), null, null,
-                    ),
-                    com.bocchi.player.data.spotify.SpotifyPlaylist(
-                        SpotifyLibrary.TOP_ID, text(R.string.home_spotify_top), null, null,
-                    ),
-                )
-            } else {
-                emptyList()
+        } else {
+            emptyList()
+        }
+        val base = HomeShelf(
+            text(R.string.home_spotify_shelf),
+            (apiCards + playlists).map(::card),
+            text(R.string.home_spotify_note),
+        )
+        onBase(listOf(base))
+        val country = java.util.Locale.getDefault().country.ifBlank { "US" }
+        val sections = runCatching {
+            SpotifyLibrary.home(java.util.TimeZone.getDefault().id, country)
+        }.getOrDefault(emptyList())
+        return listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) }
+    }
+
+    /** Each source's shelves in the mixed feed, keyed by source, and the order they stack in. */
+    private val mixedShelves = LinkedHashMap<String, List<HomeShelf>>()
+
+    /**
+     * Publishes one source's shelves. On its own source that is the whole page;
+     * in [HOME_SOURCE_MIXED] it fills that source's slot and the page is
+     * rewritten in [MIXED_SOURCE_ORDER], so a slow source joins in place
+     * instead of arriving wherever it happens to finish.
+     */
+    private fun publishSourceShelves(source: String, shelves: List<HomeShelf>) {
+        if (AppSettings.homeSource.value != HOME_SOURCE_MIXED) {
+            _home.value = UiState.Success(shelves)
+            return
+        }
+        mixedShelves[source] = shelves
+        _home.value = UiState.Success(MIXED_SOURCE_ORDER.flatMap { mixedShelves[it].orEmpty() })
+    }
+
+    /**
+     * One feed out of the phone's files, the Spotify account and the YouTube
+     * Music account. Every part is asked at once and lands in its own place, so
+     * a part that is signed out, offline or empty leaves no hole and no error
+     * over the rest.
+     */
+    private fun loadMixedHome(identity: String?, generation: Long) {
+        mixedShelves.clear()
+        _home.value = UiState.Loading
+        _homePendingShelves.value = 0
+        _homeRecentlyPlayedLoading.value = false
+        var pending = if (_signedIn.value) 3 else 2
+        fun finish(source: String, shelves: List<HomeShelf>) {
+            publishSourceShelves(source, shelves)
+            pending -= 1
+            val current = _home.value
+            if (pending <= 0 && current is UiState.Success && current.value.isNullOrEmpty()) {
+                _home.value = UiState.Error(text(R.string.home_mixed_empty))
             }
-            val base = HomeShelf(
-                text(R.string.home_spotify_shelf),
-                (apiCards + playlists).map(::card),
-                text(R.string.home_spotify_note),
-            )
-            // Show the library at once; Spotify's own sections (Made for you and
-            // the rest) join below when its home query answers. If the query is
-            // refused, the shelf above is all there is and nothing breaks.
-            _home.value = UiState.Success(listOf(base))
-            val country = java.util.Locale.getDefault().country.ifBlank { "US" }
-            val sections = runCatching {
-                SpotifyLibrary.home(java.util.TimeZone.getDefault().id, country)
-            }.getOrDefault(emptyList())
-            if (sections.isNotEmpty() && AppSettings.homeSource.value == HOME_SOURCE_SPOTIFY) {
-                _home.value = UiState.Success(
-                    listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) },
+        }
+        viewModelScope.launch {
+            launch {
+                loadLocalHome(
+                    identity,
+                    generation,
+                    publish = { finish(HOME_SOURCE_LOCAL, it) },
+                    quiet = true,
                 )
+            }
+            launch {
+                val shelves = runCatching {
+                    spotifyShelves { base -> publishSourceShelves(HOME_SOURCE_SPOTIFY, base) }
+                }.getOrDefault(emptyList())
+                finish(HOME_SOURCE_SPOTIFY, shelves)
+            }
+            if (_signedIn.value) {
+                launch {
+                    val shelves = runCatching {
+                        YtMusicRepository.home().getOrNull()?.shelves.orEmpty()
+                    }.getOrDefault(emptyList())
+                    finish(HOME_SOURCE_YOUTUBE, shelves)
+                }
             }
         }
     }

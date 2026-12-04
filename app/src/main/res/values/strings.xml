@@ -1517,6 +1517,7 @@
     <string name="home_spotify_shelf">Spotify playlists</string>
     <string name="home_spotify_top">Your top tracks</string>
     <string name="home_spotify_note">Browse only. Spotify does not allow playback here</string>
+    <string name="home_mixed_empty">Nothing to show yet. Add songs to your phone, or sign in to Spotify or YouTube Music.</string>
     <string name="sound_preset">Sound preset</string>
     <string name="sound_preset_off">Off</string>
     <string name="sound_preset_radio">Radio</string>

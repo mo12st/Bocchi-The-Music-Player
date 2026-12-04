@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
 import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.data.model.HomeShelf
@@ -509,6 +510,7 @@ private fun HomeTitle(
     val sourceLabel = when (homeSource) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
         HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
@@ -529,6 +531,10 @@ private fun HomeTitle(
             SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
                 pickSource = false
                 onHomeSourceChange(HOME_SOURCE_YOUTUBE)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_MIXED)
             }
         }
         Row(
@@ -693,6 +699,7 @@ private fun HomeSourceSwitch(
     val label = when (current) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
         HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
     Box(modifier) {
