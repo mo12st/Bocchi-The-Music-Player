@@ -1543,4 +1543,7 @@
     <string name="change">Change</string>
     <string name="enrich_local_tags">Fill in missing tags</string>
     <string name="enrich_local_tags_subtitle">Artist, album and cover art from MusicBrainz. Your files are never changed.</string>
+    <string name="edit_tags">Edit name and tags</string>
+    <string name="song_title">Title</string>
+    <string name="edit_tags_note">Saved in Bocchi only. Your file is not changed.</string>
 </resources>

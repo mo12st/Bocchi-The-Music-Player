@@ -121,13 +121,15 @@ object TrackEnrichment {
      */
     fun applyCached(context: Context, songs: List<Song>): List<Song> {
         load(context)
-        if (cache.isEmpty()) return songs
         return songs.map { song ->
-            val facts = cache[key(song.artist, song.title)] ?: return@map song
-            song.copy(
-                artist = facts.artist?.takeIf { isUnknown(song.artist) } ?: song.artist,
-                albumName = song.albumName ?: facts.album,
-                thumbnailUrl = song.thumbnailUrl ?: facts.coverUrl,
+            // A correction typed by the person who owns the file outranks both
+            // the file's own tags and anything a lookup found.
+            val corrected = TagOverrides.apply(context, song)
+            val facts = cache[key(corrected.artist, corrected.title)] ?: return@map corrected
+            corrected.copy(
+                artist = facts.artist?.takeIf { isUnknown(corrected.artist) } ?: corrected.artist,
+                albumName = corrected.albumName ?: facts.album,
+                thumbnailUrl = corrected.thumbnailUrl ?: facts.coverUrl,
             )
         }
     }

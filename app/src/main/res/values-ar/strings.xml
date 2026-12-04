@@ -1549,4 +1549,7 @@
     <string name="change">غيّر</string>
     <string name="enrich_local_tags">كمّل البيانات الناقصة</string>
     <string name="enrich_local_tags_subtitle">الفنان والألبوم وصورة الغلاف من MusicBrainz. ملفاتك مش بتتغير.</string>
+    <string name="edit_tags">عدّل الاسم والبيانات</string>
+    <string name="song_title">الاسم</string>
+    <string name="edit_tags_note">بتتحفظ في بوتشي بس. ملفك مش بيتغير.</string>
 </resources>
