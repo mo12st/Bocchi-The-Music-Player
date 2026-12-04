@@ -2001,8 +2001,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         text(R.string.home_local_all_sub),
                     ),
                 )
-                songs.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(3).forEach { (a, l) ->
-                    add(HomeShelf(a, l.take(15).map(::item)))
+                // Made for you: the artists he actually plays, from his own
+                // files. Falls back to the biggest artists in the library when
+                // nothing has been played yet, so the row is never missing.
+                val playedArtists = played?.artists.orEmpty()
+                    .map { it.title }
+                    .filter { name -> name.isNotBlank() }
+                val fromHistory = playedArtists.mapNotNull { name ->
+                    val list = songs.filter { it.artist.equals(name, ignoreCase = true) }
+                    if (list.isEmpty()) null else name to list
+                }
+                val artistsToShow = if (fromHistory.isNotEmpty()) {
+                    fromHistory
+                } else {
+                    songs.groupBy { it.artist }.entries.sortedByDescending { it.value.size }
+                        .map { it.key to it.value }
+                }
+                artistsToShow.take(3).forEach { (name, list) ->
+                    add(
+                        HomeShelf(
+                            name,
+                            list.take(15).map(::item),
+                            text(R.string.home_made_for_you),
+                        ),
+                    )
                 }
             }
             _home.value = UiState.Success(shelves)
