@@ -1593,6 +1593,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
     }
 
+    /** Each source's shelves in the mixed feed, keyed by source, and the order they stack in. */
+    private val mixedShelves = LinkedHashMap<String, List<HomeShelf>>()
+
     init {
         startSearchPipeline()
         viewModelScope.launch {
@@ -2231,9 +2234,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrDefault(emptyList())
         return listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) }
     }
-
-    /** Each source's shelves in the mixed feed, keyed by source, and the order they stack in. */
-    private val mixedShelves = LinkedHashMap<String, List<HomeShelf>>()
 
     /**
      * Publishes one source's shelves. On its own source that is the whole page;
