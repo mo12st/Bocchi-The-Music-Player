@@ -99,6 +99,22 @@ Arabic, and saves screenshots.
 - `ci/` the backlog, the plan and the device test scripts
 - `docs/` the branding and the screenshots used here
 
+## Built on BitChord
+
+Bocchi is built on [BitChord](https://github.com/kushagrasinghx/BitChord), by Kushagra
+Singh and its contributors, under GPL-3.0-or-later. The player, the library and most of
+what you see started as their code. What is Bocchi's own is the work after that: the
+Arabic interface and its right-to-left layout, the looks and colour themes, the sound
+sheet, the local folder pages, and the builds in Releases.
+
+This repository does not carry BitChord's commit history. The code arrived as a single
+starting commit with Bocchi's work on top of it, so the history here reads as Bocchi's,
+not as the upstream project's. Their copyright and licence notices stay in the source
+files, unmodified.
+
+See [CREDITS.md](CREDITS.md) for the full credit, and [NOTICE.md](NOTICE.md) for the
+third-party notices.
+
 ## Credits and licence
 
 See [CREDITS.md](CREDITS.md). Licence: [GPL-3.0-or-later](LICENSE).
