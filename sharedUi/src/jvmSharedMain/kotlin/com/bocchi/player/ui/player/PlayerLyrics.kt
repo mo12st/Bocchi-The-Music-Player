@@ -3153,6 +3153,12 @@ internal fun rememberLyricsTranslation(
     var translationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
+    // Which engine answered the translation on screen. Named in the status line:
+    // a listener who pasted a key must never be reading the free model's output
+    // without being told.
+    var translationEngine by remember(trackId, translationLanguage, lyrics) {
+        mutableStateOf("")
+    }
     var romanizationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
@@ -3226,6 +3232,7 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsTranslationResult.Translated -> {
+                            translationEngine = result.engine
                             translationState = LyricsTranslationUiState.Ready(result.lines)
                             lyricsDisplayMode = LyricsDisplayMode.Translated
                             translationTransition++
@@ -3311,8 +3318,12 @@ internal fun rememberLyricsTranslation(
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
         romanizationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.romanizing_lyrics)
-        showingTranslation ->
-            stringResource(Res.string.lyrics_translated_to, translationLanguageName)
+        showingTranslation -> when (translationEngine) {
+            "key" -> stringResource(Res.string.lyrics_translated_with_key, translationLanguageName)
+            "key-failed" -> stringResource(Res.string.lyrics_translated_key_failed, translationLanguageName)
+            "free" -> stringResource(Res.string.lyrics_translated_with_free_model, translationLanguageName)
+            else -> stringResource(Res.string.lyrics_translated_to, translationLanguageName)
+        }
         showingRomanization ->
             stringResource(Res.string.lyrics_romanized)
         translationState is LyricsTranslationUiState.SameLanguage ->

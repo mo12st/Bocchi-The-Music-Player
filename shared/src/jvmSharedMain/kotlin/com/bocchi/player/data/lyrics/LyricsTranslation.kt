@@ -35,6 +35,12 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
+/** Which engine answered, so the player can say it out loud instead of guessing. */
+internal const val TRANSLATION_ENGINE_GOOGLE = "google"
+internal const val TRANSLATION_ENGINE_KEY = "key"
+internal const val TRANSLATION_ENGINE_FREE = "free"
+internal const val TRANSLATION_ENGINE_KEY_FAILED = "key-failed"
+
 /**
  * Lightweight, on-demand lyric translation.
  *
@@ -50,6 +56,8 @@ object LyricsTranslation {
             val lines: List<LyricLine>,
             val sourceLanguage: String,
             val fromCache: Boolean,
+            /** [TRANSLATION_ENGINE_GOOGLE], [_KEY], [_FREE] or [_KEY_FAILED]. */
+            val engine: String = TRANSLATION_ENGINE_GOOGLE,
         ) : Result
 
         data class SameLanguage(val language: String) : Result
@@ -312,13 +320,20 @@ object LyricsTranslation {
         // Spanish it is not, and the model has real work to do.
         if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
         val variant = when {
-            !egyptian -> "model-$target-v1"
-            geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
-            else -> "masri-llm-v2"
+            !egyptian -> "model-$target-v2"
+            geminiKey()?.isNotBlank() == true -> "masri-gemini-v3"
+            else -> "masri-llm-v3"
         }
         val key = cacheKey(trackId, variant, slots)
+        val cachedEngine = if (variant.startsWith("masri-gemini")) {
+            TRANSLATION_ENGINE_KEY
+        } else if (variant.startsWith("masri")) {
+            TRANSLATION_ENGINE_FREE
+        } else {
+            TRANSLATION_ENGINE_KEY
+        }
         readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
-            return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
+            return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true, engine = cachedEngine)
         }
         networkFailure = false
         val chunks = ArrayList<List<TextSlot>>()
@@ -335,15 +350,17 @@ object LyricsTranslation {
         }
         if (current.isNotEmpty()) chunks += current
         val out = ArrayList<String>()
+        var engine = if (geminiKey()?.isNotBlank() == true) TRANSLATION_ENGINE_KEY else TRANSLATION_ENGINE_FREE
         for (chunk in chunks) {
             val answer = askMasri(chunk.map { it.text }, target)
-            if (answer == null) return if (networkFailure) Result.Network else Result.Unavailable
-            out += answer
+                ?: return if (networkFailure) Result.Network else Result.Unavailable
+            engine = answer.engine
+            out += answer.lines
         }
         if (out.size != slots.size) return Result.Unavailable
         val clean = out.map(::stripGloss)
         writeMasri(key, clean)
-        return Result.Translated(rebuild(lines, slots, clean), "und", fromCache = false)
+        return Result.Translated(rebuild(lines, slots, clean), "und", fromCache = false, engine = engine)
     }
 
     private val glossRegex = Regex("\\s*(\\[[^\\]]*]|\\([^)]*\\)|（[^）]*）)")
@@ -352,17 +369,26 @@ object LyricsTranslation {
     internal fun stripGloss(line: String): String =
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
+    /** The lines, and which engine wrote them, so the player can say so. */
+    private data class MasriAnswer(val lines: List<String>, val engine: String)
+
     /** One request for these lines, retried once after a refusal or the rate limit. */
-    private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): List<String>? {
-        // With the user's own key the model is Gemini; if it fails (bad key, quota),
-        // the free endpoint answers instead rather than the song staying untranslated.
-        askGemini(texts, target)?.let { return it }
+    private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): MasriAnswer? {
+        val hadKey = geminiKey()?.isNotBlank() == true
+        // With the listener's own key the model is Gemini; if it fails (bad key,
+        // quota), the free endpoint answers instead rather than the song staying
+        // untranslated — but the answer says which one it was, so a listener who
+        // pasted a key is never quietly reading the anonymous model.
+        askGemini(texts, target)?.let { return MasriAnswer(it, TRANSLATION_ENGINE_KEY) }
         // The free endpoint only speaks Egyptian; another language is the free
         // path's own job, so it is not attempted here.
         if (!target.equals(MASRI_CODE, ignoreCase = true)) return null
         repeat(2) {
             when (val reply = masriRequest(texts)) {
-                is MasriReply.Lines -> return reply.lines
+                is MasriReply.Lines -> return MasriAnswer(
+                    reply.lines,
+                    if (hadKey) TRANSLATION_ENGINE_KEY_FAILED else TRANSLATION_ENGINE_FREE,
+                )
                 MasriReply.Retry -> Unit
                 MasriReply.Failed -> return null
             }
@@ -384,7 +410,17 @@ object LyricsTranslation {
     @Volatile
     var geminiKey: () -> String? = { null }
 
-    private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+    /**
+     * The fast tier for everything that only has to be correct, and the strongest
+     * free-tier Flash model for the Egyptian path, which has to be good. Both are
+     * free-tier models: a paid-only one would fail on a free key and drop the
+     * listener to the anonymous model without saying so.
+     */
+    private const val GEMINI_MODEL_FAST = "gemini-flash-latest"
+    private const val GEMINI_MODEL_EGYPTIAN = "gemini-3.8-flash"
+
+    private fun geminiEndpoint(model: String): String =
+        "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
     private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String =
         if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts) else songPrompt(texts, target)
@@ -421,21 +457,60 @@ object LyricsTranslation {
         }
     }
 
+    /**
+     * The register the Egyptian path must imitate, written as pairs rather than
+     * described. A model copies an example far more reliably than it follows an
+     * adjective.
+     */
+    private const val MASRI_FEW_SHOT = """Register sample (source line, then the Egyptian line):
+Source: Distant flickering, greener scenery
+Egyptian: نور بعيد بيرفّ، والدنيا خضرا حواليا
+Source: This weather's bringing it all back again
+Egyptian: والجو ده رجّع لي اللي فات كله تاني
+Source: You say too late to start, got your heart in a headlock
+Egyptian: بتقول فات الأوان، وقلبك مكتوف في زنقة
+Source: I don't believe any of it
+Egyptian: وأنا مش مصدق ولا كلمة من ده
+Source: They say the grass is greener, I think my grass is dank
+Egyptian: بيقولوا اللي عند غيرك أحلى، وأنا اللي عندي مالية عيني
+Source: Driving with a drank on an empty tank to the bank
+Egyptian: سايق وكاسي جنبي، والتنكة فاضية، ورايح البنك
+Source: I feed and water an idea so I let it grow
+Egyptian: بَسقي الفكرة وأراعيها، وأسيبها تكبر لوحدها
+Why those work: the meaning is carried, the sentence shapes are Egyptian rather than English, the metaphor is rebuilt in Arabic idiom instead of transliterated, and nothing is explained."""
+
+    /**
+     * Idioms, which are the whole job: the model has to work out what the English
+     * expression means, then say that meaning the way an Egyptian says it. These
+     * two are the worked cases; the rule covers the ones with no twin.
+     */
+    private const val MASRI_IDIOM_EXAMPLES = """How idioms are handled, never translated:
+"once in a blue moon" is كل فين وفين — not a moon of any colour.
+"a piece of cake" is شربة مية — not a piece of food."""
+
     private fun masriPrompt(texts: List<String>): String {
         val n = texts.size
         return buildString {
-            append("You are a gifted Egyptian lyricist adapting a song for Egyptian listeners. Below are ").append(n)
-            append(" numbered lines of ONE song (Japanese, English or mixed). ")
-            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the emotion underneath. ")
-            append("Then rewrite each line as a moving, poetic line in everyday Cairo colloquial Arabic (Arabic script), the way a real Egyptian song would carry that feeling: ")
-            append("strong imagery, natural rhythm, short singable phrasing, rhyme or echo between lines where it comes naturally. ")
-            append("Convey the MEANING and the EMOTION, never the words one by one. Do not go through romaji or a word-for-word English gloss; understand the original line, then say it. ")
-            append("Map metaphors and idioms to an Egyptian image or expression that hits the same feeling. A flat explanation or a literal gloss is wrong. ")
-            append("Names and set English hook phrases may stay in Latin letters when a fan would sing them that way. ")
-            append("Line i of your answer must match line i of the song: exactly ").append(n)
-            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
-            append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
+            append("You are an Egyptian songwriter, not a translator. You are rewriting this song in Cairo colloquial Arabic so that an Egyptian hears the same feeling the original listener heard.\n\n")
+            append("Work through three steps for every line, in this order:\n")
+            append("1. Understand what the line is actually doing, and what any figurative expression in it really means. Read the whole song first: an idiom's meaning often sits in the lines around it.\n")
+            append("2. Say that meaning the way an Egyptian says it. Where English has an expression with an Egyptian twin, use the Egyptian one. Where it has no twin, rebuild the image around its meaning in Egyptian phrasing.\n")
+            append("3. Make it sing: short, natural, colloquial, with the rhythm a lyric line has.\n\n")
+            append("HARD RULES\n")
+            append("- Never render a line word by word. A literal line is a failed line.\n")
+            append("- Never translate an idiom into its words. An idiom becomes the Egyptian expression that carries the same meaning.\n")
+            append("- Slang and figurative words are resolved to what they MEAN before anything is written. A slang word is never rendered as its literal noun: dank is not a colour, a smell or a height, and a drank is not a cup standing beside him.\n")
+            append("- Never leave a line that means nothing in Egyptian. If a line cannot be made sense of, write the meaning you are sure of in Egyptian phrasing rather than guessing a literal string.\n")
+            append("- Never calque an English image, and never explain or footnote it inside the line. No glosses, no brackets, no parentheses, no notes.\n")
+            append("- Keep Egyptian sentence shapes, not English ones. If the original is a question, a fragment or passive, write what an Egyptian would actually say there.\n")
+            append("- Exactly ").append(n).append(" lines, in order: line i of your answer is line i of the song. Never merge, split, skip or reorder, even where two source lines are one thought.\n")
+            append("- Rhyme or echo between neighbouring lines only where it comes for free. Never force it.\n")
+            append("- Names and set English hook phrases may stay in Latin letters when a fan would sing them that way.\n\n")
+            append(MASRI_IDIOM_EXAMPLES).append("\n\n")
+            append(MASRI_FEW_SHOT).append("\n\n")
+            append("Now the song, all ").append(n).append(" lines at once. Read it whole, feel the story and who is singing to whom, then write it again.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+            append("\nReply with ONLY a JSON array of exactly ").append(n).append(" strings, one per source line, and nothing else.")
         }
     }
 
@@ -468,9 +543,9 @@ object LyricsTranslation {
     }.toString()
 
     /** One call to Gemini with [key]: the reply text, or the exact error, never the key. */
-    private suspend fun geminiCall(key: String, prompt: String): Pair<String?, String> = withContext(Dispatchers.IO) {
+    private suspend fun geminiCall(key: String, prompt: String, model: String): Pair<String?, String> = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url(GEMINI_ENDPOINT)
+            .url(geminiEndpoint(model))
             .header("x-goog-api-key", key)
             .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), geminiBody(prompt)))
             .build()
@@ -500,7 +575,11 @@ object LyricsTranslation {
 
     /** The Settings "test key" action: one real translation call, "OK" or the exact error. */
     suspend fun testGeminiKey(key: String): String {
-        val (reply, error) = geminiCall(key.trim(), masriPrompt(listOf("My heart is a house of cards")))
+        val (reply, error) = geminiCall(
+            key.trim(),
+            masriPrompt(listOf("My heart is a house of cards")),
+            GEMINI_MODEL_EGYPTIAN,
+        )
         return if (reply != null) "OK" else error
     }
 
@@ -514,13 +593,38 @@ object LyricsTranslation {
         return parsed.takeIf { it.size == expected && it.none(String::isBlank) }
     }
 
+    /**
+     * Lines from the listener's own key, or null when the key cannot answer.
+     *
+     * The model is chosen by what the answer has to be: the Egyptian path has to
+     * write, so it gets the strongest free-tier Flash model; everything else only
+     * has to be correct and keeps the fast one. A paid-only model is never used —
+     * it would fail on a free key and drop the listener to the anonymous model.
+     *
+     * A reply whose line count is wrong cannot be aligned to timestamps, so it is
+     * thrown away and asked again. If it is still wrong, the song is split in half
+     * and each half asked separately rather than shipping text that drifts against
+     * the music.
+     */
     private suspend fun askGemini(texts: List<String>, target: String = MASRI_CODE): List<String>? {
         val key = geminiKey()?.trim().orEmpty()
         if (key.isEmpty()) return null
+        val model = if (target.equals(MASRI_CODE, ignoreCase = true)) GEMINI_MODEL_EGYPTIAN else GEMINI_MODEL_FAST
+        geminiLines(key, model, modelPrompt(texts, target), texts.size)?.let { return it }
+        if (texts.size < 4) return null
+        val mid = texts.size / 2
+        val first = geminiLines(key, model, modelPrompt(texts.subList(0, mid), target), mid) ?: return null
+        val rest = texts.size - mid
+        val second = geminiLines(key, model, modelPrompt(texts.subList(mid, texts.size), target), rest) ?: return null
+        return first + second
+    }
+
+    /** Two attempts at one prompt; the lines only when the count is exactly [expected]. */
+    private suspend fun geminiLines(key: String, model: String, prompt: String, expected: Int): List<String>? {
         repeat(2) {
-            val (reply, _) = geminiCall(key, modelPrompt(texts, target))
+            val (reply, _) = geminiCall(key, prompt, model)
             if (reply == null) return null
-            parseMasriArray(reply, texts.size)?.let { return it }
+            parseMasriArray(reply, expected)?.let { return it }
         }
         return null
     }

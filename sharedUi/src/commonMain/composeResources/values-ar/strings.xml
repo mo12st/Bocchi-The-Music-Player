@@ -19,6 +19,9 @@
     <string name="translate_lyrics">ترجمة الكلمات</string>
     <string name="translating_lyrics_to">بنترجم الكلمات إلى %1$s…</string>
     <string name="lyrics_translated_to">الكلمات مترجمة إلى %1$s</string>
+    <string name="lyrics_translated_with_key">الكلمات مترجمة إلى %1$s بمفتاحك</string>
+    <string name="lyrics_translated_with_free_model">الكلمات مترجمة إلى %1$s بالموديل المجاني</string>
+    <string name="lyrics_translated_key_failed">مفتاحك مشي، والكلمات مترجمة إلى %1$s بالموديل المجاني</string>
     <string name="lyrics_already_in_language">الكلمات أصلاً بـ%1$s</string>
     <string name="lyrics_translation_unavailable">مش قادرين نترجم الكلمات دي دلوقتي</string>
     <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>

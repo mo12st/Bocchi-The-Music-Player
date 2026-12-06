@@ -399,7 +399,14 @@ data class PartyUi(
 )
 
 sealed interface LyricsTranslationResult {
-    data class Translated(val lines: List<LyricLine>) : LyricsTranslationResult
+    /**
+     * [engine] is which engine answered — "key" for the listener's own Gemini key,
+     * "free" for the anonymous model, "key-failed" when the key was tried and the
+     * free model answered instead, "google" for the translate endpoint. The player
+     * says it out loud, so a listener who pasted a key is never left reading the
+     * free model's output without knowing.
+     */
+    data class Translated(val lines: List<LyricLine>, val engine: String = "google") : LyricsTranslationResult
     data class SameLanguage(val language: String) : LyricsTranslationResult
     data object Unavailable : LyricsTranslationResult
 

@@ -24,6 +24,9 @@ import kotlin.math.abs
  */
 object LrcLib {
 
+    /** `[offset:+250]` / `[offset:-1200]`, the file's own timing correction. */
+    private val OFFSET_TAG = Regex("""(?i)\[\s*offset\s*:\s*([+-]?\d{1,9})\s*]""")
+
     private const val BASE = "https://lrclib.net/api"
     private const val AGENT = "Bocchi (https://github.com/bocchi)"
 
@@ -89,6 +92,9 @@ object LrcLib {
      * with nothing after it closes the final line, so it always survives.
      */
     fun parseLrc(lrc: String): List<LyricLine> {
+        // The file's own correction, in milliseconds. It is what makes a whole
+        // track run early or late, and it was being dropped as an unknown tag.
+        val offsetMs = OFFSET_TAG.find(lrc)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val all = lrc.lineSequence().flatMap { line ->
             // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
             // compressed form many LRC files use for a repeated chorus.
@@ -132,12 +138,36 @@ object LrcLib {
 
         // Nothing stands for the intro — LRC files start at the first sung
         // word — so give the run-up its own break when it's long enough.
-        val first = kept.firstOrNull() ?: return kept
-        return if (!first.isGap && first.timeMs >= MIN_GAP_MS) {
+        val first = kept.firstOrNull() ?: return kept.shiftedBy(offsetMs)
+        val ordered = if (!first.isGap && first.timeMs >= MIN_GAP_MS) {
             listOf(LyricLine(0L, "")) + kept
         } else {
             kept
         }
+        return ordered.shiftedBy(offsetMs)
+    }
+
+    /**
+     * Every stamp moved by the file's `[offset:±ms]` tag. A positive value
+     * advances the lyrics, a negative delays them, which is the convention the
+     * players that honour the tag follow.
+     */
+    private fun List<LyricLine>.shiftedBy(offsetMs: Long): List<LyricLine> {
+        if (offsetMs == 0L) return this
+        fun shift(value: Long): Long = (value - offsetMs).coerceAtLeast(0L)
+        fun shiftWord(word: LyricWord): LyricWord = word.copy(
+            startMs = shift(word.startMs),
+            endMs = shift(word.endMs),
+            syllables = word.syllables.map { it.copy(startMs = shift(it.startMs), endMs = shift(it.endMs)) },
+        )
+        fun shiftLine(line: LyricLine): LyricLine = line.copy(
+            timeMs = shift(line.timeMs),
+            words = line.words.map(::shiftWord),
+            sungUntilMs = line.sungUntilMs?.let(::shift),
+            background = line.background?.let { shiftLine(it) },
+            timingSource = line.timingSource?.let { shiftLine(it) },
+        )
+        return map(::shiftLine)
     }
 
     /**
