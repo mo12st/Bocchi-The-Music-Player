@@ -31,7 +31,14 @@ enum class AppIcon(
     CYAN("LauncherCyan", R.drawable.ic_bocchi_mark_ink, R.color.ic_launcher_cyan, R.string.app_icon_cyan),
     GREEN("LauncherGreen", R.drawable.ic_bocchi_mark_ink, R.color.ic_launcher_green, R.string.app_icon_green),
     INK("LauncherInk", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_ink, R.string.app_icon_ink),
-    LIGHT("LauncherLight", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_light, R.string.app_icon_light);
+    LIGHT("LauncherLight", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_light, R.string.app_icon_light),
+
+    /**
+     * The seasonal one: the same mark wearing a santa hat, on a night-green tile.
+     * Its own variant, so the normal icon is one line away when the season ends —
+     * delete this entry (and the .LauncherChristmas alias) and the app is back.
+     */
+    CHRISTMAS("LauncherChristmas", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_christmas, R.string.app_icon_christmas);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")

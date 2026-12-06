@@ -1623,6 +1623,7 @@
     <string name="app_icon_green">Green</string>
     <string name="app_icon_ink">Ink</string>
     <string name="app_icon_light">Light</string>
+    <string name="app_icon_christmas">Christmas</string>
     <string name="app_icon_note">Changing this changes the icon on your home screen. Some launchers take it away and put it back while they switch, and a few close the app to do it. Nothing else about the app changes.</string>
     <string name="color_theme_amoled">AMOLED black</string>
     <string name="color_theme_ocean">Ocean</string>
