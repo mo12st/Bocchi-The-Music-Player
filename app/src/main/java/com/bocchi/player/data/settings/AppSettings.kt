@@ -141,9 +141,11 @@ enum class ThemeMode(val label: String) {
  * [YTMUSIC], [VINYL] and [IPOD] are look-alike palettes (colours and corner
  * radii only, no logos); [CUSTOM] takes its accent
  * from [AppSettings.customHue]; [CHRISTMAS] is the deep green and the red of the
- * Christmas icon, written out rather than derived from a hue.
+ * Christmas icon, written out rather than derived from a hue; [MIDNIGHT],
+ * [SAKURA], [MATCHA] and [COPPER] are written out for the same reason - a hue
+ * gives a tint of one colour, and these are each two colours in a relation.
  */
-enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CHRISTMAS, CUSTOM }
+enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CHRISTMAS, MIDNIGHT, SAKURA, MATCHA, COPPER, CUSTOM }
 
 /** The look: surfaces, corners and type, chosen separately from the colours. */
 enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }

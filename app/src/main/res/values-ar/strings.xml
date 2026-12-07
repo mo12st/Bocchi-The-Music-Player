@@ -1658,6 +1658,13 @@
     <string name="color_theme_rose">وردي</string>
     <string name="color_theme_sunset">غروب</string>
     <string name="color_theme_christmas">كريسماس</string>
+    <string name="color_theme_midnight">منتصف الليل</string>
+    <string name="color_theme_sakura">ساكورا</string>
+    <string name="color_theme_matcha">ماتشا</string>
+    <string name="color_theme_copper">نحاسي</string>
+    <string name="app_icon_shape_circle">دائرة</string>
+    <string name="app_icon_shape_ring">إطار</string>
+    <string name="app_icon_shape_bare">بدون خلفية</string>
     <string name="color_theme_custom">مخصص</string>
     <string name="snowfall">ثلج متساقط</string>
     <string name="snowfall_subtitle">رقائق ثلج تتهاوى خلف الشاشة الرئيسية</string>

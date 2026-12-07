@@ -17,4 +17,7 @@
     <!-- Christmas: the green of his own artboard, not a red wash; the red lives
          in the mark and on the hat. -->
     <color name="ic_launcher_christmas">#FF115133</color>
+    <!-- The shaped icons draw their own tile inside the drawable, so the
+         adaptive background behind them is nothing at all. -->
+    <color name="ic_launcher_none">#00000000</color>
 </resources>

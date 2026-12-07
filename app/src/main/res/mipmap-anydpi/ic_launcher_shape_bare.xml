@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Christmas mark alone, with no tile of its own, so the launcher shows
+  whatever it puts behind an icon and the mask trims only air.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_none" />
+    <foreground android:drawable="@drawable/ic_bocchi_mark_christmas" />
+    <monochrome android:drawable="@drawable/ic_bocchi_mark_christmas" />
+</adaptive-icon>

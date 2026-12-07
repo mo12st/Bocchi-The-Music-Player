@@ -3817,6 +3817,10 @@ private fun ColorTheme.labelRes(): Int = when (this) {
     ColorTheme.VINYL -> R.string.color_theme_vinyl
     ColorTheme.IPOD -> R.string.color_theme_ipod
     ColorTheme.CHRISTMAS -> R.string.color_theme_christmas
+    ColorTheme.MIDNIGHT -> R.string.color_theme_midnight
+    ColorTheme.SAKURA -> R.string.color_theme_sakura
+    ColorTheme.MATCHA -> R.string.color_theme_matcha
+    ColorTheme.COPPER -> R.string.color_theme_copper
     ColorTheme.CUSTOM -> R.string.color_theme_custom
 }
 
@@ -3908,32 +3912,36 @@ private fun AppIconPicker(title: String) {
         title = title,
         subtitle = stringResource(selected.labelRes),
     )
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        AppIcon.entries.forEach { icon ->
-            val label = stringResource(icon.labelRes)
-            val shape = RoundedCornerShape(13.dp)
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(shape)
-                    .background(colorResource(icon.tileRes))
-                    .border(
-                        width = if (icon == selected) 3.dp else 1.dp,
-                        color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                        shape = shape,
+    // Five to a row: the list is colours and shapes now, and ten 48dp tiles
+    // do not fit across a phone.
+    AppIcon.entries.chunked(5).forEach { rowIcons ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            rowIcons.forEach { icon ->
+                val label = stringResource(icon.labelRes)
+                val shape = RoundedCornerShape(13.dp)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(shape)
+                        .background(colorResource(icon.tileRes))
+                        .border(
+                            width = if (icon == selected) 3.dp else 1.dp,
+                            color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                            shape = shape,
+                        )
+                        .semantics { contentDescription = label }
+                        .clickable { AppSettings.setAppIcon(context, icon) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(icon.markRes),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    .semantics { contentDescription = label }
-                    .clickable { AppSettings.setAppIcon(context, icon) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(icon.markRes),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                }
             }
         }
     }

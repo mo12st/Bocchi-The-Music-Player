@@ -231,7 +231,8 @@ val BocchiShapes = Shapes(
 /** Hue in degrees for each named colour theme; Bocchi and AMOLED keep the indigo palette. */
 internal fun ColorTheme.hue(custom: Float): Float? = when (this) {
     ColorTheme.BOCCHI, ColorTheme.CLASSIC, ColorTheme.AMOLED, ColorTheme.SPOTIFY, ColorTheme.APPLE,
-    ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD, ColorTheme.CHRISTMAS -> null
+    ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD, ColorTheme.CHRISTMAS,
+    ColorTheme.MIDNIGHT, ColorTheme.SAKURA, ColorTheme.MATCHA, ColorTheme.COPPER -> null
     ColorTheme.OCEAN -> 192f
     ColorTheme.FOREST -> 140f
     ColorTheme.ROSE -> 338f
@@ -277,6 +278,14 @@ private fun fixedPalette(theme: ColorTheme, dark: Boolean): Palette? = when (the
     // The tile green he drew is the surface, so sheets, bars and panels carry it;
     // the page behind them is a darker green so the two read as layers.
     ColorTheme.CHRISTMAS -> if (dark) Palette(primary= Color(0xFFE31522), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFF5A0F14), opc= Color(0xFFFFD9DC), bg= Color(0xFF0A2C1D), surface= Color(0xFF115133), sv= Color(0xFF0B2F20), onS= Color(0xFFFFFFFF), onSV= Color(0xFFC3D8CA), outline= Color(0xFF2A6B4A), outlineV= Color(0xFF1B4A33), secondary= Color(0xFFDCEFE3), onSecondary= Color(0xFF0A2C1D)) else Palette(primary= Color(0xFFB31219), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFE1E3), opc= Color(0xFF45060A), bg= Color(0xFFF1F7F3), surface= Color(0xFFFFFFFF), sv= Color(0xFFE6F1E9), onS= Color(0xFF0B2418), onSV= Color(0xFF4A6558), outline= Color(0xFFC2D6C8), outlineV= Color(0xFFD9E7DD), secondary= Color(0xFF1F6B45), onSecondary= Color(0xFFFFFFFF))
+    // Four more, written out rather than derived from a hue: each is a pair of
+    // colours in a relation (navy and gold, plum and blush, ink and matcha,
+    // charcoal and copper), and one hue cannot make two. Every pair in all four
+    // is in `ci/theme_contrast.py`, which checks them.
+    ColorTheme.MIDNIGHT -> if (dark) Palette(primary= Color(0xFFF0B94B), onPrimary= Color(0xFF241A05), pc= Color(0xFF4A3810), opc= Color(0xFFFBE8C0), bg= Color(0xFF080C16), surface= Color(0xFF0E1524), sv= Color(0xFF151E31), onS= Color(0xFFEDF1F8), onSV= Color(0xFF9FACC2), outline= Color(0xFF2A3550), outlineV= Color(0xFF1B2438)) else Palette(primary= Color(0xFF8A6410), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFBEBC6), opc= Color(0xFF2C1F03), bg= Color(0xFFF7F8FB), surface= Color(0xFFFFFFFF), sv= Color(0xFFEDF0F6), onS= Color(0xFF0C1220), onSV= Color(0xFF5A6578), outline= Color(0xFFD5DAE5), outlineV= Color(0xFFE5E9F1))
+    ColorTheme.SAKURA -> if (dark) Palette(primary= Color(0xFFFF8FB1), onPrimary= Color(0xFF2A0713), pc= Color(0xFF5C1730), opc= Color(0xFFFFD9E4), bg= Color(0xFF150A10), surface= Color(0xFF1E0F17), sv= Color(0xFF2A1620), onS= Color(0xFFFBEEF2), onSV= Color(0xFFC09AA8), outline= Color(0xFF4A2735), outlineV= Color(0xFF331A25)) else Palette(primary= Color(0xFFB3224F), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFDDE6), opc= Color(0xFF48000F), bg= Color(0xFFFDF7F9), surface= Color(0xFFFFFFFF), sv= Color(0xFFF7E9EE), onS= Color(0xFF1E0A12), onSV= Color(0xFF6E4C58), outline= Color(0xFFE7CFD8), outlineV= Color(0xFFF0DFE5))
+    ColorTheme.MATCHA -> if (dark) Palette(primary= Color(0xFFA8D96B), onPrimary= Color(0xFF12200A), pc= Color(0xFF2C4416), opc= Color(0xFFDCF3BE), bg= Color(0xFF0B1108), surface= Color(0xFF121A0D), sv= Color(0xFF1A2513), onS= Color(0xFFEFF5E8), onSV= Color(0xFFA3B394), outline= Color(0xFF2F4023), outlineV= Color(0xFF1F2B17)) else Palette(primary= Color(0xFF4A7A16), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFE4F5C9), opc= Color(0xFF1C2E06), bg= Color(0xFFF7FAF2), surface= Color(0xFFFFFFFF), sv= Color(0xFFEDF4E3), onS= Color(0xFF111A0A), onSV= Color(0xFF5A6A4C), outline= Color(0xFFD3E0C4), outlineV= Color(0xFFE3EDD6))
+    ColorTheme.COPPER -> if (dark) Palette(primary= Color(0xFFFF9A5A), onPrimary= Color(0xFF2A1004), pc= Color(0xFF5A2A12), opc= Color(0xFFFFDCC4), bg= Color(0xFF100D0B), surface= Color(0xFF191310), sv= Color(0xFF241B16), onS= Color(0xFFF7EFE9), onSV= Color(0xFFBFA795), outline= Color(0xFF3D2E25), outlineV= Color(0xFF2A1F19)) else Palette(primary= Color(0xFFA24A12), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFE0CB), opc= Color(0xFF3A1400), bg= Color(0xFFFBF7F4), surface= Color(0xFFFFFFFF), sv= Color(0xFFF5ECE5), onS= Color(0xFF1A120D), onSV= Color(0xFF6B574A), outline= Color(0xFFE0D2C7), outlineV= Color(0xFFEDE3DA))
     else -> null
 }
 

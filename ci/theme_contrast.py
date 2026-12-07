@@ -39,6 +39,18 @@ FIXED = {
  "CHRISTMAS": {
   "dark": dict(primary="E31522", onPrimary="FFFFFF", pc="5A0F14", opc="FFD9DC", bg="0A2C1D", surface="115133", sv="0B2F20", onS="FFFFFF", onSV="C3D8CA"),
   "light": dict(primary="B31219", onPrimary="FFFFFF", pc="FFE1E3", opc="45060A", bg="F1F7F3", surface="FFFFFF", sv="E6F1E9", onS="0B2418", onSV="4A6558")},
+ "MIDNIGHT": {
+  "dark": dict(primary="F0B94B", onPrimary="241A05", pc="4A3810", opc="FBE8C0", bg="080C16", surface="0E1524", sv="151E31", onS="EDF1F8", onSV="9FACC2"),
+  "light": dict(primary="8A6410", onPrimary="FFFFFF", pc="FBEBC6", opc="2C1F03", bg="F7F8FB", surface="FFFFFF", sv="EDF0F6", onS="0C1220", onSV="5A6578")},
+ "SAKURA": {
+  "dark": dict(primary="FF8FB1", onPrimary="2A0713", pc="5C1730", opc="FFD9E4", bg="150A10", surface="1E0F17", sv="2A1620", onS="FBEEF2", onSV="C09AA8"),
+  "light": dict(primary="B3224F", onPrimary="FFFFFF", pc="FFDDE6", opc="48000F", bg="FDF7F9", surface="FFFFFF", sv="F7E9EE", onS="1E0A12", onSV="6E4C58")},
+ "MATCHA": {
+  "dark": dict(primary="A8D96B", onPrimary="12200A", pc="2C4416", opc="DCF3BE", bg="0B1108", surface="121A0D", sv="1A2513", onS="EFF5E8", onSV="A3B394"),
+  "light": dict(primary="4A7A16", onPrimary="FFFFFF", pc="E4F5C9", opc="1C2E06", bg="F7FAF2", surface="FFFFFF", sv="EDF4E3", onS="111A0A", onSV="5A6A4C")},
+ "COPPER": {
+  "dark": dict(primary="FF9A5A", onPrimary="2A1004", pc="5A2A12", opc="FFDCC4", bg="100D0B", surface="191310", sv="241B16", onS="F7EFE9", onSV="BFA795"),
+  "light": dict(primary="A24A12", onPrimary="FFFFFF", pc="FFE0CB", opc="3A1400", bg="FBF7F4", surface="FFFFFF", sv="F5ECE5", onS="1A120D", onSV="6B574A")},
  "IPOD": {
   "dark": dict(primary="6AA2FF", onPrimary="061B3F", pc="1D3E78", opc="D6E4FF", bg="17191D", surface="1F2227", sv="2C3037", onS="F1F3F6", onSV="A6ACB8", outline="454B56", outlineV="30353D"),
   "light": dict(primary="2B66CF", onPrimary="FFFFFF", pc="D8E5FB", opc="0A2455", bg="FFFFFF", surface="F7F7F8", sv="E4E6EA", onS="111317", onSV="555B66", outline="BFC4CC", outlineV="D9DCE1")},
@@ -79,7 +91,7 @@ pairs = [("onPrimary/primary", "onPrimary", "primary", 4.5), ("onPC/pc", "opc", 
          ("accent/bg", "primary", "bg", 3.0), ("accent/card", "primary", "sv", 3.0)]
 bad = 0
 hues = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
-cases = [(t, d, 265) for t in ("BOCCHI", "CLASSIC", "AMOLED", "OCEAN", "FOREST", "ROSE", "SUNSET", "SPOTIFY", "APPLE", "YTMUSIC", "VINYL", "IPOD", "CHRISTMAS") for d in (True, False)]
+cases = [(t, d, 265) for t in ("BOCCHI", "CLASSIC", "AMOLED", "OCEAN", "FOREST", "ROSE", "SUNSET", "SPOTIFY", "APPLE", "YTMUSIC", "VINYL", "IPOD", "CHRISTMAS", "MIDNIGHT", "SAKURA", "MATCHA", "COPPER") for d in (True, False)]
 cases += [("CUSTOM", d, h) for h in hues for d in (True, False)]
 for t, d, h in cases:
     s = scheme(t, d, h)

@@ -38,7 +38,17 @@ enum class AppIcon(
      * Its own variant, so the normal icon is one line away when the season ends —
      * delete this entry (and the .LauncherChristmas alias) and the app is back.
      */
-    CHRISTMAS("LauncherChristmas", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_christmas, R.string.app_icon_christmas);
+    CHRISTMAS("LauncherChristmas", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_christmas, R.string.app_icon_christmas),
+
+    /**
+     * The same mark in other shapes. These are shapes rather than colours: the
+     * tile is drawn inside the drawable, so the icon reads as a circle, a ring
+     * or nothing at all whatever mask the launcher applies. [tileRes] is
+     * transparent for them, because the tile is already in the art.
+     */
+    SHAPE_CIRCLE("LauncherShapeCircle", R.drawable.ic_bocchi_mark_christmas_circle, R.color.ic_launcher_none, R.string.app_icon_shape_circle),
+    SHAPE_RING("LauncherShapeRing", R.drawable.ic_bocchi_mark_christmas_ring, R.color.ic_launcher_none, R.string.app_icon_shape_ring),
+    SHAPE_BARE("LauncherShapeBare", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_none, R.string.app_icon_shape_bare);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")

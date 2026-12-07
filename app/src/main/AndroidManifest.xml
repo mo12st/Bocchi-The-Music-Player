@@ -576,6 +576,51 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherShapeCircle"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_shape_circle"
+            android:roundIcon="@mipmap/ic_launcher_shape_circle"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <!-- the mark on a circle -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherShapeRing"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_shape_ring"
+            android:roundIcon="@mipmap/ic_launcher_shape_ring"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <!-- the mark in a ring -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherShapeBare"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_shape_bare"
+            android:roundIcon="@mipmap/ic_launcher_shape_bare"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <!-- the mark alone, no tile -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
     </application>
 
 </manifest>
