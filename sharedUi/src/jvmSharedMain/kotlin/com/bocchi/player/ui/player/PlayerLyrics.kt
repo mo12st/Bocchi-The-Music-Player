@@ -440,9 +440,11 @@ private val GAP_DOT_GAP = 5.dp
 private const val GAP_DOT_REST = 0.25f
 private const val GAP_REST_SCALE = 0.76f
 
-/** How long the panel takes to settle on a new line, and how far ahead it starts. */
-private const val SCROLL_LEAD_MIN_MS = 350L
+/** How far ahead the panel may start moving, at most — the setting decides within it. */
 private const val SCROLL_LEAD_MAX_MS = 500L
+
+/** The shortest move the panel will make, so a handover with no run-up is still a move. */
+private const val MIN_SCROLL_MS = 160L
 
 /**
  * The curve every handover runs on: away quickly, in slowly and softly.
@@ -486,7 +488,11 @@ private class ScrollRun(val id: Int, val delta: Float, val durationMs: Int) {
  * held breath in one song and half a verse in another, and neither the snap
  * nor the drift is what you want to be reading against.
  */
-private fun scrollLead(lines: List<LyricLine>, positionMs: Long): Long {
+private fun scrollLead(lines: List<LyricLine>, positionMs: Long, maxLeadMs: Long): Long {
+    // No run-up asked for: the panel moves when the line does. This is the
+    // default, because a panel that moves early is a panel that reads as the
+    // words arriving before the voice.
+    if (maxLeadMs <= 0L) return 0L
     val current = lines.indexOfLast { it.timeMs <= positionMs }
     // Before the first line's own timestamp there is no current line to
     // measure a run-up from. [indexOfLast] answers -1 there, and the guard
@@ -496,10 +502,10 @@ private fun scrollLead(lines: List<LyricLine>, positionMs: Long): Long {
     // Only reachable while the playhead is genuinely before the first lyric —
     // a track paused at 0:00 whose words start a few seconds in, which is
     // every track that opens on an intro.
-    if (current < 0) return SCROLL_LEAD_MIN_MS
-    val next = lines.getOrNull(current + 1) ?: return SCROLL_LEAD_MIN_MS
+    if (current < 0) return 0L
+    val next = lines.getOrNull(current + 1) ?: return 0L
     val gap = next.timeMs - lines[current].endMs
-    return gap.coerceIn(SCROLL_LEAD_MIN_MS, SCROLL_LEAD_MAX_MS)
+    return gap.coerceIn(0L, minOf(SCROLL_LEAD_MAX_MS, maxLeadMs))
 }
 
 /**
@@ -1842,6 +1848,9 @@ internal fun LyricsPanel(
     // panel into lanes for it would just be a narrower panel.
     val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }
 
+    // How far ahead of the singing the panel may move. Zero — the default —
+    // means it moves on the line change, never before it.
+    val lyricsLeadMs by PlayerSettings.lyricsLeadMs.collectAsStateWithLifecycle()
     val activeRows by remember(lines, isSynced) {
         derivedStateOf {
             if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue)
@@ -1863,7 +1872,8 @@ internal fun LyricsPanel(
                 -1
             } else {
                 val now = clock.longValue
-                activeLyricRows(lines, now + scrollLead(lines, now)).firstOrNull() ?: -1
+                activeLyricRows(lines, now + scrollLead(lines, now, lyricsLeadMs.toLong()))
+                    .firstOrNull() ?: -1
             }
         }
     }
@@ -2022,7 +2032,9 @@ internal fun LyricsPanel(
                 // given the run-up's own duration and curve instead of the
                 // list's default spring.
                 visible != null -> {
-                    val span = scrollLead(lines, clock.longValue).toInt()
+                    val span = scrollLead(lines, clock.longValue, lyricsLeadMs.toLong())
+                        .coerceIn(MIN_SCROLL_MS, SCROLL_LEAD_MAX_MS)
+                        .toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
                     run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different

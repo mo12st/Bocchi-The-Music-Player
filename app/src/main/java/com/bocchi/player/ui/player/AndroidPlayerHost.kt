@@ -122,6 +122,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
         override fun setLyricsTrack(key: String?) = AppSettings.setLyricsTrack(key)
+        override val lyricsLeadMs get() = AppSettings.lyricsLeadMs
+        override fun setLyricsLeadMs(value: Int) = AppSettings.setLyricsLeadMs(value)
         override fun setEightDMode(value: Int) = AppSettings.setEightDMode(value)
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open

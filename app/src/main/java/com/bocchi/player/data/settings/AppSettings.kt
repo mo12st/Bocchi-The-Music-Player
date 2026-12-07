@@ -719,6 +719,14 @@ object AppSettings {
     private var lyricsOffsetBase = 0
 
     /**
+     * How far ahead of the singing the lyric panel is allowed to move, in
+     * milliseconds. Zero — the default — moves it when the line changes, so the
+     * words are never early; the panel used to lead by up to half a second on
+     * its own, which reads as the lyrics running ahead of the singer.
+     */
+    val lyricsLeadMs = MutableStateFlow(0)
+
+    /**
      * Which language the lyrics translate button translates *into*.
      *
      * Blank — the default — means "whatever the app is set to", and is stored
@@ -1378,6 +1386,7 @@ object AppSettings {
         // consulted from [setLyricsTrack] on.
         lyricsOffsetMs.value = lyricsOffsetBase
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        lyricsLeadMs.value = prefs.getInt(KEY_LYRICS_LEAD_MS, 0).coerceIn(0, MAX_LYRICS_LEAD_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -2080,6 +2089,13 @@ object AppSettings {
         if (key == lyricsTrackKey) return
         lyricsTrackKey = key
         lyricsOffsetMs.value = key?.let { lyricsTrackOffsets.value[it] } ?: lyricsOffsetBase
+    }
+
+    fun setLyricsLeadMs(value: Int) {
+        val normalized = value.coerceIn(0, MAX_LYRICS_LEAD_MS)
+        if (lyricsLeadMs.value == normalized) return
+        lyricsLeadMs.value = normalized
+        prefs.edit().putInt(KEY_LYRICS_LEAD_MS, normalized).apply()
     }
 
     fun setLyricsOffsetMs(value: Int) {
@@ -2855,6 +2871,9 @@ object AppSettings {
     const val UNLIMITED_CACHE_LIMIT_BYTES = Long.MAX_VALUE
 
     const val MIN_LYRICS_OFFSET_MS = -5_000
+
+    /** The furthest the panel may run ahead of the singing. */
+    const val MAX_LYRICS_LEAD_MS = 500
     const val MAX_LYRICS_OFFSET_MS = 5_000
 
     const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 5
@@ -2963,6 +2982,8 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_TRACK_OFFSETS = "lyrics_track_offsets"
+
+    private const val KEY_LYRICS_LEAD_MS = "lyrics_lead_ms"
 
     /** Tracks remembered before the oldest nudges start falling off the end. */
     private const val MAX_LYRICS_TRACK_OFFSETS = 500

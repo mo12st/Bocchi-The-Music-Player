@@ -68,6 +68,7 @@ private val ControlShape = RoundedCornerShape(16.dp)
 private val ScrimColor = Color.Black.copy(alpha = 0.5f)
 private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100
+private const val LEAD_STEP_MS = 50
 private const val DismissDragFraction = 0.25f
 
 /** A player drawer for shifting all synced lyrics against the playback clock. */
@@ -78,6 +79,7 @@ internal fun LyricsOffsetSheet(
     modifier: Modifier = Modifier,
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val leadMs by PlayerSettings.lyricsLeadMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
@@ -238,6 +240,51 @@ internal fun LyricsOffsetSheet(
                         }
                         .padding(horizontal = 18.dp, vertical = 9.dp),
                 )
+
+                // How far ahead of the singing the panel moves. At zero it
+                // moves with the line, which is the default; raising it lets
+                // the next line be under the eye before it is sung, at the
+                // cost of the panel running ahead of the voice.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(ControlShape)
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.lyrics_lead),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.7f),
+                        )
+                        Text(
+                            text = if (leadMs == 0) {
+                                stringResource(Res.string.lyrics_lead_off)
+                            } else {
+                                stringResource(Res.string.lyrics_lead_value, leadMs)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                        )
+                    }
+                    ThinSlider(
+                        value = leadMs.toFloat() / MAX_LYRICS_LEAD_MS,
+                        onValueChange = {
+                            PlayerSettings.setLyricsLeadMs(
+                                ((it * MAX_LYRICS_LEAD_MS) / LEAD_STEP_MS).roundToInt() * LEAD_STEP_MS,
+                            )
+                        },
+                        idleHeight = 6.dp,
+                        activeHeight = 10.dp,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
             }
         }
     }

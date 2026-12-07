@@ -287,6 +287,10 @@ interface PlayerSettingsSource {
     /** Which track the offset belongs to; the app remembers one per track. */
     fun setLyricsTrack(key: String?) = Unit
 
+    /** How far ahead of the singing the panel may move, in milliseconds. */
+    val lyricsLeadMs: StateFlow<Int>
+    fun setLyricsLeadMs(value: Int)
+
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -345,6 +349,9 @@ private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = Mutabl
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000
+
+/** The furthest the lyric panel may run ahead of the singing. */
+const val MAX_LYRICS_LEAD_MS = 500
 const val MAX_LYRICS_OFFSET_MS = 5_000
 
 /** A system output level, 0..1, and the means to set it. */

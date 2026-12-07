@@ -143,6 +143,9 @@
     <string name="lyrics_offset">توقيت الكلمات</string>
     <string name="lyrics_offset_description">القيم الموجبة بتأخّر الكلمات. وبتتحفظ لكل أغنية لوحدها.</string>
     <string name="lyrics_offset_reset">إعادة ضبط</string>
+    <string name="lyrics_lead">تقديم الكلمات</string>
+    <string name="lyrics_lead_off">مع الصوت</string>
+    <string name="lyrics_lead_value">%1$d مللي قبل الصوت</string>
     <string name="lyrics_provider_current">المصدر الحالي</string>
     <string name="lyrics_provider_fetching">بنجيب الكلمات…</string>
     <string name="lyrics_provider_found">لقينا كلمات · دوس للاستخدام</string>
