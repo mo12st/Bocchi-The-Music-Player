@@ -4,6 +4,8 @@ import com.bocchi.player.data.AppUpdateChecker
 import com.bocchi.player.ui.icons.SfIcons
 import com.bocchi.player.wear.WatchInstaller
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import android.content.Intent
 import android.media.AudioFormat
@@ -123,6 +125,7 @@ import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -3924,6 +3927,39 @@ private fun ColorThemePicker(title: String) {
 
 
 /**
+ * One icon's picture, drawn through the framework's own drawable rather than
+ * [painterResource].
+ *
+ * painterResource takes vector and raster assets and nothing else, and the icon
+ * set now contains an adaptive-icon XML (the Nyan tile) — asking it for that
+ * threw IllegalArgumentException and took the whole settings sheet down, because
+ * the picker composes every entry at once. A Drawable accepts every type, so it
+ * is resolved as one and rasterised once at tile size. That also keeps the three
+ * 700 KB shape vectors from being parsed as Compose vectors on every open.
+ */
+@Composable
+private fun AppIconSwatch(@DrawableRes resId: Int, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val image = remember(resId) {
+        val drawable = runCatching { context.getDrawable(resId) }.getOrNull()
+            ?: return@remember null
+        val side = 192
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, side, side)
+        drawable.draw(android.graphics.Canvas(bitmap))
+        bitmap.asImageBitmap()
+    }
+    if (image != null) {
+        Image(
+            bitmap = image,
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Fit,
+        )
+    }
+}
+
+/**
  * The home-screen icon row: one tile per colour, drawn as the icon itself — the
  * tile colour with the mark on it, at the same share of the square a launcher
  * gives it — so what is tapped is what the launcher will show.
@@ -3965,11 +4001,7 @@ private fun AppIconPicker(title: String) {
                         .clickable { AppSettings.setAppIcon(context, icon) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(icon.markRes),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    AppIconSwatch(icon.markRes, Modifier.fillMaxSize())
                 }
             }
         }
