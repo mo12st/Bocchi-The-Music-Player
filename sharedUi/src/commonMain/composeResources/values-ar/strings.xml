@@ -141,7 +141,7 @@
         <item>أول النغمات</item>
     </string-array>
     <string name="lyrics_offset">توقيت الكلمات</string>
-    <string name="lyrics_offset_description">القيم الموجبة بتظهر الكلمات متأخرة</string>
+    <string name="lyrics_offset_description">القيم الموجبة بتأخّر الكلمات. وبتتحفظ لكل أغنية لوحدها.</string>
     <string name="lyrics_offset_reset">إعادة ضبط</string>
     <string name="lyrics_provider_current">المصدر الحالي</string>
     <string name="lyrics_provider_fetching">بنجيب الكلمات…</string>

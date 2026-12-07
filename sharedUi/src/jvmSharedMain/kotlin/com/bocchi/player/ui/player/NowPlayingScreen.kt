@@ -983,6 +983,12 @@ fun NowPlayingScreen(
     val density = LocalDensity.current
     val haptics = rememberHaptics()
 
+    // The lyric offset belongs to the track, not to the app: timings are made
+    // against one master, so a nudge that fixes this song is wrong for the next.
+    // Told here rather than from the drawer because the drawer only opens on
+    // some tracks, and the offset has to be right on all of them.
+    LaunchedEffect(song.videoId) { PlayerSettings.setLyricsTrack(song.videoId) }
+
     // Remote tracks whose art lives inside the file resolve it here, once —
     // every surface below reads the same value rather than each triggering
     // its own extraction.

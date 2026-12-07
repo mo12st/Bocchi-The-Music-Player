@@ -58,7 +58,11 @@ object EnhancedLrc {
                 text = words.joinToString(" ") { it.text },
                 words = words,
             )
-        }.withInstrumentalGaps()
+        }.withInstrumentalGaps().let { lines ->
+            // The file's own [offset:±ms], the same one the plain-LRC parser
+            // applies — a word-stamped file used to play uncorrected.
+            with(LrcLib) { lines.shiftedBy(LrcLib.lrcOffsetMs(lrc)) }
+        }
     }
 
     private class Row(val timeMs: Long, val words: List<MatchResult>, val plain: String)

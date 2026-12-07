@@ -695,8 +695,28 @@ object AppSettings {
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
 
-    /** Positive values delay synced lyrics; negative values bring them forward. */
+    /**
+     * Positive values delay synced lyrics; negative values bring them forward.
+     *
+     * The value here is the *current track's* own, not one number for the whole
+     * library: timings are made against a particular master, so a nudge that
+     * fixes one song is wrong for the next. [setLyricsTrack] swaps it as the
+     * track changes and [setLyricsOffsetMs] remembers what was set.
+     */
     val lyricsOffsetMs = MutableStateFlow(0)
+
+    /** Every track that has been nudged, by track key. Persisted whole — see [KEY_LYRICS_TRACK_OFFSETS]. */
+    private val lyricsTrackOffsets = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** The track [lyricsOffsetMs] currently belongs to, null before anything plays. */
+    private var lyricsTrackKey: String? = null
+
+    /**
+     * What a track starts at before anyone nudges it: the single offset this
+     * app used to keep for everything, kept so an existing setting still means
+     * something instead of being thrown away on upgrade.
+     */
+    private var lyricsOffsetBase = 0
 
     /**
      * Which language the lyrics translate button translates *into*.
@@ -1319,7 +1339,7 @@ object AppSettings {
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
-        showListenTogetherButton.value = false
+        showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         homeSource.value = prefs.getString(KEY_HOME_SOURCE, HOME_SOURCE_LOCAL) ?: HOME_SOURCE_LOCAL
         updateDismissedTag.value = prefs.getString(KEY_UPDATE_DISMISSED_TAG, "").orEmpty()
         updateCheckedAt.value = prefs.getLong(KEY_UPDATE_CHECKED_AT, 0L)
@@ -1352,7 +1372,11 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
-        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
+        lyricsOffsetBase = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
+        lyricsTrackOffsets.value = decodeLyricsTrackOffsets(prefs.getString(KEY_LYRICS_TRACK_OFFSETS, null))
+        // Until a track says who it is, the offset is the base — the map is
+        // consulted from [setLyricsTrack] on.
+        lyricsOffsetMs.value = lyricsOffsetBase
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
@@ -2048,11 +2072,48 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
+    /**
+     * Points the lyric offset at [key]'s own value, so the number in the offset
+     * drawer belongs to the song that is playing rather than to the library.
+     */
+    fun setLyricsTrack(key: String?) {
+        if (key == lyricsTrackKey) return
+        lyricsTrackKey = key
+        lyricsOffsetMs.value = key?.let { lyricsTrackOffsets.value[it] } ?: lyricsOffsetBase
+    }
+
     fun setLyricsOffsetMs(value: Int) {
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
-        prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+        val key = lyricsTrackKey ?: return
+        val next = LinkedHashMap(lyricsTrackOffsets.value)
+        // A track nudged back to nothing is an explicit zero only while there is
+        // a base to override; with no base, forgetting the entry is the same answer.
+        if (normalized == 0 && lyricsOffsetBase == 0) next.remove(key) else next[key] = normalized
+        while (next.size > MAX_LYRICS_TRACK_OFFSETS) {
+            val oldest = next.keys.firstOrNull() ?: break
+            next.remove(oldest)
+        }
+        lyricsTrackOffsets.value = next
+        prefs.edit().putString(KEY_LYRICS_TRACK_OFFSETS, encodeLyricsTrackOffsets(next)).apply()
+    }
+
+    /** `key=ms` a line, for the one preference that holds the whole map. */
+    private fun encodeLyricsTrackOffsets(offsets: Map<String, Int>): String =
+        offsets.entries.joinToString("\n") { "${it.key}=${it.value}" }
+
+    private fun decodeLyricsTrackOffsets(encoded: String?): Map<String, Int> {
+        if (encoded.isNullOrEmpty()) return emptyMap()
+        val out = LinkedHashMap<String, Int>()
+        encoded.lineSequence().forEach { row ->
+            val split = row.lastIndexOf('=')
+            if (split <= 0) return@forEach
+            val key = row.substring(0, split)
+            val value = row.substring(split + 1).toIntOrNull() ?: return@forEach
+            out[key] = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        }
+        return out
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2901,6 +2962,11 @@ object AppSettings {
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
+    private const val KEY_LYRICS_TRACK_OFFSETS = "lyrics_track_offsets"
+
+    /** Tracks remembered before the oldest nudges start falling off the end. */
+    private const val MAX_LYRICS_TRACK_OFFSETS = 500
+
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"

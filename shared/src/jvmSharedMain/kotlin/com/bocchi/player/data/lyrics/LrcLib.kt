@@ -85,6 +85,18 @@ object LrcLib {
     }
 
     /**
+     * The file's own `[offset:±ms]` correction, or 0.
+     *
+     * Shared with [EnhancedLrc], because the tag belongs to the file and not to
+     * the shape of its timestamps: a word-stamped file with an offset was
+     * playing uncorrected while the same file stripped of its word stamps was
+     * corrected, which is the same song at two different timings depending on
+     * which provider answered.
+     */
+    internal fun lrcOffsetMs(lrc: String): Long =
+        OFFSET_TAG.find(lrc)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+
+    /**
      * `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on
      * their own. A stamp with no words marks an instrumental break; those are
      * kept, but only where the silence is long enough to be worth showing —
@@ -94,7 +106,7 @@ object LrcLib {
     fun parseLrc(lrc: String): List<LyricLine> {
         // The file's own correction, in milliseconds. It is what makes a whole
         // track run early or late, and it was being dropped as an unknown tag.
-        val offsetMs = OFFSET_TAG.find(lrc)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val offsetMs = lrcOffsetMs(lrc)
         val all = lrc.lineSequence().flatMap { line ->
             // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
             // compressed form many LRC files use for a repeated chorus.
@@ -152,7 +164,7 @@ object LrcLib {
      * advances the lyrics, a negative delays them, which is the convention the
      * players that honour the tag follow.
      */
-    private fun List<LyricLine>.shiftedBy(offsetMs: Long): List<LyricLine> {
+    internal fun List<LyricLine>.shiftedBy(offsetMs: Long): List<LyricLine> {
         if (offsetMs == 0L) return this
         fun shift(value: Long): Long = (value - offsetMs).coerceAtLeast(0L)
         fun shiftWord(word: LyricWord): LyricWord = word.copy(
