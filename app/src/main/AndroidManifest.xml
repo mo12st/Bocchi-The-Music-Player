@@ -621,6 +621,21 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherNyan"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nyan"
+            android:roundIcon="@mipmap/ic_launcher_nyan"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <!-- somebody else's cat, on its own sky -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
     </application>
 
 </manifest>

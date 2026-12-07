@@ -145,6 +145,9 @@ import com.bocchi.player.playback.AutoMixVisualPhase
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import com.bocchi.player.ui.plugin.LocalProgressPlugin
+import com.bocchi.player.ui.plugin.PluginTrack
+import com.bocchi.player.ui.plugin.ProgressState
 
 /**
  * How long the shuffle glyph ignores further taps after one lands.
@@ -243,6 +246,8 @@ internal fun PlayerScrubber(
      */
     shown: () -> Float,
     durationMs: Long,
+    /** Whether the track is advancing, for a plugin that draws motion. */
+    playing: Boolean,
     /** A version switch's wait, drawn along the bar — see [ThinSlider.loading]. */
     loading: Boolean,
     /** An analysed Automix handoff, drawn as a travelling sheen. */
@@ -268,6 +273,17 @@ internal fun PlayerScrubber(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
+        // A plugin replaces the bar, not the row: the times under it are drawn
+        // either way, so elapsed and remaining survive the picture.
+        val plugin = LocalProgressPlugin.current
+        if (plugin != null) {
+            PluginTrack(
+                plugin = plugin,
+                state = { ProgressState(fraction = shown, playing = playing, durationMs = durationMs) },
+                onScrub = onScrub,
+                onScrubFinished = onScrubFinished,
+            )
+        } else {
         ThinSlider(
             value = shown,
             onValueChange = onScrub,
@@ -281,6 +297,7 @@ internal fun PlayerScrubber(
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
         )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

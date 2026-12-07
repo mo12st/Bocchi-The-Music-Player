@@ -555,6 +555,13 @@ object AppSettings {
     val artShape = MutableStateFlow(ArtShape.ROUNDED)
     /** The progress bar: thin, as it is today, or thicker. */
     val progressStyle = MutableStateFlow(ProgressStyle.THIN)
+
+    /**
+     * The id of the plugin drawing the progress row, or null for the app's own
+     * bar. Only ever one of the ids [com.bocchi.player.ui.plugin.PluginRegistry]
+     * ships; an id that no longer exists falls back to the bar.
+     */
+    val progressPlugin = MutableStateFlow<String?>(null)
     /** Labels under the tab bar's glyphs. */
     val tabLabels = MutableStateFlow(true)
     /**
@@ -1298,6 +1305,7 @@ object AppSettings {
         progressStyle.value = runCatching {
             ProgressStyle.valueOf(prefs.getString(KEY_PROGRESS_STYLE, null) ?: ProgressStyle.THIN.name)
         }.getOrDefault(ProgressStyle.THIN)
+        progressPlugin.value = prefs.getString(KEY_PROGRESS_PLUGIN, null)
         tabLabels.value = prefs.getBoolean(KEY_TAB_LABELS, true)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
@@ -1846,6 +1854,11 @@ object AppSettings {
     fun setArtShape(value: ArtShape) {
         artShape.value = value
         prefs.edit().putString(KEY_ART_SHAPE, value.name).apply()
+    }
+
+    fun setProgressPlugin(value: String?) {
+        progressPlugin.value = value
+        prefs.edit().putString(KEY_PROGRESS_PLUGIN, value).apply()
     }
 
     fun setProgressStyle(value: ProgressStyle) {
@@ -2849,6 +2862,7 @@ object AppSettings {
     private const val KEY_START_SCREEN = "start_screen"
     private const val KEY_MINI_PLAYER_TAP = "mini_player_tap"
     private const val KEY_ART_SHAPE = "art_shape"
+    private const val KEY_PROGRESS_PLUGIN = "progress_plugin"
     private const val KEY_PROGRESS_STYLE = "progress_style"
     private const val KEY_TAB_LABELS = "tab_labels"
     private const val KEY_CUSTOM_HUE = "custom_hue"

@@ -17,6 +17,8 @@
     <!-- Christmas: the green of his own artboard, not a red wash; the red lives
          in the mark and on the hat. -->
     <color name="ic_launcher_christmas">#FF115133</color>
+    <!-- The Nyan Cat icon's sky, so the icon and its settings preview share one colour. -->
+    <color name="ic_launcher_nyan_sky">#FF014493</color>
     <!-- The shaped icons draw their own tile inside the drawable, so the
          adaptive background behind them is nothing at all. -->
     <color name="ic_launcher_none">#00000000</color>

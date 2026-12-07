@@ -1666,6 +1666,11 @@
     <string name="app_icon_shape_ring">إطار</string>
     <string name="app_icon_shape_bare">بدون خلفية</string>
     <string name="color_theme_custom">مخصص</string>
+    <string name="plugin_progress">إضافة شريط التقدّم</string>
+    <string name="plugin_progress_default">الشريط الافتراضي</string>
+    <string name="plugin_nyan">نيان كات</string>
+    <string name="plugin_progress_note">الإضافات جزء من التطبيق نفسه، فلا يُنزَّل أي كود من خارجه ولا يعمل. ويظل الوقتان الظاهر والمنقضي أسفل الشريط في كل الحالات.</string>
+    <string name="app_icon_nyan">نيان كات</string>
     <string name="snowfall">ثلج متساقط</string>
     <string name="snowfall_subtitle">رقائق ثلج تتهاوى خلف الشاشة الرئيسية</string>
     <string name="color_theme_amoled_note">الأسود الكامل بيشتغل في الوضع الداكن بس. الوضع الفاتح بيفضل بألوانه.</string>

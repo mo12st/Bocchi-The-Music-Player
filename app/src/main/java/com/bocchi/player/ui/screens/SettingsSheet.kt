@@ -199,6 +199,7 @@ import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
 import kotlin.math.roundToInt
 import java.util.Locale
+import com.bocchi.player.ui.plugin.PluginRegistry
 
 /**
  * Grouped settings, in the shape phones have taught people to expect: inset
@@ -307,6 +308,7 @@ fun SettingsScreen(
     val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
     val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
     val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+    val progressPlugin by AppSettings.progressPlugin.collectAsStateWithLifecycle()
     val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1397,6 +1399,33 @@ fun SettingsScreen(
                     selectedIndex = ProgressStyle.entries.indexOf(progressStyle),
                     onSelect = { AppSettings.setProgressStyle(ProgressStyle.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            // Plugins are a list rather than a switch, and the app's own bar is
+            // the first entry and the default: a fresh install never gets
+            // somebody else's artwork for its progress row.
+            val pluginTitle = stringResource(R.string.plugin_progress)
+            row(pluginTitle, "plugin", "plugins", "progress", "nyan", "cat", "rainbow") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = pluginTitle,
+                    subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
+                )
+                val pluginOptions = listOf(stringResource(R.string.plugin_progress_default)) +
+                    PluginRegistry.progress.map { stringResource(PluginRegistry.progressLabelRes(it.id)) }
+                SegmentedControl(
+                    options = pluginOptions,
+                    selectedIndex = PluginRegistry.progress.indexOfFirst { it.id == progressPlugin } + 1,
+                    onSelect = { index ->
+                        AppSettings.setProgressPlugin(PluginRegistry.progress.getOrNull(index - 1)?.id)
+                    },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+                Text(
+                    text = stringResource(R.string.plugin_progress_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
                 )
             }
             val tabLabelsTitle = stringResource(R.string.tab_labels)

@@ -48,7 +48,16 @@ enum class AppIcon(
      */
     SHAPE_CIRCLE("LauncherShapeCircle", R.drawable.ic_bocchi_mark_christmas_circle, R.color.ic_launcher_none, R.string.app_icon_shape_circle),
     SHAPE_RING("LauncherShapeRing", R.drawable.ic_bocchi_mark_christmas_ring, R.color.ic_launcher_none, R.string.app_icon_shape_ring),
-    SHAPE_BARE("LauncherShapeBare", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_none, R.string.app_icon_shape_bare);
+    SHAPE_BARE("LauncherShapeBare", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_none, R.string.app_icon_shape_bare),
+
+    /**
+     * Somebody else's picture, kept as a choice. The art is the Nyan Cat sprite
+     * on its own starry sky, not this app's mark, and it is never what a fresh
+     * install ships with: it is here because the user picked it, and picking any
+     * other icon leaves it behind. [tileRes] is the sky itself, so the preview
+     * tile and the art have no seam.
+     */
+    NYAN("LauncherNyan", R.mipmap.ic_launcher_nyan, R.color.ic_launcher_nyan_sky, R.string.app_icon_nyan);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")

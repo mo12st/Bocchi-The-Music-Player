@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Nyan Cat icon: somebody else's artwork, kept as a choice rather than the
+  app's own mark. The sky is the background colour and the art carries the rest,
+  so the launcher's mask only trims sky and stars.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_nyan_sky" />
+    <foreground android:drawable="@mipmap/ic_launcher_nyan" />
+</adaptive-icon>

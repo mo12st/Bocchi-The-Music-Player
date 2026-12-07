@@ -415,6 +415,8 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
+import com.bocchi.player.ui.plugin.LocalProgressPlugin
+import com.bocchi.player.ui.plugin.PluginRegistry
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
 /** How much of an artist page's header scrolls away before the top fade begins. */
@@ -536,6 +538,10 @@ class MainActivity : AppCompatActivity() {
             val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
             val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
             val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+            // The chosen plugin, resolved once per change: null is the app's own
+            // bar, which is what everything below assumes when the id is stale.
+            val progressPluginId by AppSettings.progressPlugin.collectAsStateWithLifecycle()
+            val progressPlugin = remember(progressPluginId) { PluginRegistry.progressById(progressPluginId) }
             val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -587,6 +593,7 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
+                    LocalProgressPlugin provides progressPlugin,
                 ) {
                 // The window's width, measured rather than asked for.
                 //

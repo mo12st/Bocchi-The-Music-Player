@@ -6,5 +6,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_none" />
     <foreground android:drawable="@drawable/ic_bocchi_mark_christmas_circle" />
-    <monochrome android:drawable="@drawable/ic_bocchi_mark_christmas_bare" />
+    <monochrome android:drawable="@drawable/ic_bocchi_mark_christmas" />
 </adaptive-icon>
