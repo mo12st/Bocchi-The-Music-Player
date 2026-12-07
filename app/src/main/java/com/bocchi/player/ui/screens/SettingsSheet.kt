@@ -256,6 +256,7 @@ fun SettingsScreen(
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val snowfall by AppSettings.snowfallEnabled.collectAsStateWithLifecycle()
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
@@ -1311,8 +1312,27 @@ fun SettingsScreen(
                 )
             }
             val colorThemeTitle = stringResource(R.string.color_theme)
-            row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
+            row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "christmas", "custom", "hue") {
                 ColorThemePicker(title = colorThemeTitle)
+            }
+            // The snow is a decoration and nothing else, so it gets a switch
+            // rather than riding on the theme: the colours without the flakes
+            // and the flakes without the colours are both reasonable things to
+            // want, and a permanent effect is the kind that wears out.
+            val snowfallTitle = stringResource(R.string.snowfall)
+            row(snowfallTitle, "snow", "snowfall", "christmas", "winter", "flakes", "animation") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = snowfallTitle,
+                    subtitle = stringResource(R.string.snowfall_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = snowfall,
+                            onCheckedChange = AppSettings::setSnowfallEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setSnowfallEnabled(!snowfall) },
+                )
             }
             // The look sits beside the colours rather than replacing them: a
             // theme says how the app is drawn, a colour says what it is drawn in.
@@ -3796,6 +3816,7 @@ private fun ColorTheme.labelRes(): Int = when (this) {
     ColorTheme.YTMUSIC -> R.string.color_theme_ytmusic
     ColorTheme.VINYL -> R.string.color_theme_vinyl
     ColorTheme.IPOD -> R.string.color_theme_ipod
+    ColorTheme.CHRISTMAS -> R.string.color_theme_christmas
     ColorTheme.CUSTOM -> R.string.color_theme_custom
 }
 
@@ -3826,7 +3847,7 @@ private fun ColorThemePicker(title: String) {
                 val ground = when (theme) {
                     ColorTheme.AMOLED -> Color.Black
                     ColorTheme.SPOTIFY, ColorTheme.APPLE, ColorTheme.YTMUSIC,
-                    ColorTheme.VINYL, ColorTheme.IPOD -> scheme.background
+                    ColorTheme.VINYL, ColorTheme.IPOD, ColorTheme.CHRISTMAS -> scheme.background
                     else -> scheme.primary
                 }
                 Box(

@@ -231,7 +231,7 @@ val BocchiShapes = Shapes(
 /** Hue in degrees for each named colour theme; Bocchi and AMOLED keep the indigo palette. */
 internal fun ColorTheme.hue(custom: Float): Float? = when (this) {
     ColorTheme.BOCCHI, ColorTheme.CLASSIC, ColorTheme.AMOLED, ColorTheme.SPOTIFY, ColorTheme.APPLE,
-    ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD -> null
+    ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD, ColorTheme.CHRISTMAS -> null
     ColorTheme.OCEAN -> 192f
     ColorTheme.FOREST -> 140f
     ColorTheme.ROSE -> 338f
@@ -270,6 +270,13 @@ private fun fixedPalette(theme: ColorTheme, dark: Boolean): Palette? = when (the
     ColorTheme.YTMUSIC -> if (dark) Palette(primary= Color(0xFFFF4D4D), onPrimary= Color(0xFF2A0505), pc= Color(0xFF5A1414), opc= Color(0xFFFFDAD6), bg= Color(0xFF030303), surface= Color(0xFF0F0F0F), sv= Color(0xFF212121), onS= Color(0xFFFFFFFF), onSV= Color(0xFFAAAAAA), outline= Color(0xFF3D3D3D), outlineV= Color(0xFF282828)) else Palette(primary= Color(0xFFCC0000), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFDAD6), opc= Color(0xFF410002), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF2F2F2), onS= Color(0xFF0F0F0F), onSV= Color(0xFF606060), outline= Color(0xFFD3D3D3), outlineV= Color(0xFFE5E5E5))
     ColorTheme.VINYL -> if (dark) Palette(primary= Color(0xFFE3A857), onPrimary= Color(0xFF1A1008), pc= Color(0xFF4D3418), opc= Color(0xFFF6E0BC), bg= Color(0xFF16100B), surface= Color(0xFF1F1710), sv= Color(0xFF2D2217), onS= Color(0xFFF4E8D4), onSV= Color(0xFFB9A07F), outline= Color(0xFF4A3A2A), outlineV= Color(0xFF342818)) else Palette(primary= Color(0xFF8A4A10), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFF3DDB8), opc= Color(0xFF2E1A06), bg= Color(0xFFF4EBD9), surface= Color(0xFFFAF4E7), sv= Color(0xFFEADDC3), onS= Color(0xFF2A1C10), onSV= Color(0xFF665139), outline= Color(0xFFCDB997), outlineV= Color(0xFFE0D3B7))
     ColorTheme.IPOD -> if (dark) Palette(primary= Color(0xFF6AA2FF), onPrimary= Color(0xFF061B3F), pc= Color(0xFF1D3E78), opc= Color(0xFFD6E4FF), bg= Color(0xFF17191D), surface= Color(0xFF1F2227), sv= Color(0xFF2C3037), onS= Color(0xFFF1F3F6), onSV= Color(0xFFA6ACB8), outline= Color(0xFF454B56), outlineV= Color(0xFF30353D)) else Palette(primary= Color(0xFF2B66CF), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFD8E5FB), opc= Color(0xFF0A2455), bg= Color(0xFFFFFFFF), surface= Color(0xFFF7F7F8), sv= Color(0xFFE4E6EA), onS= Color(0xFF111317), onSV= Color(0xFF555B66), outline= Color(0xFFBFC4CC), outlineV= Color(0xFFD9DCE1))
+    // Christmas: his icon's own two colours, written out because they are the
+    // point and no hue can produce them. The red is the accent and is never a
+    // ground for text; the greens stay dark enough that the red still clears 3:1
+    // on the page and on a card, which is what `ci/theme_contrast.py` checks.
+    // The tile green he drew is the surface, so sheets, bars and panels carry it;
+    // the page behind them is a darker green so the two read as layers.
+    ColorTheme.CHRISTMAS -> if (dark) Palette(primary= Color(0xFFE31522), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFF5A0F14), opc= Color(0xFFFFD9DC), bg= Color(0xFF0A2C1D), surface= Color(0xFF115133), sv= Color(0xFF0B2F20), onS= Color(0xFFFFFFFF), onSV= Color(0xFFC3D8CA), outline= Color(0xFF2A6B4A), outlineV= Color(0xFF1B4A33), secondary= Color(0xFFDCEFE3), onSecondary= Color(0xFF0A2C1D)) else Palette(primary= Color(0xFFB31219), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFE1E3), opc= Color(0xFF45060A), bg= Color(0xFFF1F7F3), surface= Color(0xFFFFFFFF), sv= Color(0xFFE6F1E9), onS= Color(0xFF0B2418), onSV= Color(0xFF4A6558), outline= Color(0xFFC2D6C8), outlineV= Color(0xFFD9E7DD), secondary= Color(0xFF1F6B45), onSecondary= Color(0xFFFFFFFF))
     else -> null
 }
 

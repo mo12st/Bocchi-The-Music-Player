@@ -36,6 +36,9 @@ FIXED = {
  "VINYL": {
   "dark": dict(primary="E3A857", onPrimary="1A1008", pc="4D3418", opc="F6E0BC", bg="16100B", surface="1F1710", sv="2D2217", onS="F4E8D4", onSV="B9A07F", outline="4A3A2A", outlineV="342818"),
   "light": dict(primary="8A4A10", onPrimary="FFFFFF", pc="F3DDB8", opc="2E1A06", bg="F4EBD9", surface="FAF4E7", sv="EADDC3", onS="2A1C10", onSV="665139", outline="CDB997", outlineV="E0D3B7")},
+ "CHRISTMAS": {
+  "dark": dict(primary="E31522", onPrimary="FFFFFF", pc="5A0F14", opc="FFD9DC", bg="0A2C1D", surface="115133", sv="0B2F20", onS="FFFFFF", onSV="C3D8CA"),
+  "light": dict(primary="B31219", onPrimary="FFFFFF", pc="FFE1E3", opc="45060A", bg="F1F7F3", surface="FFFFFF", sv="E6F1E9", onS="0B2418", onSV="4A6558")},
  "IPOD": {
   "dark": dict(primary="6AA2FF", onPrimary="061B3F", pc="1D3E78", opc="D6E4FF", bg="17191D", surface="1F2227", sv="2C3037", onS="F1F3F6", onSV="A6ACB8", outline="454B56", outlineV="30353D"),
   "light": dict(primary="2B66CF", onPrimary="FFFFFF", pc="D8E5FB", opc="0A2455", bg="FFFFFF", surface="F7F7F8", sv="E4E6EA", onS="111317", onSV="555B66", outline="BFC4CC", outlineV="D9DCE1")},
@@ -76,7 +79,7 @@ pairs = [("onPrimary/primary", "onPrimary", "primary", 4.5), ("onPC/pc", "opc", 
          ("accent/bg", "primary", "bg", 3.0), ("accent/card", "primary", "sv", 3.0)]
 bad = 0
 hues = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
-cases = [(t, d, 265) for t in ("BOCCHI", "CLASSIC", "AMOLED", "OCEAN", "FOREST", "ROSE", "SUNSET", "SPOTIFY", "APPLE", "YTMUSIC", "VINYL", "IPOD") for d in (True, False)]
+cases = [(t, d, 265) for t in ("BOCCHI", "CLASSIC", "AMOLED", "OCEAN", "FOREST", "ROSE", "SUNSET", "SPOTIFY", "APPLE", "YTMUSIC", "VINYL", "IPOD", "CHRISTMAS") for d in (True, False)]
 cases += [("CUSTOM", d, h) for h in hues for d in (True, False)]
 for t, d, h in cases:
     s = scheme(t, d, h)

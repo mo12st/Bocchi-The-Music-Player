@@ -72,6 +72,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import com.bocchi.player.ui.components.drawSnowfall
+import com.bocchi.player.ui.components.rememberSnowfall
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -161,6 +164,8 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     pullState: PullToRefreshState,
     modifier: Modifier = Modifier,
+    /** Whether the Christmas snow falls behind the feed — see [rememberSnowfall]. */
+    snowfall: Boolean = false,
     contentPadding: PaddingValues,
     /** The page's heading, or null for none — the desktop's pages carry no heading. */
     title: String?,
@@ -219,11 +224,18 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    // The snow goes under the feed rather than over it: it is the floor the page
+    // is drawn on, so no word and no control ever sits under a flake, and the
+    // cards' own backgrounds cover it as they cover the page's. `drawBehind`
+    // adds no layout and no pointer input, and the clock is read in the draw
+    // phase, so flakes moving cost a redraw of this node and never a
+    // recomposition — including while the list is being scrolled.
+    val snow = if (snowfall) rememberSnowfall() else null
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = if (snow == null) modifier else modifier.drawBehind { drawSnowfall(snow) },
     ) {
         LazyColumn(
             state = listState,

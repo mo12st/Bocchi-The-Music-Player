@@ -3732,6 +3732,8 @@ private fun BocchiApp(
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> HomeScreen(
                                 state = visibleHomeState,
+                                snowfall = AppSettings.snowfallEnabled
+                                    .collectAsStateWithLifecycle().value,
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,

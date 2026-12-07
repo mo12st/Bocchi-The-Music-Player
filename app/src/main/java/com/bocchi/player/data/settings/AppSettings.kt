@@ -140,9 +140,10 @@ enum class ThemeMode(val label: String) {
  * the colour names tint the accent and the surfaces; [SPOTIFY], [APPLE],
  * [YTMUSIC], [VINYL] and [IPOD] are look-alike palettes (colours and corner
  * radii only, no logos); [CUSTOM] takes its accent
- * from [AppSettings.customHue].
+ * from [AppSettings.customHue]; [CHRISTMAS] is the deep green and the red of the
+ * Christmas icon, written out rather than derived from a hue.
  */
-enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
+enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CHRISTMAS, CUSTOM }
 
 /** The look: surfaces, corners and type, chosen separately from the colours. */
 enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
@@ -345,6 +346,15 @@ object AppSettings {
     private val _autoMixArtwork = MutableStateFlow(AutoMixArtworkPreferences())
     val autoMixArtwork = _autoMixArtwork.asStateFlow()
     val sleepTimerFadeOut = MutableStateFlow(true)
+
+    /**
+     * Snow falling behind the home screen. On by default, because a decoration
+     * nobody turns on is not one, and a switch of its own rather than a
+     * property of [ColorTheme.CHRISTMAS], because wanting the colours and not
+     * the flakes - or the flakes and not the colours - is a real way to feel
+     * about it by the twentieth launch.
+     */
+    val snowfallEnabled = MutableStateFlow(true)
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
@@ -1208,6 +1218,7 @@ object AppSettings {
             miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
         )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
+        snowfallEnabled.value = prefs.getBoolean(KEY_SNOWFALL, true)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
@@ -1578,6 +1589,11 @@ object AppSettings {
     fun setCrossfadeSeconds(value: Int) {
         crossfadeSeconds.value = value
         prefs.edit().putInt(KEY_CROSSFADE, value).apply()
+    }
+
+    fun setSnowfallEnabled(value: Boolean) {
+        snowfallEnabled.value = value
+        prefs.edit().putBoolean(KEY_SNOWFALL, value).apply()
     }
 
     fun setSmartFadeEnabled(value: Boolean) {
@@ -2788,6 +2804,7 @@ object AppSettings {
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"
     private const val KEY_CROSSFADE = "crossfade_seconds"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
+    private const val KEY_SNOWFALL = "snowfall_enabled"
     private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"

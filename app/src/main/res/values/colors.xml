@@ -14,6 +14,7 @@
     <color name="ic_launcher_green">#FF44AE57</color>
     <color name="ic_launcher_ink">#FF171522</color>
     <color name="ic_launcher_light">#FFFFFFFF</color>
-    <!-- Christmas: a night green, not a red wash; the red lives on the hat. -->
-    <color name="ic_launcher_christmas">#FF0F5132</color>
+    <!-- Christmas: the green of his own artboard, not a red wash; the red lives
+         in the mark and on the hat. -->
+    <color name="ic_launcher_christmas">#FF115133</color>
 </resources>

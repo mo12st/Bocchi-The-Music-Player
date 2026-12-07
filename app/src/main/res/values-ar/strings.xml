@@ -1657,7 +1657,10 @@
     <string name="color_theme_forest">غابة</string>
     <string name="color_theme_rose">وردي</string>
     <string name="color_theme_sunset">غروب</string>
+    <string name="color_theme_christmas">كريسماس</string>
     <string name="color_theme_custom">مخصص</string>
+    <string name="snowfall">ثلج متساقط</string>
+    <string name="snowfall_subtitle">رقائق ثلج تتهاوى خلف الشاشة الرئيسية</string>
     <string name="color_theme_amoled_note">الأسود الكامل بيشتغل في الوضع الداكن بس. الوضع الفاتح بيفضل بألوانه.</string>
     <string name="settings_audio">الصوت والمؤثرات</string>
     <string name="settings_sound">المخرج والصوت</string>
