@@ -135,6 +135,7 @@ import com.bocchi.player.data.lyrics.GrowingWord
 import com.bocchi.player.data.lyrics.LyricAlignment
 import com.bocchi.player.data.lyrics.LyricLine
 import com.bocchi.player.data.lyrics.LyricsSource
+import com.bocchi.player.data.lyrics.LyricsTranslation
 import com.bocchi.player.data.lyrics.translationLanguageName
 import com.bocchi.player.ui.haptics.Haptic
 import com.bocchi.player.ui.haptics.Haptics
@@ -3135,6 +3136,8 @@ internal fun rememberLyricsTranslation(
     /** What the status line says while the lyrics are still being looked up. */
     loadingText: String,
     haptics: Haptics,
+    /** Whether the lyric panel is on screen — warms the translation ahead of the tap. */
+    prefetch: Boolean = false,
 ): LyricsTranslationUi {
     val reduceTranslationMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val configuredLocale = appLanguageTag()
@@ -3191,6 +3194,26 @@ internal fun rememberLyricsTranslation(
             translationJob?.cancel()
             romanizationJob?.cancel()
         }
+    }
+    // Warm the translation while he is reading the words, so the toggle finds an
+    // answer already there instead of starting a request in front of him. A
+    // whole song is one request and the cache is checked first, so this costs
+    // nothing on a song already translated.
+    //
+    // Only with the listener's own key. The anonymous endpoint allows one reply
+    // every 45 seconds per address, and spending that window on a translation
+    // nobody asked for would make the one they do ask for slower, which is the
+    // opposite of the point.
+    LaunchedEffect(prefetch, trackId, translationLanguage, lyrics) {
+        if (!prefetch) return@LaunchedEffect
+        val source = lyrics.orEmpty()
+        if (source.isEmpty()) return@LaunchedEffect
+        if (LyricsTranslation.geminiKey()?.isNotBlank() != true) return@LaunchedEffect
+        PlayerPlatform.host.translateLyrics(
+            trackId = trackId,
+            lines = source,
+            targetLanguageTag = translationLanguage,
+        )
     }
     val displayedLyrics = when (lyricsDisplayMode) {
         LyricsDisplayMode.Translated ->

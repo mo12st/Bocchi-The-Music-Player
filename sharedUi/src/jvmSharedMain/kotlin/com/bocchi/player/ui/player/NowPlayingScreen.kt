@@ -1292,6 +1292,9 @@ fun NowPlayingScreen(
         lyricsUnavailable = lyricsUnavailable,
         loadingText = lyricsLoadingText,
         haptics = haptics,
+        // Open lyrics are the only time a translation is worth warming: closed,
+        // it would be a request per track that nobody asked for.
+        prefetch = lyricsOpen,
     )
     // The drawer holding the finished card, set the moment Share is confirmed.
     // Nothing is drawn here: the picture is a bitmap and a canvas, which is the
