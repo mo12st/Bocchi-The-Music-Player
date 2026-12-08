@@ -3945,7 +3945,14 @@ private fun AppIconSwatch(@DrawableRes resId: Int, modifier: Modifier = Modifier
             ?: return@remember null
         val side = 192
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, side, side)
+        // A launcher shows the middle 72dp of the 108dp adaptive canvas, and all
+        // of this art is authored in that canvas. Drawing the whole thing into
+        // the swatch shrank every icon to 56% of its tile, which is what made
+        // the circle and the ring read as the same picture: the rim is 30 of
+        // 1024 units and vanished at that size. Draw at 108/72 and let the
+        // bitmap window show only what a launcher would.
+        val air = side / 4
+        drawable.setBounds(-air, -air, side + air, side + air)
         drawable.draw(android.graphics.Canvas(bitmap))
         bitmap.asImageBitmap()
     }
