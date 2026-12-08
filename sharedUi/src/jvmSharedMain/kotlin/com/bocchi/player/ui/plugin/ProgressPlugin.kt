@@ -74,8 +74,18 @@ interface ProgressPlugin {
  */
 val LocalProgressPlugin = staticCompositionLocalOf<ProgressPlugin?> { null }
 
-/** How tall the row a plugin draws in is. */
-internal val PLUGIN_TRACK_HEIGHT = 30.dp
+/**
+ * How tall the row a plugin draws in is: the height of the picture itself.
+ *
+ * It was 30dp, which drew a band more than twice the height of the app's own bar
+ * and read as a block sitting in the player rather than as a progress bar. It is
+ * 18dp now, which is the thinnest the Nyan row can go and still show a cat with
+ * a face, ears and a tail rather than a smudge — measured by rendering the row
+ * at 14, 16, 18, 20 and 30dp and looking at each. The app's own bar draws 7dp of
+ * ink inside a 34dp touch target, so a plugin row is now shorter than the bar it
+ * stands in for.
+ */
+internal val PLUGIN_TRACK_HEIGHT = 18.dp
 
 /**
  * The row's own height: [PLUGIN_TRACK_HEIGHT] of picture, plus the strip the

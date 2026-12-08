@@ -1662,9 +1662,6 @@
     <string name="color_theme_sakura">ساكورا</string>
     <string name="color_theme_matcha">ماتشا</string>
     <string name="color_theme_copper">نحاسي</string>
-    <string name="app_icon_shape_circle">دائرة</string>
-    <string name="app_icon_shape_ring">إطار</string>
-    <string name="app_icon_shape_bare">بدون خلفية</string>
     <string name="color_theme_custom">مخصص</string>
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>

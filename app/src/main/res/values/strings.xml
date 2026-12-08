@@ -1635,9 +1635,6 @@
     <string name="color_theme_sakura">Sakura</string>
     <string name="color_theme_matcha">Matcha</string>
     <string name="color_theme_copper">Copper</string>
-    <string name="app_icon_shape_circle">Circle</string>
-    <string name="app_icon_shape_ring">Ring</string>
-    <string name="app_icon_shape_bare">No tile</string>
     <string name="color_theme_custom">Custom</string>
     <string name="plugin_progress">Progress plugin</string>
     <string name="plugin_progress_default">Default bar</string>

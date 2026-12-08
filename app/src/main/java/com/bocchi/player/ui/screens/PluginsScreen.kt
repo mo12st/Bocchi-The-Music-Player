@@ -37,8 +37,12 @@ import com.bocchi.player.ui.plugin.PluginRegistry
 import com.bocchi.player.ui.plugin.ProgressPlugin
 import com.bocchi.player.ui.plugin.ProgressState
 
-/** The height of the row a plugin draws in, the same one the player gives it. */
-private val PREVIEW_ROW_HEIGHT = 30.dp
+/**
+ * The height of the row a plugin draws in, the same one the player gives it —
+ * keep it in step with PLUGIN_TRACK_HEIGHT in sharedUi's ProgressPlugin.kt, which
+ * is internal to that module and so cannot be read from here.
+ */
+private val PREVIEW_ROW_HEIGHT = 18.dp
 
 /**
  * Settings → Plugins, a page of its own.

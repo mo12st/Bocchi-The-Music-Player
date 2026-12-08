@@ -580,11 +580,14 @@
             android:name=".LauncherShapeCircle"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_shape_circle"
-            android:roundIcon="@mipmap/ic_launcher_shape_circle"
+            android:icon="@mipmap/ic_launcher_christmas"
+            android:roundIcon="@mipmap/ic_launcher_christmas"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
-            <!-- the mark on a circle -->
+            <!-- REMOVED from the picker in 1.0.21. Declared and disabled only so
+                 that an update cannot take the home screen icon away from a user
+                 who had it on; AppIcon.ensureValid moves them to the Christmas
+                 icon at first launch, and it draws that icon until then. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -595,11 +598,11 @@
             android:name=".LauncherShapeRing"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_shape_ring"
-            android:roundIcon="@mipmap/ic_launcher_shape_ring"
+            android:icon="@mipmap/ic_launcher_christmas"
+            android:roundIcon="@mipmap/ic_launcher_christmas"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
-            <!-- the mark in a ring -->
+            <!-- REMOVED from the picker in 1.0.21 - see .LauncherShapeCircle. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -610,11 +613,11 @@
             android:name=".LauncherShapeBare"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_shape_bare"
-            android:roundIcon="@mipmap/ic_launcher_shape_bare"
+            android:icon="@mipmap/ic_launcher_christmas"
+            android:roundIcon="@mipmap/ic_launcher_christmas"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
-            <!-- the mark alone, no tile -->
+            <!-- REMOVED from the picker in 1.0.21 - see .LauncherShapeCircle. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
