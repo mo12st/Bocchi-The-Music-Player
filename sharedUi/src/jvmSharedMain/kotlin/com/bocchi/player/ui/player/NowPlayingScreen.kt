@@ -153,6 +153,7 @@ import androidx.compose.ui.unit.sp
 import com.bocchi.player.ui.components.ExplicitBadge
 import com.bocchi.player.ui.components.VideoThumbnails
 import com.bocchi.player.ui.components.menuAnchor
+import com.bocchi.player.ui.plugin.LocalBackdropPlugin
 import com.bocchi.player.ui.theme.HideStatusBar
 import com.bocchi.player.ui.theme.rememberScreenOrientation
 import com.bocchi.player.ui.theme.StatusBarIcons
@@ -2785,13 +2786,26 @@ fun NowPlayingScreen(
                 // clip: the banner dissolves into this towards its bottom edge,
                 // and glass over that stretch (the Best Part button, a menu)
                 // found nothing behind it but the frost's flat charcoal.
+                val backdropPlugin = LocalBackdropPlugin.current
                 Box(
                     Modifier
                         .fillMaxSize()
                         .recordBackdrop(backdropLayer)
                         .hazeSource(playerHaze, zIndex = -1f),
                 ) {
-                    if (legacyMeshBackdrop) {
+                    // A backdrop plugin replaces the player's own backdrop rather
+                    // than drawing over it: the mesh, the blurred cover and the
+                    // glass are the app's backdrop, and only one thing can be the
+                    // backdrop. With none chosen, every layer below is exactly as
+                    // it was.
+                    if (backdropPlugin != null) {
+                        backdropPlugin.Draw(
+                            trackKey = song.videoId,
+                            imageUrl = remoteArt,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (backdropPlugin == null && legacyMeshBackdrop) {
                         // v1.5's backdrop, restored verbatim: no seam, because the blobs
                         // are not anchored to anything on screen — they fill the player and
                         // the artwork simply sits on top of them. Keyed on the track, so
@@ -2808,7 +2822,7 @@ fun NowPlayingScreen(
                                 .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                         )
                     }
-                    if (artworkMeshBackdrop) {
+                    if (backdropPlugin == null && artworkMeshBackdrop) {
                         // Hung from where the picture stops, so the screen carries on in
                         // the colours the artwork ended in: the banner's bottom edge, or
                         // a portrait clip's or its still's. Left there as the player
@@ -2843,11 +2857,13 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-                    fullArtworkBlurContent(
-                        Modifier
-                            .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
-                            .graphicsLayer { alpha = fullArtworkBackdropAlpha },
-                    )
+                    if (backdropPlugin == null) {
+                        fullArtworkBlurContent(
+                            Modifier
+                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                .graphicsLayer { alpha = fullArtworkBackdropAlpha },
+                        )
+                    }
                 }
 
                 // Mount once, behind the controls. A known portrait aspect changes the

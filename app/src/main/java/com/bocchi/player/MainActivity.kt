@@ -416,6 +416,7 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
+import com.bocchi.player.ui.plugin.LocalBackdropPlugin
 import com.bocchi.player.ui.plugin.LocalProgressPlugin
 import com.bocchi.player.ui.plugin.PluginRegistry
 
@@ -543,6 +544,10 @@ class MainActivity : AppCompatActivity() {
             // bar, which is what everything below assumes when the id is stale.
             val progressPluginId by AppSettings.progressPlugin.collectAsStateWithLifecycle()
             val progressPlugin = remember(progressPluginId) { PluginRegistry.progressById(progressPluginId) }
+            // The chosen backdrop plugin, resolved the same way: null is the
+            // app's own backdrop, which is what a stale id falls back to.
+            val backdropPluginId by AppSettings.backdropPlugin.collectAsStateWithLifecycle()
+            val backdropPlugin = remember(backdropPluginId) { PluginRegistry.backdropById(backdropPluginId) }
             val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -595,6 +600,7 @@ class MainActivity : AppCompatActivity() {
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
                     LocalProgressPlugin provides progressPlugin,
+                    LocalBackdropPlugin provides backdropPlugin,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
