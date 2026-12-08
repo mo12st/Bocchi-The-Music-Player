@@ -45,7 +45,6 @@ fun SpotifyCanvasAuthScreen(
 ) {
     val currentToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val disableSpotify by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
-    val autoHidePlayer by AppSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
     val prioritizeSpotify by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     var tokenInput by remember(currentToken) { mutableStateOf(currentToken) }
 
@@ -88,15 +87,6 @@ fun SpotifyCanvasAuthScreen(
             )
 
             SpotifyCanvasSettingToggle(
-                icon = SfIcons.Clock,
-                title = stringResource(R.string.spotify_canvas_auto_hide),
-                subtitle = stringResource(R.string.spotify_canvas_auto_hide_subtitle),
-                checked = autoHidePlayer,
-                onCheckedChange = AppSettings::setSpotifyCanvasAutoHide,
-                enabled = !disableSpotify,
-            )
-
-            SpotifyCanvasSettingToggle(
                 icon = SfIcons.StarFill,
                 title = stringResource(R.string.prioritize_spotify_canvas),
                 subtitle = stringResource(R.string.prioritize_spotify_canvas_subtitle),
@@ -109,6 +99,13 @@ fun SpotifyCanvasAuthScreen(
                 text = stringResource(R.string.spotify_canvas_setup_steps),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 16.dp, bottom = 24.dp)
+            )
+
+            Text(
+                text = stringResource(R.string.spdc_token_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
 
             OutlinedTextField(

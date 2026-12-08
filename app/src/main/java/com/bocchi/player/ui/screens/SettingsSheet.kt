@@ -266,6 +266,7 @@ fun SettingsScreen(
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val autoHideControls by AppSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
@@ -1026,6 +1027,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setKeepPlayerAwake(!keepPlayerAwake) },
+                )
+            }
+            val autoHideTitle = stringResource(R.string.spotify_canvas_auto_hide)
+            row(autoHideTitle, "auto", "hide", "controls", "collapse", "player") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = autoHideTitle,
+                    subtitle = stringResource(R.string.spotify_canvas_auto_hide_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = autoHideControls,
+                            onCheckedChange = AppSettings::setSpotifyCanvasAutoHide,
+                        )
+                    },
+                    onClick = { AppSettings.setSpotifyCanvasAutoHide(!autoHideControls) },
                 )
             }
             val miniTapTitle = stringResource(R.string.mini_player_tap)

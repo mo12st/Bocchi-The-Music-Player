@@ -789,6 +789,7 @@
     <string name="upgrade_length_slack_footer">السماح الأكبر بيقبل مطابقات أكتر؛ والأصغر أدق. الافتراضي 5 ثواني.</string>
     <string name="seconds_short">%1$d ث</string>
     <string name="spdc_token">توكن sp_dc</string>
+    <string name="spdc_token_notice">أي حد معاه الكوكي ده يقدر يدخل على حسابك في Spotify. خليه لنفسك ومتشاركوش مع حد.</string>
     <string name="spotify_canvas_setup">جهّز Spotify</string>
     <string name="spotify_canvas_setup_description">عشان تستخدم Spotify Canvas، اكتب كوكي sp_dc بتاع Spotify.</string>
     <string name="spotify_canvas_setup_steps">1. سجّل دخول على open.spotify.com في المتصفح.\n2. افتح Developer Tools، وبعدين Application وCookies.\n3. انسخ قيمة كوكي sp_dc.\n4. الصقها تحت.</string>
@@ -1693,6 +1694,12 @@
     <string name="plugin_pulse_desc">خط رفيع ونقطة عند مؤشّر التشغيل تتنفّس أثناء التشغيل.</string>
     <string name="plugin_ribbon">شريط مموّج</string>
     <string name="plugin_ribbon_desc">موجة ناعمة تعبر الصف، والجزء المشغّل منها بلون التمييز.</string>
+    <string name="plugin_comet">مذنّب</string>
+    <string name="plugin_comet_desc">رأس مضيء عند مؤشّر التشغيل وذيل يتلاشى خلفه على الصف.</string>
+    <string name="plugin_dots">نقاط</string>
+    <string name="plugin_dots_desc">صف من النقاط يمتلئ مع تقدّم الأغنية، وحلقات أمام مؤشّر التشغيل.</string>
+    <string name="plugin_ticks">تدريجات</string>
+    <string name="plugin_ticks_desc">خط رفيع بعلامة لكل دقيقة من الأغنية ومؤشّر عند موضع التشغيل.</string>
     <string name="plugin_note_row_only">يرسم صف التقدّم فقط، ولا يفعل شيئًا آخر.</string>
     <string name="app_icon_nyan">نيان كات</string>
     <string name="snowfall">ثلج متساقط</string>

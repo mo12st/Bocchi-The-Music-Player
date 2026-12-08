@@ -59,8 +59,20 @@ object NyanProgressPlugin : ProgressPlugin {
     // to row 46 of 54. These were 12 and 48, two rows low, so the drawn trail
     // met the cat's rainbow with a step at the top and hung below it at the
     // bottom - the seam that made the row look unfinished where the two meet.
-    private const val TRAIL_TOP = 10f / SPRITE_H
-    private const val TRAIL_BOTTOM = 46f / SPRITE_H
+    /**
+     * The art's own rainbow, measured off the sprite: rows 10 to 46 of 54, so 36
+     * rows of it.
+     *
+     * The row the plugin is handed is the rainbow, not the whole cat: the band is
+     * the height the trail has to be, and the cat is drawn at the size that makes
+     * its own rainbow exactly that tall — 54/36, one and a half times the band —
+     * so its head, paws and tail overhang above and below the band the way the
+     * original reads. The row clips it, so it can never reach the track title or
+     * the times.
+     */
+    private const val TRAIL_ROWS = 36f
+    private const val TRAIL_TOP = 0f
+    private const val TRAIL_BOTTOM = 1f
 
     /** The night sky from the Nyan icon, so the row and the icon are one thing. */
     private val SKY = Color(0xFF014493)
@@ -111,12 +123,17 @@ object NyanProgressPlugin : ProgressPlugin {
             val h = size.height
             val w = size.width
             if (h <= 0f || w <= 0f) return@Canvas
-            val catWidth = h * SPRITE_W / SPRITE_H
+            // The band is the cat's rainbow; the cat itself is taller than the
+            // band by the ratio its own rainbow gives it, and hangs over the top
+            // and the bottom of it.
+            val catHeight = h * SPRITE_H / TRAIL_ROWS
+            val catWidth = catHeight * SPRITE_W / SPRITE_H
             val travel = (w - catWidth).coerceAtLeast(0f)
             val x = travel * state.fraction.coerceIn(0f, 1f)
-            val pixel = h / SPRITE_H
+            val pixel = catHeight / SPRITE_H
             // Two of the artwork's own pixels, so the hop reads at any size.
             val lift = if (state.playing && hop == 1) -2f * pixel else 0f
+            val catTop = (h - catHeight) / 2f
             // The sky is the track, with the ends rounded like a bar. Everything
             // drawn on it is clipped to it, so no star or rainbow corner spills
             // past the rounded end.
@@ -135,7 +152,7 @@ object NyanProgressPlugin : ProgressPlugin {
                 }
                 val trailEnd = x + pixel * TRAIL_X
                 if (trailEnd > 0f) {
-                    val bandHeight = (TRAIL_BOTTOM - TRAIL_TOP) * h / TRAIL.size
+                    val bandHeight = h / TRAIL.size
                     TRAIL.forEachIndexed { index, color ->
                         drawRect(
                             color = color,
@@ -145,20 +162,20 @@ object NyanProgressPlugin : ProgressPlugin {
                         )
                     }
                 }
-                // The cat is clipped to the row too: at 0 it would otherwise put
-                // a square stub of its own rainbow across the rounded left end,
-                // and at 1 its rear across the right one. Its ink starts five
-                // rows down, so the hop never reaches the top edge.
-                drawImage(
-                    image = cat,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(SPRITE_W, SPRITE_H),
-                    dstOffset = IntOffset(x.roundToInt(), lift.roundToInt()),
-                    dstSize = IntSize(catWidth.roundToInt(), h.roundToInt()),
-                    // Nearest neighbour: the pixels stay square, which is the point.
-                    filterQuality = FilterQuality.None,
-                )
             }
+            // The cat is drawn after the sky's clip and is taller than the band on
+            // purpose, so it is the row that has to hold it in: PluginTrack clips
+            // the row to its own bounds, which is what keeps the cat off the
+            // track title above and the times below.
+            drawImage(
+                image = cat,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(SPRITE_W, SPRITE_H),
+                dstOffset = IntOffset(x.roundToInt(), (catTop + lift).roundToInt()),
+                dstSize = IntSize(catWidth.roundToInt(), catHeight.roundToInt()),
+                // Nearest neighbour: the pixels stay square, which is the point.
+                filterQuality = FilterQuality.None,
+            )
         }
     }
 }

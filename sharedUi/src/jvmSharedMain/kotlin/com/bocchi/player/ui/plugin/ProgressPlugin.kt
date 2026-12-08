@@ -14,10 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
-import com.bocchi.player.ui.player.SCRUBBER_LABEL_LIFT
 
 /**
  * What a plugin is told about the track it is drawing: the playhead as a
@@ -88,18 +88,20 @@ val LocalProgressPlugin = staticCompositionLocalOf<ProgressPlugin?> { null }
 internal val PLUGIN_TRACK_HEIGHT = 18.dp
 
 /**
- * The row's own height: [PLUGIN_TRACK_HEIGHT] of picture, plus the strip the
- * elapsed and remaining times are lifted into — [SCRUBBER_LABEL_LIFT], which
- * the scrubber takes off the bar's touch target.
+ * The row's own height: a little more than [PLUGIN_TRACK_HEIGHT], so a plugin can
+ * draw past its band without leaving the row.
  *
- * The lift was measured against the app's thin bar, whose ink sits in the
- * middle of a tall touch target. A plugin's ink fills its whole row, so with
- * the labels lifted the times landed on the bottom of the picture: over the
- * cat's feet and the last two rainbow bands, which reads as a plugin that is
- * not finished. The row keeps that strip empty instead, so the times sit under
- * the picture the way the bar's own times sit under the bar.
+ * The picture a plugin is handed is the band — for Nyan, the rainbow — and a
+ * plugin is allowed to draw beyond it: the cat is one and a half times the band,
+ * hanging over the top and the bottom. This is the room for that overhang, and
+ * the row clips to it, which is what stops the cat reaching the track title above
+ * or the times below.
+ *
+ * The times are no longer lifted into the row: with the cat filling the row's
+ * full height there is nowhere in it for a label to sit, so the scrubber draws
+ * them under the row instead. See [PluginTrack].
  */
-internal val PLUGIN_ROW_HEIGHT = PLUGIN_TRACK_HEIGHT + SCRUBBER_LABEL_LIFT
+internal val PLUGIN_ROW_HEIGHT = 28.dp
 
 /**
  * The row a plugin draws in, carrying the seek gesture: a press jumps the
@@ -125,6 +127,9 @@ internal fun PluginTrack(
         modifier = Modifier
             .fillMaxWidth()
             .height(PLUGIN_ROW_HEIGHT)
+            // A plugin may draw outside the band it is handed; the row is the
+            // bound it may not cross.
+            .clipToBounds()
             .pointerInput(plugin.id) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -154,7 +159,8 @@ internal fun PluginTrack(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(PLUGIN_TRACK_HEIGHT)
-                .align(Alignment.TopStart),
+                // Centred, so the overhang is even above and below the band.
+                .align(Alignment.Center),
         )
     }
 }

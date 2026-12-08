@@ -302,8 +302,11 @@ internal fun PlayerScrubber(
             modifier = Modifier
                 .fillMaxWidth()
                 // The slider's touch target extends well past the drawn bar,
-                // so pull the labels back up under it.
-                .offset(y = -SCRUBBER_LABEL_LIFT),
+                // so pull the labels back up under it. A plugin's row is filled
+                // edge to edge with its own picture — the Nyan cat is taller than
+                // its band and hangs over both edges — so there the times are
+                // drawn under the row rather than inside it.
+                .offset(y = if (plugin != null) 0.dp else -SCRUBBER_LABEL_LIFT),
         ) {
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current

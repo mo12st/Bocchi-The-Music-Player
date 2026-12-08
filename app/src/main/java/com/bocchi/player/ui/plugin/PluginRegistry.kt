@@ -20,6 +20,9 @@ object PluginRegistry {
         BlocksProgressPlugin,
         PulseProgressPlugin,
         RibbonProgressPlugin,
+        CometProgressPlugin,
+        DotsProgressPlugin,
+        TicksProgressPlugin,
     )
 
     /** Everything that can draw the player's backdrop, in store order. */

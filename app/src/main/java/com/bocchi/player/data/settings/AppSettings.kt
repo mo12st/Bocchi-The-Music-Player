@@ -782,7 +782,9 @@ object AppSettings {
     val effectivePrioritizeSpotifyCanvas = MutableStateFlow(false)
 
     private fun updateEffectiveSpotifyCanvasSettings() {
-        effectiveSpotifyCanvasAutoHide.value = spotifyCanvasAutoHide.value && !disableSpotifyCanvas.value
+        // Not gated on the Canvas kill switch: this is a player control, not a
+        // Canvas one, and the switch now lives in the player's own settings.
+        effectiveSpotifyCanvasAutoHide.value = spotifyCanvasAutoHide.value
         effectivePrioritizeSpotifyCanvas.value = prioritizeSpotifyCanvas.value && !disableSpotifyCanvas.value
     }
 
