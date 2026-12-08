@@ -14,15 +14,17 @@ import com.bocchi.player.ui.plugin.ProgressPlugin
  */
 object PluginRegistry {
     /** Everything that can draw the progress row, in the order Settings lists it. */
-    val progress: List<ProgressPlugin> = listOf(NyanProgressPlugin)
+    val progress: List<ProgressPlugin> = listOf(
+        NyanProgressPlugin,
+        SpectrumProgressPlugin,
+        TapeProgressPlugin,
+    )
 
     /** The plugin with [id], or null — which means the app's own bar. */
     fun progressById(id: String?): ProgressPlugin? =
         if (id == null) null else progress.firstOrNull { it.id == id }
 
-    /** The name Settings shows for [id]. */
-    fun progressLabelRes(id: String?): Int = when (id) {
-        NyanProgressPlugin.id -> R.string.plugin_nyan
-        else -> R.string.plugin_progress_default
-    }
+    /** The name Settings shows for [id]; the app's own bar when there is none. */
+    fun progressLabelRes(id: String?): Int =
+        progressById(id)?.labelRes ?: R.string.plugin_progress_default
 }

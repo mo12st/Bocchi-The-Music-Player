@@ -21,6 +21,9 @@ sealed interface AppRoute {
     data object Sources : AppRoute
     data object ListenTogether : AppRoute
     data object WearOs : AppRoute
+
+    /** Settings → Appearance → Plugins: everything this build can put on the bar. */
+    data object Plugins : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
     data object History : AppRoute

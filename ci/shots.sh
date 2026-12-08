@@ -584,6 +584,23 @@ adb shell am force-stop $P
 adb shell am start -n $P/com.bocchi.player.MainActivity || true
 sleep 12
 
+# The Plugins page, both languages: the row that leads to it and the page
+# itself, so a change to either shows up in the screenshots.
+adb shell "cmd locale set-app-locales $P --locales en-US" || true
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen plugins || true
+sleep 18
+adb exec-out screencap -p > shots/07_plugins_en.png
+adb shell "cmd locale set-app-locales $P --locales ar-EG" || true
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen plugins || true
+sleep 18
+adb exec-out screencap -p > shots/07_plugins_ar.png
+adb shell "cmd locale set-app-locales $P --locales en-US" || true
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity || true
+sleep 12
+
 # ---------------------------------------------------------------------------
 # Airplane mode: the whole app has to work with no connection at all.
 # Launch, browse the local library, play, open Now Playing, open lyrics.

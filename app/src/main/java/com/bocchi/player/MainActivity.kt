@@ -196,6 +196,7 @@ import com.bocchi.player.ui.screens.DriveDevicesScreen
 import com.bocchi.player.ui.screens.DriveBackupAlerts
 import com.bocchi.player.ui.screens.DriveBackupAlertsHost
 import com.bocchi.player.ui.screens.AccountAndScrobblingScreen
+import com.bocchi.player.ui.screens.PluginsScreen
 import com.bocchi.player.ui.screens.DiscordDialog
 import com.bocchi.player.ui.screens.DiscordDialogHost
 import com.bocchi.player.ui.screens.DiscordScreen
@@ -986,6 +987,7 @@ private fun BocchiApp(
         when (auditScreen) {
             "settings" -> viewModel.navigator.push(AppRoute.Settings)
             "appearance" -> viewModel.navigator.push(AppRoute.SettingsSection(SettingsCategory.APPEARANCE))
+            "plugins" -> viewModel.navigator.push(AppRoute.Plugins)
         }
     }
     val detailStack by viewModel.detailStack.collectAsStateWithLifecycle()
@@ -3394,6 +3396,8 @@ private fun BocchiApp(
                                 onCleared = { navigator.pop() },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Plugins) {
+                            PluginsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.DriveBackup) {
@@ -3470,6 +3474,7 @@ private fun BocchiApp(
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                                 onWearOs = { navigator.push(AppRoute.WearOs) },
+                                onPlugins = { navigator.push(AppRoute.Plugins) },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
@@ -4440,6 +4445,7 @@ private fun BocchiApp(
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
+                        AppRoute.Plugins -> stringResource(R.string.plugins_page_title)
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)

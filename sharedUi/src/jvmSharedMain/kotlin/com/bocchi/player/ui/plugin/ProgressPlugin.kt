@@ -50,6 +50,19 @@ interface ProgressPlugin {
     /** Stable id, and the value settings stores. */
     val id: String
 
+    /** The plugin's name, as Settings and the Plugins screen show it. */
+    val labelRes: Int
+
+    /** One line on what it draws, for the Plugins screen. */
+    val descriptionRes: Int
+
+    /**
+     * One line on what it does besides drawing the row, which today is
+     * nothing. The Plugins screen prints it under every card rather than
+     * letting the user guess what else a plugin might be doing.
+     */
+    val noteRes: Int
+
     @Composable
     fun Track(state: ProgressState, modifier: Modifier)
 }

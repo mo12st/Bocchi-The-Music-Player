@@ -230,6 +230,8 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onWearOs: () -> Unit,
+    /** Opens [PluginsScreen]: everything this build can put on the progress bar. */
+    onPlugins: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
@@ -1306,6 +1308,19 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            // First in Appearance, because it is the one row here that leads to
+            // something rather than setting something: the plugins used to live
+            // as a single row further down, and a feature nobody finds is not
+            // one the app has.
+            val pluginsTitle = stringResource(R.string.plugins_page_title)
+            row(pluginsTitle, "plugin", "plugins", "addon", "nyan", "cat", "spectrum", "tape", "progress", "bar") {
+                SettingsRow(
+                    icon = Icons.Rounded.Extension,
+                    title = pluginsTitle,
+                    subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
+                    onClick = onPlugins,
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)

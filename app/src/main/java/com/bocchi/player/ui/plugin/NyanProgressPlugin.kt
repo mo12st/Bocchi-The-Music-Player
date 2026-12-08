@@ -34,6 +34,9 @@ import kotlin.math.roundToInt
  */
 object NyanProgressPlugin : ProgressPlugin {
     override val id = "nyan_progress"
+    override val labelRes = R.string.plugin_nyan
+    override val descriptionRes = R.string.plugin_nyan_desc
+    override val noteRes = R.string.plugin_note_row_only
 
     // The sprite is the artwork's own 3-pixel cells: 76 of them across, 54 down.
     // Its left 14 columns are the tail end of the rainbow, so the trail drawn
