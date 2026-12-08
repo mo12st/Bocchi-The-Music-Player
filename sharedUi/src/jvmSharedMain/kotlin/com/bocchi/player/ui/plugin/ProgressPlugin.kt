@@ -3,7 +3,6 @@ package com.bocchi.player.ui.plugin
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -13,10 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
+import com.bocchi.player.ui.player.SCRUBBER_LABEL_LIFT
 
 /**
  * What a plugin is told about the track it is drawing: the playhead as a
@@ -77,6 +78,20 @@ val LocalProgressPlugin = staticCompositionLocalOf<ProgressPlugin?> { null }
 internal val PLUGIN_TRACK_HEIGHT = 30.dp
 
 /**
+ * The row's own height: [PLUGIN_TRACK_HEIGHT] of picture, plus the strip the
+ * elapsed and remaining times are lifted into — [SCRUBBER_LABEL_LIFT], which
+ * the scrubber takes off the bar's touch target.
+ *
+ * The lift was measured against the app's thin bar, whose ink sits in the
+ * middle of a tall touch target. A plugin's ink fills its whole row, so with
+ * the labels lifted the times landed on the bottom of the picture: over the
+ * cat's feet and the last two rainbow bands, which reads as a plugin that is
+ * not finished. The row keeps that strip empty instead, so the times sit under
+ * the picture the way the bar's own times sit under the bar.
+ */
+internal val PLUGIN_ROW_HEIGHT = PLUGIN_TRACK_HEIGHT + SCRUBBER_LABEL_LIFT
+
+/**
  * The row a plugin draws in, carrying the seek gesture: a press jumps the
  * playhead to that point and a drag carries it, the same way the bar's own
  * gesture does. Plugins get seeking for free and cannot ship without it.
@@ -99,7 +114,7 @@ internal fun PluginTrack(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(PLUGIN_TRACK_HEIGHT)
+            .height(PLUGIN_ROW_HEIGHT)
             .pointerInput(plugin.id) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -124,6 +139,12 @@ internal fun PluginTrack(
                 }
             },
     ) {
-        plugin.Track(state = drawn, modifier = Modifier.fillMaxSize())
+        plugin.Track(
+            state = drawn,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(PLUGIN_TRACK_HEIGHT)
+                .align(Alignment.TopStart),
+        )
     }
 }

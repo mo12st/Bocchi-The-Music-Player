@@ -1677,7 +1677,7 @@
     <string name="plugins_none_note">عندما لا تكون أي إضافة مُشغّلة، يعود شريط التطبيق نفسه.</string>
     <string name="plugins_default_desc">شريط التطبيق نفسه، بدون أي إضافة عليه.</string>
     <string name="plugins_default_note">يرسم صف التقدّم، ولا يفعل شيئًا آخر.</string>
-    <string name="plugin_nyan_desc">القط يسير مع مؤشّر التشغيل وقوس قزحه يتبعه.</string>
+    <string name="plugin_nyan_desc">القط يسير مع مؤشّر التشغيل على سماء ليلية، وقوس قزحه يتبعه.</string>
     <string name="plugin_spectrum">الطيف</string>
     <string name="plugin_spectrum_desc">أعمدة رفيعة تسير على الشريط، أطولها عند مؤشّر التشغيل.</string>
     <string name="plugin_tape">شريط كاسيت</string>

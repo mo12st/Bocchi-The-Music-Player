@@ -1650,7 +1650,7 @@
     <string name="plugins_none_note">With no plugin on, the app\'s own bar is back.</string>
     <string name="plugins_default_desc">The app\'s own progress bar, with nothing added to it.</string>
     <string name="plugins_default_note">Draws the progress row, and that is all it does.</string>
-    <string name="plugin_nyan_desc">The cat rides the playhead and its rainbow trails behind it.</string>
+    <string name="plugin_nyan_desc">The cat rides the playhead across a night sky, its rainbow trailing behind it.</string>
     <string name="plugin_spectrum">Spectrum</string>
     <string name="plugin_spectrum_desc">Slim bars ride the row, tallest at the playhead.</string>
     <string name="plugin_tape">Tape</string>
