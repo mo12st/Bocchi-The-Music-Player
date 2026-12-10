@@ -7,6 +7,8 @@
   Android 8.0 and up. Free, GPL-3.0-or-later.
 </p>
 
+<p align="center"><a href="https://github.com/mo12st/Bocchi-The-Music-Player/releases/download/v1.0.23/Bocchi-1.0.23-arm64-v8a.apk"><strong>⬇️ Download Bocchi APK</strong></a></p>
+
 ---
 
 ## What it is
