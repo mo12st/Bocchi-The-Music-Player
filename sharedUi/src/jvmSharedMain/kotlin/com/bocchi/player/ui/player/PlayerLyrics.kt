@@ -135,6 +135,7 @@ import com.bocchi.player.data.lyrics.GrowingWord
 import com.bocchi.player.data.lyrics.LyricAlignment
 import com.bocchi.player.data.lyrics.LyricLine
 import com.bocchi.player.data.lyrics.LyricsSource
+import com.bocchi.player.data.lyrics.LyricsTranslation
 import com.bocchi.player.data.lyrics.translationLanguageName
 import com.bocchi.player.ui.haptics.Haptic
 import com.bocchi.player.ui.haptics.Haptics
@@ -149,6 +150,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -517,7 +519,13 @@ private const val LYRICS_UNAVAILABLE_FADE_MS = 900
 internal sealed interface LyricsTranslationUiState {
     data object Idle : LyricsTranslationUiState
     data object Loading : LyricsTranslationUiState
-    data class Ready(val lines: List<LyricLine>) : LyricsTranslationUiState
+
+    /**
+     * Translated text on screen. [arriving] means this is the fast answer and
+     * the better one (the Egyptian model, or the user's key) is still on its
+     * way; it replaces these lines on arrival.
+     */
+    data class Ready(val lines: List<LyricLine>, val arriving: Boolean = false) : LyricsTranslationUiState
     data object SameLanguage : LyricsTranslationUiState
 }
 
@@ -3174,6 +3182,30 @@ internal fun rememberLyricsTranslation(
             romanizationJob?.cancel()
         }
     }
+    // The second answer, when the model has one. The fast translation is already
+    // on screen by the time this arrives, so nothing waits on it: it replaces
+    // those lines in place, without a second tap and without losing the line
+    // that is being sung. A model that gave up leaves the lines alone and only
+    // settles the status line.
+    LaunchedEffect(trackId, translationLanguage) {
+        LyricsTranslation.upgrades
+            .filter {
+                it.trackId == trackId &&
+                    it.targetLanguage.equals(translationLanguage, ignoreCase = true)
+            }
+            .collect { upgrade ->
+                val current = translationState as? LyricsTranslationUiState.Ready ?: return@collect
+                when (val answer = upgrade.answer) {
+                    is LyricsTranslation.LateAnswer.Arrived -> {
+                        translationState = LyricsTranslationUiState.Ready(answer.lines)
+                        if (lyricsDisplayMode == LyricsDisplayMode.Translated) translationTransition++
+                    }
+                    LyricsTranslation.LateAnswer.Failed -> {
+                        translationState = current.copy(arriving = false)
+                    }
+                }
+            }
+    }
     val displayedLyrics = when (lyricsDisplayMode) {
         LyricsDisplayMode.Translated ->
             (translationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
@@ -3226,7 +3258,7 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsTranslationResult.Translated -> {
-                            translationState = LyricsTranslationUiState.Ready(result.lines)
+                            translationState = LyricsTranslationUiState.Ready(result.lines, result.arriving)
                             lyricsDisplayMode = LyricsDisplayMode.Translated
                             translationTransition++
                             haptics.play(Haptic.ToggleOn)
@@ -3308,6 +3340,10 @@ internal fun rememberLyricsTranslation(
     // never disagree about what it says.
     val status = when {
         translationState is LyricsTranslationUiState.Loading ->
+            stringResource(Res.string.translating_lyrics_to, translationLanguageName)
+        // The fast answer is up and the better one is still coming: the lyrics
+        // are readable now, and the line says what is still in flight.
+        (translationState as? LyricsTranslationUiState.Ready)?.arriving == true ->
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
         romanizationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.romanizing_lyrics)

@@ -399,7 +399,12 @@ data class PartyUi(
 )
 
 sealed interface LyricsTranslationResult {
-    data class Translated(val lines: List<LyricLine>) : LyricsTranslationResult
+    /**
+     * Translated lyrics. [arriving] means this is the fast answer and a better
+     * one is still on its way: the screen may show these lines now and replace
+     * them when the host reports the late answer.
+     */
+    data class Translated(val lines: List<LyricLine>, val arriving: Boolean = false) : LyricsTranslationResult
     data class SameLanguage(val language: String) : LyricsTranslationResult
     data object Unavailable : LyricsTranslationResult
 
