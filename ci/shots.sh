@@ -603,11 +603,18 @@ sleep 2
 # ---------------------------------------------------------------------------
 # The section loop, and the same screen in both languages.
 #
-# Self-contained: it opens the player itself and puts the source back to Local
-# at the end, so it does not depend on where the script above stopped. Every
-# shot is named for what it should show, and each state is checked by the node
-# that only that state carries rather than by the picture.
+# Self-contained, and it does not assume the app is where the steps above left
+# it: the airplane section ends with taps and a `back`, and a back on a root tab
+# closes the app, which is how an earlier run photographed the home screen and
+# reported four missing loop states. So every run here relaunches the app,
+# waits for its window to be the focused one, and names its failure in the
+# artifact instead of leaving four silent misses.
 # ---------------------------------------------------------------------------
+loop_fail() {  # $1 = reason, recorded where the states go
+  echo "loop_step=$1" >> shots/loop_check.txt
+  echo "LOOP STEPS: $1"
+}
+
 loop_shot() {  # $1 = file, $2 = node that must be on screen, $3 = what it proves
   local out="$1" want="$2" why="$3"
   if shot_expect "$out" "$want"; then
@@ -617,68 +624,121 @@ loop_shot() {  # $1 = file, $2 = node that must be on screen, $3 = what it prove
   fi
 }
 
-open_player_for_loop() {
-  back_to_tabs
-  tap_text "Home" || true
-  sleep 3
-  tap_text "Local" || true
-  sleep 3
-  tap_mini_player "Midnight Drive" || tap_text "Midnight Drive" || true
-  wait_playing shots/loop_playback.txt "Midnight Drive" || true
-  sleep 3
+# The playhead, or nothing. `0` is not a reading: a session that is not playing
+# reports no position, and treating that as zero is how "before=0 after=0"
+# looked like a wrap check that ran.
+loop_playhead() {
+  adb shell dumpsys media_session 2>/dev/null \
+    | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2 | tr -d '\r'
 }
 
-loop_run() {  # $1 = language tag for the log, $2 = loop control label, $3 = clear label, $4 = file prefix
-  local lang="$1" control="$2" clear="$3" prefix="$4" before after
-  open_player_for_loop
+loop_foreground() {
+  local attempt
+  for attempt in 1 2 3; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$P"; then
+      return 0
+    fi
+    adb shell am force-stop "$P" >/dev/null 2>&1
+    sleep 2
+    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+    wait_for_app && return 0
+    sleep 5
+  done
+  return 1
+}
+
+# Home -> Local -> the fixture track -> the player, and it only reports success
+# when the loop control is really on screen, because that is the thing it is
+# about to tap.
+loop_open_player() {  # $1 = loop control label, $2 = home tab, $3 = local source
+  local control="$1" home="$2" local="$3" attempt
+  loop_foreground || return 1
+  sleep 6
+  tap_text "$home" || true
+  sleep 3
+  tap_text "$local" || true
+  sleep 3
+  wait_playing shots/loop_playback.txt "Afterglow" || true
+  for attempt in 1 2 3 4; do
+    tap_mini_player "Afterglow" || true
+    sleep 5
+    tap_node "$control" >/dev/null 2>&1 && return 0
+    adb shell input keyevent 4
+    sleep 2
+  done
+  return 1
+}
+
+loop_run() {  # $1 = tag, $2 = loop control, $3 = clear label, $4 = file prefix, $5 = home tab, $6 = local source
+  local tag="$1" control="$2" clear="$3" prefix="$4" home="$5" local="$6" before after
+  if ! loop_open_player "$control" "$home" "$local"; then
+    loop_fail "${tag}_never_reached_player"
+    return 1
+  fi
   # 1. Nothing set: the control is there, dim.
   loop_shot "shots/${prefix}_loop_idle.png" "$control" "control visible before any loop"
   # 2. First tap sets A where the song is now.
   tap_text "$control" || true
   sleep 2
   adb exec-out screencap -p > "shots/${prefix}_loop_a_set.png"
-  # 3. Second tap, a few seconds later, arms it: the chip and its close button.
+  # 3. Second tap, a few seconds later, arms it.
   tap_text "$control" || true
   sleep 2
-  loop_shot "shots/${prefix}_loop_armed.png" "$clear" "armed: the chip and its close button"
-  # 4. It has to actually wrap. The playhead is read twice, a section's length
-  #    apart, and going backwards is the proof - a picture of a chip is not.
-  before=$(adb shell dumpsys media_session | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2)
-  sleep 14
-  after=$(adb shell dumpsys media_session | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2)
-  echo "${prefix}: before=${before:-?} after=${after:-?}" >> shots/loop_wrap.txt
-  if [ -n "${before:-}" ] && [ -n "${after:-}" ] && [ "$after" -lt "$before" ]; then
-    echo "${prefix}_wrapped=1" >> shots/loop_wrap.txt
-  else
-    echo "${prefix}_wrapped=0" >> shots/loop_wrap.txt
+  # Three states, because "the close label is absent" is true both of a chip
+  # that was dismissed and of a chip that never appeared.
+  if ! tap_node "$clear" >/dev/null 2>&1; then
+    echo "${tag}_clear=never_armed" >> shots/loop_wrap.txt
+    adb exec-out screencap -p > "shots/${prefix}_loop_never_armed.png"
+    loop_fail "${tag}_never_armed"
+    return 1
   fi
-  # 5. One gesture out: the chip's own close button.
+  loop_shot "shots/${prefix}_loop_armed.png" "$clear" "armed: the chip and its close button"
+  # 4. It has to actually wrap. The playhead is read twice, a section apart, and
+  #    going backwards is the proof; a picture of a chip only proves the chip.
+  before=$(loop_playhead)
+  sleep 14
+  after=$(loop_playhead)
+  if [ -z "$before" ] || [ -z "$after" ]; then
+    echo "${tag}_wrapped=position_unavailable before=${before:-none} after=${after:-none}" >> shots/loop_wrap.txt
+  elif [ "$after" -lt "$before" ]; then
+    echo "${tag}_wrapped=1 before=$before after=$after" >> shots/loop_wrap.txt
+  else
+    echo "${tag}_wrapped=0 before=$before after=$after" >> shots/loop_wrap.txt
+  fi
+  # 5. One gesture out: the chip's own close button. Only "cleared" when the
+  #    label was there a moment ago and is gone now.
   tap_text "$clear" || true
   sleep 2
   adb exec-out screencap -p > "shots/${prefix}_loop_cleared.png"
   if tap_node "$clear" >/dev/null 2>&1; then
-    echo "${prefix}_cleared=0 (chip still there)" >> shots/loop_wrap.txt
+    echo "${tag}_clear=present" >> shots/loop_wrap.txt
   else
-    echo "${prefix}_cleared=1" >> shots/loop_wrap.txt
+    echo "${tag}_clear=cleared" >> shots/loop_wrap.txt
   fi
 }
 
 : > shots/loop_check.txt
 : > shots/loop_wrap.txt
+adb shell am force-stop "$P" >/dev/null 2>&1
 adb shell cmd locale set-app-locales "$P" --locales en >/dev/null 2>&1 || true
-adb shell am force-stop "$P"; sleep 2
-loop_run en "Repeat a section" "Stop repeating this section" 05_en
+loop_run en "Repeat a section" "Stop repeating this section" 05_en "Home" "Local"
 # The same screen in Arabic, so the two can be put side by side.
-adb shell am force-stop "$P"
+adb shell am force-stop "$P" >/dev/null 2>&1
 adb shell cmd locale set-app-locales "$P" --locales ar >/dev/null 2>&1 || true
-adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
-wait_for_app || true
-loop_run ar "كرّر مقطع من الأغنية" "بطّل تكرار المقطع" 05_ar
+loop_run ar "كرّر مقطع من الأغنية" "بطّل تكرار المقطع" 05_ar "الرئيسية" "المحلي"
 # Back to following the system, so nothing after this inherits Arabic.
-adb shell am force-stop "$P"
+adb shell am force-stop "$P" >/dev/null 2>&1
 adb shell cmd locale set-app-locales "$P" --locales "" >/dev/null 2>&1 || true
 
 ls -la shots
+
+# The loop steps are allowed to fail as a feature; they are not allowed to fail
+# because the app was never opened. That distinction is the whole reason this
+# gate exists.
+if grep -q 'never_reached_player' shots/loop_check.txt 2>/dev/null; then
+  echo "LOOP STEPS NEVER REACHED THE PLAYER"
+  exit 1
+fi
 
 # Fail the run if the real first launch died, after every artifact is written.
 grep -qx "alive=1" shots/real_first_launch.txt || { echo "REAL FIRST LAUNCH DIED"; exit 1; }
