@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.IntSize
 import com.bocchi.player.data.canvas.CanvasArtwork
 import com.bocchi.player.data.listentogether.PartyMember
 import com.bocchi.player.data.lyrics.LyricLine
+import com.bocchi.player.playback.LoopSection
 import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AudioQuality
@@ -125,6 +126,15 @@ interface PlayerHost {
 
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
+
+    /**
+     * The section loop remembered for [trackKey], or null. The screen restores
+     * it and arms it; see [com.bocchi.player.playback.SectionLoop].
+     */
+    fun rememberedLoop(trackKey: String): LoopSection? = null
+
+    /** Remembers [section] for [trackKey], or forgets it when null. */
+    fun rememberLoop(trackKey: String, section: LoopSection?) {}
 
     suspend fun translateLyrics(
         trackId: String,

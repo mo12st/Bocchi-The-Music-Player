@@ -2024,6 +2024,24 @@ object AppSettings {
         prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
     }
 
+    /**
+     * The section loop remembered for one track, as `start:end` in milliseconds,
+     * or null. Per track rather than one setting: a loop belongs to the song he
+     * was practising, so playing something else must not inherit it, and coming
+     * back to that song should find it again.
+     */
+    fun sectionLoop(trackKey: String): String? {
+        if (!this::prefs.isInitialized) return null
+        return prefs.getString(KEY_SECTION_LOOP + trackKey, null)
+    }
+
+    fun setSectionLoop(trackKey: String, value: String?) {
+        if (!this::prefs.isInitialized) return
+        prefs.edit().apply {
+            if (value == null) remove(KEY_SECTION_LOOP + trackKey) else putString(KEY_SECTION_LOOP + trackKey, value)
+        }.apply()
+    }
+
     /** Blank restores "follow the app language"; see [translationLanguage]. */
     fun setTranslationLanguage(value: String) {
         translationLanguage.value = value
@@ -2869,6 +2887,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_SECTION_LOOP = "section_loop_"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
