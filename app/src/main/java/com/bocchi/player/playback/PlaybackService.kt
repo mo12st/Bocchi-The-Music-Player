@@ -657,6 +657,12 @@ class PlaybackService : MediaLibraryService() {
     private var crossfade: CrossfadeController? = null
 
     /**
+     * Keeps an armed section loop on the current player — see [SectionLoopTicker]
+     * for why it reads [player] on every tick instead of holding one.
+     */
+    private val sectionLoop by lazy { SectionLoopTicker({ player }, scope) }
+
+    /**
      * What the players currently in hand were built for.
      *
      * Read at construction rather than per buffer because it decides whether
@@ -1482,6 +1488,9 @@ class PlaybackService : MediaLibraryService() {
                 .apply { setSmallIcon(R.drawable.ic_notification_logo) },
         )
 
+        // An armed section loop is enforced from here, not from the player
+        // screen: it has to keep wrapping with the phone locked.
+        sectionLoop.start()
         // Both the player screen and notification route their Shuffle command
         // here. Observe its state so either surface's icon follows the queue
         // edit once that single service-side transaction has completed.
@@ -8729,6 +8738,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        sectionLoop.stop()
         tracker?.stop()
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
