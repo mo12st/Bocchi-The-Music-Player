@@ -12,14 +12,22 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -50,6 +58,12 @@ object LyricsTranslation {
             val lines: List<LyricLine>,
             val sourceLanguage: String,
             val fromCache: Boolean,
+            /**
+             * True when this is the fast answer and a better one — the Egyptian
+             * model, or the user's own key — is still on its way. It arrives on
+             * [upgrades]; the caller asks for nothing more.
+             */
+            val arriving: Boolean = false,
         ) : Result
 
         data class SameLanguage(val language: String) : Result
@@ -58,6 +72,44 @@ object LyricsTranslation {
         /** The service could not be reached at all — offline, blocked or throttled. */
         data object Network : Result
     }
+
+    /** What came back after a fast answer had already been shown. */
+    sealed interface LateAnswer {
+        data class Arrived(val lines: List<LyricLine>) : LateAnswer
+
+        /** The model path finished without a usable answer; nothing more is coming. */
+        data object Failed : LateAnswer
+    }
+
+    /**
+     * A late answer for a translation that was shown fast first, keyed by track
+     * and target so a screen showing something else can ignore it.
+     */
+    data class Upgrade(
+        val trackId: String,
+        val targetLanguage: String,
+        val answer: LateAnswer,
+    )
+
+    private val _upgrades = MutableSharedFlow<Upgrade>(
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /**
+     * The second answer, when there is one: the Egyptian model (or the user's
+     * key) landing after the endpoint's own translation was already on screen.
+     * Emitted exactly once per fast answer, and never when the model was the
+     * first answer.
+     */
+    val upgrades: SharedFlow<Upgrade> = _upgrades.asSharedFlow()
+
+    /**
+     * Work that outlives the caller. A model request the screen is no longer
+     * waiting for still has to finish and be cached, or every later tap pays
+     * for it again; cancelling a screen must not throw that away.
+     */
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     sealed interface RomanizationResult {
         data class Romanized(
@@ -165,21 +217,46 @@ object LyricsTranslation {
         // narrowing is still done, but only where it belongs — in
         // [sameLanguage], which is asking a different question.
         networkFailure = false
-        val target = targetLanguageTag.trim()
-        if (target.isBlank() || lines.isEmpty()) return Result.Unavailable
+        val requested = targetLanguageTag.trim()
+        if (requested.isBlank() || lines.isEmpty()) return Result.Unavailable
 
         val slots = flatten(lines)
         if (slots.isEmpty()) return Result.Unavailable
-        if (target.equals(MASRI_CODE, ignoreCase = true)) return translateMasri(trackId, lines, slots)
-        // With his own key the model answers in whatever language he picked, not
-        // only Egyptian: it reads the song and writes it as a song in that
-        // language, instead of Google translating it line by line. Without a key,
-        // or if the model fails, the free path below still answers — so this is
-        // an upgrade where it works, never a gate.
-        if (geminiKey()?.isNotBlank() == true) {
-            val byModel = translateMasri(trackId, lines, slots, target)
-            if (byModel is Result.Translated) return byModel
+        val egyptian = requested.equals(MASRI_CODE, ignoreCase = true)
+        // An Arabic song asked for in Egyptian is already there; no request, and
+        // no reason to make him wait for an answer he already has.
+        if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
+
+        // The model is always asked for Egyptian, and for any other language
+        // once the user has brought a key. It is never the only answer: the
+        // endpoint below answers in about a second, so the model gets
+        // [MODEL_GRACE_MS] to be first and otherwise arrives on [upgrades]
+        // while that answer is already on screen. This is the whole point — the
+        // model takes seconds, its provider allows one request per 45 seconds,
+        // and neither may hold the lyrics hostage.
+        var arriving = false
+        if (egyptian || geminiKey()?.isNotBlank() == true) {
+            val keyed = geminiKey()?.isNotBlank() == true
+            val model = work.async { modelTranslation(trackId, lines, slots, requested) }
+            val early = withTimeoutOrNull(if (keyed) MODEL_GRACE_KEYED_MS else MODEL_GRACE_MS) { model.await() }
+            if (early is Result.Translated || early is Result.SameLanguage) return early
+            arriving = true
+            work.launch {
+                val late = model.await()
+                _upgrades.emit(
+                    Upgrade(
+                        trackId = trackId,
+                        targetLanguage = requested,
+                        answer = (late as? Result.Translated)
+                            ?.let { LateAnswer.Arrived(it.lines) }
+                            ?: LateAnswer.Failed,
+                    ),
+                )
+            }
         }
+        // Egyptian Arabic is plain Arabic to the endpoint: it is the model that
+        // knows the dialect, and the fast answer is the same either way.
+        val target = wireTarget(requested)
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = memory.get(cacheKey) ?: readCache(cacheKey)?.also {
             memory.put(cacheKey, it)
@@ -192,6 +269,7 @@ object LyricsTranslation {
                     lines = rebuild(lines, slots, cached.texts),
                     sourceLanguage = cached.sourceLanguage,
                     fromCache = true,
+                    arriving = arriving,
                 )
             }
         }
@@ -253,6 +331,7 @@ object LyricsTranslation {
                 lines = rebuild(lines, slots, translated),
                 sourceLanguage = source,
                 fromCache = false,
+                arriving = arriving,
             )
         }
     }
@@ -267,14 +346,41 @@ object LyricsTranslation {
     // retry. A failure is reported as Unavailable/Network, never as a literal
     // Google translation.
     const val MASRI_CODE = "ar-EG"
+
+    /** What the endpoint is asked for: Egyptian Arabic is Arabic to Google. */
+    private fun wireTarget(tag: String): String =
+        if (tag.equals(MASRI_CODE, ignoreCase = true)) "ar" else tag
+
+    /**
+     * Which cache a model answer belongs in. Keyed by the path that produced it:
+     * a song translated by the free endpoint and the same song translated by the
+     * user's own key are different answers, and changing the key must not serve
+     * the old one.
+     */
+    private fun modelVariant(target: String): String = when {
+        !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
+        else -> "masri-llm-v2"
+    }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
     private const val MASRI_MODEL = "openai-fast"
     private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
     private const val MASRI_MAX_CHARS = 12_000
     private const val MASRI_MAX_FILES = 400
     private const val MASRI_SPACING_MS = 46_000L
+    /** The longest wait the service's own "Retry after Ns" hint may ask for. */
+    private const val MAX_RETRY_WAIT_MS = 60_000L
+    // How long the fast answer is held back to let the model be first. The free
+    // endpoint has never answered inside a second, so it is not given one; a
+    // key's own model usually answers in a few seconds, so it is given room to
+    // land first and spare the lyrics a second swap.
+    private const val MODEL_GRACE_MS = 1_200L
+    private const val MODEL_GRACE_KEYED_MS = 6_000L
     private val masriGate = Mutex()
     private var masriLastRequestAt = 0L
+
+    /** When the service last said to come back, if it named a time. */
+    private var masriNotBefore = 0L
     private val masriClient by lazy {
         Http.client.newBuilder()
             .callTimeout(75, TimeUnit.SECONDS)
@@ -287,8 +393,7 @@ object LyricsTranslation {
     @Volatile
     var persistentDir: File? = null
 
-    private fun mostlyArabic(slots: List<TextSlot>): Boolean {
-        var arabic = 0
+    private fun mostlyArabic(slots: List<TextSlot>): Boolean {        var arabic = 0
         var letters = 0
         slots.forEach { slot ->
             slot.text.forEach { c ->
@@ -301,7 +406,12 @@ object LyricsTranslation {
         return letters > 0 && arabic * 2 >= letters
     }
 
-    private suspend fun translateMasri(
+    /**
+     * The model's answer for a whole song, from the cache when it has one.
+     * [target] is the code the user asked for, not the endpoint's: [MASRI_CODE]
+     * means Egyptian, and anything else is the language a keyed model writes in.
+     */
+    private suspend fun modelTranslation(
         trackId: String,
         lines: List<LyricLine>,
         slots: List<TextSlot>,
@@ -311,12 +421,7 @@ object LyricsTranslation {
         // An Arabic song asked for in Egyptian is already there; asked for in
         // Spanish it is not, and the model has real work to do.
         if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
-        val variant = when {
-            !egyptian -> "model-$target-v1"
-            geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
-            else -> "masri-llm-v2"
-        }
-        val key = cacheKey(trackId, variant, slots)
+        val key = cacheKey(trackId, modelVariant(target), slots)
         readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
             return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
         }
@@ -375,6 +480,15 @@ object LyricsTranslation {
         data object Retry : MasriReply
         data object Failed : MasriReply
     }
+
+    /** The service's own "Retry after 37s" hint, in milliseconds, when it names one. */
+    private fun retryHintMs(body: String): Long? = Regex("Retry after (\\d+) ?s")
+        .find(body)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toLongOrNull()
+        ?.times(1_000L)
+        ?.coerceIn(1_000L, MAX_RETRY_WAIT_MS)
 
     /**
      * The user's own Gemini key, read when a request is made and never kept
@@ -527,8 +641,12 @@ object LyricsTranslation {
 
     private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
         // The queue: a second song waits here, rather than erroring, until the
-        // service's 45 s window has passed since the last request.
-        val wait = masriLastRequestAt + MASRI_SPACING_MS - System.currentTimeMillis()
+        // window has passed since the last request. The window is the service's
+        // own "Retry after Ns" when it named one, and [MASRI_SPACING_MS] when it
+        // did not.
+        val now = System.currentTimeMillis()
+        val opensAt = if (masriNotBefore > masriLastRequestAt) masriNotBefore else masriLastRequestAt + MASRI_SPACING_MS
+        val wait = opensAt - now
         if (wait > 0) kotlinx.coroutines.delay(wait)
         masriLastRequestAt = System.currentTimeMillis()
         val prompt = masriPrompt(texts)
@@ -554,7 +672,16 @@ object LyricsTranslation {
             try {
                 masriClient.newCall(request).execute().use { response ->
                     val text = response.body?.string().orEmpty()
-                    if (response.code == 402 || response.code == 429) return@use MasriReply.Retry
+                    // 402 and 429 are the free window (one reply per 45 s per
+                    // IP). 503 is the service at its own limit, which it says
+                    // clears in ten seconds. Neither is a refusal of the song,
+                    // so neither is reported as a failure: the next attempt
+                    // waits out the time the service named, not a guess.
+                    if (response.code == 402 || response.code == 429 || response.code == 503) {
+                        masriNotBefore = System.currentTimeMillis() +
+                            (retryHintMs(text) ?: MASRI_SPACING_MS)
+                        return@use MasriReply.Retry
+                    }
                     if (!response.isSuccessful) return@use MasriReply.Failed
                     val choice = json.parseToJsonElement(text)
                         .let { it as? kotlinx.serialization.json.JsonObject }
@@ -587,8 +714,7 @@ object LyricsTranslation {
         }
     }
 
-    private suspend fun readMasri(key: String): List<String>? = withContext(Dispatchers.IO) {
-        diskMutex.withLock {
+    private suspend fun readMasri(key: String): List<String>? = withContext(Dispatchers.IO) {        diskMutex.withLock {
             val root = persistentDir ?: return@withLock null
             val file = File(File(root, MASRI_CACHE_DIRECTORY), "$key.json")
             if (!file.isFile) return@withLock null

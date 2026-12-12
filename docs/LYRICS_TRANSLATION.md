@@ -52,6 +52,27 @@ including legacy aliases such as `iw` → `he` and `in` → `id`.
   or application language changes.
 - A partial or malformed response is discarded; original lyrics stay on screen.
 
+## Two answers, and never a wait for the second
+
+The endpoint above answers in about a second. The Egyptian model below does not:
+its provider allows one reply every 45 seconds per IP, and one reply takes several
+seconds to write. Holding the lyrics until the model answers is what made the
+Egyptian translation feel late, so it no longer holds them.
+
+`LyricsTranslation.translate` starts the model first and gives it 1.2 seconds
+(6 seconds when the user's own key is set, whose model usually answers that fast)
+to be the answer. If it is not, the endpoint's translation is returned and shown
+immediately with `arriving = true`, and the model finishes in the background:
+it is cached on arrival, and published on `LyricsTranslation.upgrades` so the
+screen showing those lines can replace them in place, without a second tap and
+without moving the line being sung. A model that gives up publishes `Failed`
+instead, which only settles the status line.
+
+The tap is therefore always answered in about a second, in Arabic for the
+Egyptian choice (plain Arabic is what the endpoint knows), and the Egyptian
+reading follows on top when the model can produce it. The status line says which
+is in flight until it settles.
+
 The current implementation uses Google's lightweight web translation endpoint
 over HTTPS with `sl=auto`. It does not install an on-device translation model or
 require an API key. This endpoint is not a versioned public API, so it may need to
