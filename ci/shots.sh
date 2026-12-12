@@ -600,6 +600,84 @@ fi
 tap_text "Home" || true
 sleep 2
 
+# ---------------------------------------------------------------------------
+# The section loop, and the same screen in both languages.
+#
+# Self-contained: it opens the player itself and puts the source back to Local
+# at the end, so it does not depend on where the script above stopped. Every
+# shot is named for what it should show, and each state is checked by the node
+# that only that state carries rather than by the picture.
+# ---------------------------------------------------------------------------
+loop_shot() {  # $1 = file, $2 = node that must be on screen, $3 = what it proves
+  local out="$1" want="$2" why="$3"
+  if shot_expect "$out" "$want"; then
+    echo "$(basename "$out")=ok ($why)" >> shots/loop_check.txt
+  else
+    echo "$(basename "$out")=missing ($why)" >> shots/loop_check.txt
+  fi
+}
+
+open_player_for_loop() {
+  back_to_tabs
+  tap_text "Home" || true
+  sleep 3
+  tap_text "Local" || true
+  sleep 3
+  tap_mini_player "Midnight Drive" || tap_text "Midnight Drive" || true
+  wait_playing shots/loop_playback.txt "Midnight Drive" || true
+  sleep 3
+}
+
+loop_run() {  # $1 = language tag for the log, $2 = loop control label, $3 = clear label, $4 = file prefix
+  local lang="$1" control="$2" clear="$3" prefix="$4" before after
+  open_player_for_loop
+  # 1. Nothing set: the control is there, dim.
+  loop_shot "shots/${prefix}_loop_idle.png" "$control" "control visible before any loop"
+  # 2. First tap sets A where the song is now.
+  tap_text "$control" || true
+  sleep 2
+  adb exec-out screencap -p > "shots/${prefix}_loop_a_set.png"
+  # 3. Second tap, a few seconds later, arms it: the chip and its close button.
+  tap_text "$control" || true
+  sleep 2
+  loop_shot "shots/${prefix}_loop_armed.png" "$clear" "armed: the chip and its close button"
+  # 4. It has to actually wrap. The playhead is read twice, a section's length
+  #    apart, and going backwards is the proof - a picture of a chip is not.
+  before=$(adb shell dumpsys media_session | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2)
+  sleep 14
+  after=$(adb shell dumpsys media_session | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2)
+  echo "${prefix}: before=${before:-?} after=${after:-?}" >> shots/loop_wrap.txt
+  if [ -n "${before:-}" ] && [ -n "${after:-}" ] && [ "$after" -lt "$before" ]; then
+    echo "${prefix}_wrapped=1" >> shots/loop_wrap.txt
+  else
+    echo "${prefix}_wrapped=0" >> shots/loop_wrap.txt
+  fi
+  # 5. One gesture out: the chip's own close button.
+  tap_text "$clear" || true
+  sleep 2
+  adb exec-out screencap -p > "shots/${prefix}_loop_cleared.png"
+  if tap_node "$clear" >/dev/null 2>&1; then
+    echo "${prefix}_cleared=0 (chip still there)" >> shots/loop_wrap.txt
+  else
+    echo "${prefix}_cleared=1" >> shots/loop_wrap.txt
+  fi
+}
+
+: > shots/loop_check.txt
+: > shots/loop_wrap.txt
+adb shell cmd locale set-app-locales "$P" --locales en >/dev/null 2>&1 || true
+adb shell am force-stop "$P"; sleep 2
+loop_run en "Repeat a section" "Stop repeating this section" 05_en
+# The same screen in Arabic, so the two can be put side by side.
+adb shell am force-stop "$P"
+adb shell cmd locale set-app-locales "$P" --locales ar >/dev/null 2>&1 || true
+adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+wait_for_app || true
+loop_run ar "كرّر مقطع من الأغنية" "بطّل تكرار المقطع" 05_ar
+# Back to following the system, so nothing after this inherits Arabic.
+adb shell am force-stop "$P"
+adb shell cmd locale set-app-locales "$P" --locales "" >/dev/null 2>&1 || true
+
 ls -la shots
 
 # Fail the run if the real first launch died, after every artifact is written.
