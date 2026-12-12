@@ -289,4 +289,6 @@
     <string name="queue_download">다운로드</string>
     <string name="queue_selection_remove">제거</string>
     <string name="queue_add_all_to_playlist">모두 재생목록에 추가</string>
+    <string name="section_loop">구간 반복</string>
+    <string name="section_loop_clear">구간 반복 해제</string>
 </resources>

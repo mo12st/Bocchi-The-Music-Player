@@ -209,4 +209,6 @@
     <string name="queue_add_all_to_playlist">Thêm tất cả vào danh sách phát</string>
     <string name="mixes_yours">Mix của bạn</string>
     <string name="mixes_none">Chưa có mix nào. Hãy tiếp tục nghe và YouTube Music sẽ tạo mix cho bạn.</string>
+    <string name="section_loop">Lặp một đoạn</string>
+    <string name="section_loop_clear">Ngừng lặp đoạn này</string>
 </resources>

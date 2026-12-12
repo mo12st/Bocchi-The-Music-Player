@@ -1173,6 +1173,16 @@ fun NowPlayingScreen(
     val meshRefreshMs = MESH_REFRESH_MS.takeIf { tintsOffClip }
 
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
+    // The section loop: two taps on the control beside the bar, remembered per
+    // track and armed again on the way back into it. Arming seeks to A, so the
+    // loop starts where he set it rather than wherever the song had got to.
+    val sectionLoop = rememberSectionLoop(
+        trackKey = song.videoId,
+        playhead = { position.positionMs },
+        onArm = { loop ->
+            if (durationMs > 0L) onSeekFraction(loop.startMs.toFloat() / durationMs)
+        },
+    )
     // Read by the scrubber itself — see [PlayerScrubber.shown].
     val shown: () -> Float = { scrub.shown(position.positionMs, durationMs) }
     // Back restarts the track rather than stepping back once it is a few
@@ -2319,6 +2329,14 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+
+                            loop = sectionLoop.section,
+
+                            loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                            onLoopButton = sectionLoop.onButton,
+
+                            onLoopClear = sectionLoop.onClear,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2598,6 +2616,14 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+
+                                    loop = sectionLoop.section,
+
+                                    loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                                    onLoopButton = sectionLoop.onButton,
+
+                                    onLoopClear = sectionLoop.onClear,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -4688,6 +4714,14 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+
+                        loop = sectionLoop.section,
+
+                        loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                        onLoopButton = sectionLoop.onButton,
+
+                        onLoopClear = sectionLoop.onClear,
                     ) {
                         PlaybackQualityLabel(
                             song = song,

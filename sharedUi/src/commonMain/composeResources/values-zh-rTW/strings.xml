@@ -209,4 +209,6 @@
     <string name="queue_add_all_to_playlist">全部新增到播放列表</string>
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
+    <string name="section_loop">重複片段</string>
+    <string name="section_loop_clear">停止重複片段</string>
 </resources>

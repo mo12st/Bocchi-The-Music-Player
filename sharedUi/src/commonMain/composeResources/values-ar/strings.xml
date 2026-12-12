@@ -331,4 +331,6 @@
     <string name="search_spotify_artists">فنانين</string>
     <string name="search_spotify_albums">ألبومات</string>
     <string name="search_spotify_playlists">قوائم تشغيل</string>
+    <string name="section_loop">كرّر مقطع من الأغنية</string>
+    <string name="section_loop_clear">بطّل تكرار المقطع</string>
 </resources>

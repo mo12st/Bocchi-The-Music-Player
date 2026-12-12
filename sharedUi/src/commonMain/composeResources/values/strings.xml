@@ -331,4 +331,6 @@
     <string name="search_spotify_artists">Artists</string>
     <string name="search_spotify_albums">Albums</string>
     <string name="search_spotify_playlists">Playlists</string>
+    <string name="section_loop">Repeat a section</string>
+    <string name="section_loop_clear">Stop repeating this section</string>
 </resources>

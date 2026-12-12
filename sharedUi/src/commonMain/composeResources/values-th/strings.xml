@@ -209,4 +209,6 @@
     <string name="queue_add_all_to_playlist">เพิ่มทั้งหมดลงเพลย์ลิสต์</string>
     <string name="mixes_yours">มิกซ์ของคุณ</string>
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
+    <string name="section_loop">เล่นซ้ำช่วงหนึ่ง</string>
+    <string name="section_loop_clear">หยุดเล่นซ้ำช่วงนี้</string>
 </resources>

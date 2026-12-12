@@ -129,6 +129,7 @@ import com.bocchi.player.ui.components.LINE_FADE
 import com.bocchi.player.ui.graphics.fadingEdges
 import com.bocchi.player.ui.haptics.Haptic
 import com.bocchi.player.ui.haptics.rememberHaptics
+import com.bocchi.player.playback.LoopSection
 import com.bocchi.player.ui.icons.BocchiIcons
 import com.bocchi.player.sharedui.resources.eight_d_title
 import com.bocchi.player.sharedui.resources.sound_chip
@@ -250,6 +251,12 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** The armed section loop, or null — drawn in the time row beside the bar. */
+    loop: LoopSection? = null,
+    /** The A already set and waiting for its B, so the first tap is visibly something. */
+    loopPendingStartMs: Long? = null,
+    onLoopButton: () -> Unit = {},
+    onLoopClear: () -> Unit = {},
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -303,15 +310,26 @@ internal fun PlayerScrubber(
                     style = MaterialTheme.typography.labelMedium,
                     color = timeColor,
                 )
-                Text(
-                    text = if (showTotalDuration && totalDuration != null) {
-                        formatTime(totalDuration)
-                    } else {
-                        "-" + formatTime(durationMs - (shown * durationMs).toLong())
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = timeColor,
-                )
+                if (loop != null) {
+                    SectionLoopChip(loop = loop, onClear = onLoopClear)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (showTotalDuration && totalDuration != null) {
+                                formatTime(totalDuration)
+                            } else {
+                                "-" + formatTime(durationMs - (shown * durationMs).toLong())
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = timeColor,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        SectionLoopButton(
+                            pending = loopPendingStartMs != null,
+                            onClick = onLoopButton,
+                        )
+                    }
+                }
             }
             // Pinned to the box's own centre rather than squeezed into the gap
             // between the two timestamps: that gap's width changes by a digit's
@@ -2157,6 +2175,82 @@ internal fun Modifier.bleedHorizontally(gutter: Dp): Modifier = layout { measura
     val width = (placeable.width - extra).coerceAtLeast(0)
     layout(width, placeable.height) {
         placeable.place(-(placeable.width - width) / 2, 0)
+    }
+}
+
+/**
+ * The section loop's one control, before a loop exists: tap sets A where the
+ * song is now, tap again sets B, and the chip that replaces it lets go.
+ *
+ * It sits in the time row rather than the bottom action capsule because that
+ * capsule only shows its transport controls while the queue panel is open —
+ * a loop hidden behind another toggle is a loop he will not find.
+ */
+@Composable
+private fun SectionLoopButton(
+    pending: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(Res.string.section_loop)
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = BocchiIcons.Repeat,
+            contentDescription = null,
+            // Lit while an A is set: the first tap has to look like it did
+            // something, or the second tap is a guess.
+            tint = Color.White.copy(alpha = if (pending) 0.95f else 0.45f),
+            modifier = Modifier.size(15.dp),
+        )
+    }
+}
+
+/**
+ * The armed loop: the range it holds and one button that lets it go. This is
+ * what stops a repeating song from reading as a song that will not advance.
+ */
+@Composable
+private fun SectionLoopChip(
+    loop: LoopSection,
+    onClear: () -> Unit,
+) {
+    val clearLabel = stringResource(Res.string.section_loop_clear)
+    Row(
+        modifier = Modifier
+            .height(22.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(Color.White.copy(alpha = 0.12f))
+            .padding(start = 8.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = formatTime(loop.startMs) + " – " + formatTime(loop.endMs),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.92f),
+            // The times are digits and one dash: direction-neutral, and the
+            // row they sit in is pinned LTR with the rest of the transport.
+            maxLines = 1,
+        )
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClear)
+                .semantics { contentDescription = clearLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "×",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.8f),
+            )
+        }
     }
 }
 

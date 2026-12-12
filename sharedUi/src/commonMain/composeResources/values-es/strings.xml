@@ -209,4 +209,6 @@
     <string name="queue_add_all_to_playlist">Añadir todas a la lista</string>
     <string name="mixes_yours">Tus mixes</string>
     <string name="mixes_none">Aún no hay mixes. Sigue escuchando y YouTube Music creará algunos para ti.</string>
+    <string name="section_loop">Repetir un fragmento</string>
+    <string name="section_loop_clear">Dejar de repetir el fragmento</string>
 </resources>
