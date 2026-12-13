@@ -42,7 +42,17 @@ buildscript {
  * release tag's alone.
  */
 // Test builds count up with the CI run number so each installs over the last.
-extra["bocchiVersionCode"] = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 500 + it } ?: 45)
+//
+// The base is 1000, not 500, because this repository's run numbers restarted
+// when the code moved over from the previous lineage. The last release built
+// there is v1.0.23 at versionCode 624 (500 + run 124); the first built here was
+// v1.0.24 at 507 (500 + run 7), and every build since has been lower than the
+// app people already have. Android refuses that install with no message beyond
+// "App not installed", which reads like a signature problem and is not one: the
+// certificate on every release from v1.0.17 to v1.0.24 is the same. Starting
+// above 624 is what makes a build from here install over it, and the run number
+// keeps the code rising after that.
+extra["bocchiVersionCode"] = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
 extra["bocchiVersionName"] = "1.0.24"
 
 /*
