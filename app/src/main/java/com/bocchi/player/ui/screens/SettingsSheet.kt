@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -4103,7 +4104,7 @@ private fun AppIconPicker(title: String) {
     )
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AppIcon.entries.forEach { icon ->
             val label = stringResource(icon.labelRes)
@@ -4118,7 +4119,8 @@ private fun AppIconPicker(title: String) {
             val shape = RoundedCornerShape(13.dp)
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .weight(1f)
+                    .aspectRatio(1f)
                     .clip(shape)
                     .background(colorResource(icon.tileRes))
                     .border(
