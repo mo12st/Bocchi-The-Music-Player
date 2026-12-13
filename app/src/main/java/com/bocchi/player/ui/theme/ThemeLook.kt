@@ -61,6 +61,32 @@ private val GlassShapes = Shapes(
     extraLarge = RoundedCornerShape(40.dp),
 )
 
+/*
+ * The two new poles, and the one rule both of them obey: their character is
+ * geometry only. No capitals and no letter-spacing anywhere in either, because
+ * Arabic has no capitals and tracking breaks the joins between its letters - a
+ * look that reads as itself only in English is an English skin, not a look.
+ * Geometry here is also symmetric on purpose: every radius is the same on all
+ * four corners, so a right-to-left layout mirrors nothing and a left-to-right
+ * one has nothing to mirror. Anything asymmetric belongs in ContinuousCornerShape,
+ * which already flips for RTL.
+ */
+private val OrbShapes = Shapes(
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(26.dp),
+    large = RoundedCornerShape(32.dp),
+    extraLarge = RoundedCornerShape(44.dp),
+)
+
+private val BlockShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(1.dp),
+    large = RoundedCornerShape(1.dp),
+    extraLarge = RoundedCornerShape(2.dp),
+)
+
 private val PosterShapes = Shapes(
     extraSmall = RoundedCornerShape(1.dp),
     small = RoundedCornerShape(2.dp),
@@ -131,6 +157,34 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         headingScale = 1.08f,
         headingWeight = FontWeight.W800,
         shapes = PosterShapes,
+    )
+
+    // Orb: round everything, and let the chosen colour theme show through.
+    //
+    // No palette of its own on purpose. The colour row above already answers
+    // which colours, and a look that also picked them would make the two rows
+    // fight; this one is only about how round the app is. Corners are generous
+    // enough that a card reads as a lozenge at a glance, and the headings go a
+    // touch lighter and looser to match.
+    AppTheme.ORB -> ThemeLook(
+        theme = AppTheme.ORB,
+        cardRadius = 30.dp,
+        sectionLabelCaps = false,
+        headingScale = 1.02f,
+        headingWeight = FontWeight.W600,
+        shapes = OrbShapes,
+    )
+
+    // Block: the opposite pole. Square corners, hairline rules instead of soft
+    // cards, and the weight of the page carried by type rather than by spacing.
+    // Also no palette of its own, for the same reason as Orb.
+    AppTheme.BLOCK -> ThemeLook(
+        theme = AppTheme.BLOCK,
+        cardRadius = 0.dp,
+        sectionLabelCaps = false,
+        headingScale = 1.10f,
+        headingWeight = FontWeight.W800,
+        shapes = BlockShapes,
     )
 }
 

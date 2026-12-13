@@ -2513,6 +2513,8 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+        AppTheme.ORB -> R.string.app_theme_orb
+        AppTheme.BLOCK -> R.string.app_theme_block
     },
 )
 

@@ -145,7 +145,7 @@ enum class ThemeMode(val label: String) {
 enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
 /** The look: surfaces, corners and type, chosen separately from the colours. */
-enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
+enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER, ORB, BLOCK }
 
 /**
  * How round the cards and the bar are, on top of what the look asks for.
