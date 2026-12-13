@@ -72,11 +72,11 @@ private val GlassShapes = Shapes(
  * which already flips for RTL.
  */
 private val OrbShapes = Shapes(
-    extraSmall = RoundedCornerShape(14.dp),
-    small = RoundedCornerShape(20.dp),
-    medium = RoundedCornerShape(26.dp),
-    large = RoundedCornerShape(32.dp),
-    extraLarge = RoundedCornerShape(44.dp),
+    extraSmall = RoundedCornerShape(18.dp),
+    small = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(32.dp),
+    large = RoundedCornerShape(38.dp),
+    extraLarge = RoundedCornerShape(52.dp),
 )
 
 private val BlockShapes = Shapes(
@@ -163,12 +163,17 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
     //
     // No palette of its own on purpose. The colour row above already answers
     // which colours, and a look that also picked them would make the two rows
-    // fight; this one is only about how round the app is. Corners are generous
-    // enough that a card reads as a lozenge at a glance, and the headings go a
-    // touch lighter and looser to match.
+    // fight; this one is only about how round the app is.
+    //
+    // 38dp is deliberate and it is the one number to argue with. On a 78dp card
+    // that is past half the height, so the card is a stadium and has no corner
+    // at all; anything thinner clamps to a pill. At 30dp Orb and Deep Glass read
+    // as the same amount of roundness, and two looks that look the same are not
+    // two looks - which is what the preview cards showed. 30 is the reversal if
+    // he disagrees, and it is a one-number change.
     AppTheme.ORB -> ThemeLook(
         theme = AppTheme.ORB,
-        cardRadius = 30.dp,
+        cardRadius = 38.dp,
         sectionLabelCaps = false,
         headingScale = 1.02f,
         headingWeight = FontWeight.W600,
