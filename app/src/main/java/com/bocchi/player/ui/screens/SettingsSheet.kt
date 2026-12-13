@@ -6,6 +6,9 @@ import com.bocchi.player.wear.WatchInstaller
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.media.AudioFormat
 import android.media.audiofx.AudioEffect
 import android.net.Uri
@@ -125,9 +128,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.colorResource
@@ -4088,6 +4094,7 @@ private fun ColorThemePicker(title: String) {
 @Composable
 private fun AppIconPicker(title: String) {
     val context = LocalContext.current
+    val tilePx = with(LocalDensity.current) { 48.dp.roundToPx() }
     val selected by AppSettings.appIcon.collectAsStateWithLifecycle()
     SettingsRow(
         icon = SfIcons.Appearance,
@@ -4100,6 +4107,14 @@ private fun AppIconPicker(title: String) {
     ) {
         AppIcon.entries.forEach { icon ->
             val label = stringResource(icon.labelRes)
+            // The alias's real icon, inflated by the platform: an adaptive icon
+            // is XML and cannot be handed to an image loader, which is what took
+            // this screen down. Resolving the alias rather than a resource means
+            // every variant is covered, including one added after this.
+            val preview = remember(context, icon, tilePx) {
+                (icon.launcherIcon(context) ?: context.getDrawable(icon.markRes))
+                    ?.toIconBitmap(tilePx)
+            }
             val shape = RoundedCornerShape(13.dp)
             Box(
                 modifier = Modifier
@@ -4115,11 +4130,13 @@ private fun AppIconPicker(title: String) {
                     .clickable { AppSettings.setAppIcon(context, icon) },
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(icon.markRes),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (preview != null) {
+                    Image(
+                        bitmap = preview,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -4131,6 +4148,21 @@ private fun AppIconPicker(title: String) {
     )
 }
 
+
+/**
+ * An alias's icon as a square bitmap of exactly [sizePx] pixels.
+ *
+ * Bounds first: a Drawable has no size of its own until something gives it one,
+ * and an adaptive icon draws its own background over everything behind it, so
+ * the tile colour underneath only shows through if the drawable could not be had
+ * at all.
+ */
+private fun Drawable.toIconBitmap(sizePx: Int): ImageBitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    setBounds(0, 0, sizePx, sizePx)
+    draw(Canvas(bitmap))
+    return bitmap.asImageBitmap()
+}
 
 /**
  * About: check GitHub Releases for a newer build, then download (with

@@ -3,6 +3,7 @@ package com.bocchi.player.data.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -50,6 +51,24 @@ enum class AppIcon(
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")
+
+    /**
+     * The icon the launcher draws for this alias, straight from the package
+     * manager.
+     *
+     * Every one of these is an adaptive icon, which is XML rather than a picture:
+     * an image loader handed one refuses it, and that refusal is what took the
+     * Settings screen down on a real device. The package manager inflates it the
+     * way the launcher does and hands back a Drawable with its layers resolved,
+     * so the preview is the alias's own icon for every variant, including any
+     * variant added after this one.
+     *
+     * Null if the component cannot be resolved, which the caller covers by
+     * drawing the mark over the tile colour instead.
+     */
+    fun launcherIcon(context: Context): Drawable? = runCatching {
+        context.packageManager.getActivityIcon(component(context))
+    }.getOrNull()
 
     companion object {
         /**
