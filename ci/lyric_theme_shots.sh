@@ -203,7 +203,7 @@ lyrics_of() {
   ensure_app
   for i in 1 2 3; do
     if dump_ui /tmp/ui_here.xml; then
-      if grep -q "Translate" /tmp/ui_here.xml || grep -q "Playing from" /tmp/ui_here.xml; then
+      if grep -q "Lyric theme" /tmp/ui_here.xml || grep -q "Playing from" /tmp/ui_here.xml; then
         adb shell input keyevent 4 >/dev/null 2>&1
         sleep 3
         continue
@@ -221,7 +221,22 @@ lyrics_of() {
   sleep 8
   tap_text "Lyrics" || return 1
   sleep 8
-  dump_ui /tmp/ui_lyrics.xml && grep -q "Translate" /tmp/ui_lyrics.xml
+  # The discs sit over the foot of the words and are drawn only while the
+  # panel's controls are showing. A tap on the words brings them back, so look
+  # for the theme disc itself and tap the panel once if it is not there yet.
+  if dump_ui /tmp/ui_lyrics.xml && ! grep -q "Lyric theme" /tmp/ui_lyrics.xml; then
+    log "  lyrics panel up, discs not showing; tapping the words"
+    adb shell input tap $((W / 2)) $((H * 55 / 100))
+    sleep 4
+  fi
+  if dump_ui /tmp/ui_lyrics.xml; then
+    if grep -q "Lyric theme" /tmp/ui_lyrics.xml; then
+      return 0
+    fi
+    log "  on screen instead: $(python3 ci/ui_texts.py /tmp/ui_lyrics.xml | cut -c1-400)"
+    return 1
+  fi
+  return 1
 }
 
 # ---- fixtures onto the device ---------------------------------------------
