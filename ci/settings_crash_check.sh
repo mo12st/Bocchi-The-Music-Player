@@ -126,31 +126,34 @@ if dump_ui /tmp/ui_ap.xml; then
   fi
 fi
 
-# The icon row sits below the fold, and the settings page is one scrolling
-# Column, so every row on it composes the moment the page opens. Scroll to it
-# anyway and photograph it: the crash was in that row composing, and the tiles
-# on the glass are the proof that it composes.
-found=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  if xy=$(locate "App icon"); then found=$xy; break; fi
-  adb shell input swipe 540 1900 540 700 300 >/dev/null 2>&1
+# The icon row sits below the fold on the appearance page, and a drag on that
+# page did not move it: ten swipes left the tree byte-identical. The main
+# Settings page searches every category at once, so typing "icon" into its
+# field lays out the rows that answer, the icon row among them, near the top.
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+sleep 20
+adb exec-out screencap -p > shots/settings_page.png
+if alive; then log "  settings page: process alive"; else log "  settings page: PROCESS DEAD"; fi
+if xy=$(locate_edit); then
+  adb shell input tap $xy
   sleep 2
-done
-if [ -n "$found" ]; then
-  log "  App icon row on screen after $i scrolls, at $found"
-  # If the title came up near the bottom edge, lift it so the tiles under it
-  # are on the glass rather than half off it.
-  y=${found#* }
-  if [ "$y" -gt 1500 ]; then
-    adb shell input swipe 540 1900 540 1300 300 >/dev/null 2>&1
-    sleep 2
-  fi
+  adb shell input text "icon"
+  sleep 6
+  log "  typed icon into the settings search field"
 else
-  log "  App icon row not reachable by scrolling"
+  log "  no search field on the settings page"
 fi
-sleep 4
 adb exec-out screencap -p > shots/icon_row.png
-if alive; then log "  after the icon row: process alive"; else log "  after the icon row: PROCESS DEAD"; fi
+if alive; then log "  after the search: process alive"; else log "  after the search: PROCESS DEAD"; fi
+
+if ! locate "App icon" >/dev/null; then
+  for i in 1 2 3 4 5; do
+    adb shell input swipe 540 1900 540 700 800 >/dev/null 2>&1
+    sleep 2
+    locate "App icon" >/dev/null && break
+  done
+fi
 
 if dump_ui /tmp/ui_after.xml; then
   cp /tmp/ui_after.xml shots/ui_after.xml
