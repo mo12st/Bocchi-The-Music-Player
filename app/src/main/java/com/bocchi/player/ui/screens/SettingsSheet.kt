@@ -210,6 +210,8 @@ import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
 import com.bocchi.player.ui.theme.lookFor
+import com.bocchi.player.ui.theme.LocalLookDark
+import com.bocchi.player.ui.theme.surfacesFor
 import com.bocchi.player.data.settings.LyricsStyle
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -1350,6 +1352,7 @@ fun SettingsScreen(
             row(
                 appThemeTitle, "theme", "look", "classic", "paper", "glass", "poster",
                 "orb", "block", "round", "square", "surfaces", "corners", "type",
+                "instagram", "social", "feed", "stories", "gradient",
             ) {
                 AppThemePicker(title = appThemeTitle, selected = appTheme)
             }
@@ -2510,7 +2513,7 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.NIGHT, AppTheme.EMBER)
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.NIGHT, AppTheme.EMBER, AppTheme.INSTAGRAM)
 
 /**
  * The lyric style picker: one card per style, in the same idiom as the look
@@ -2696,6 +2699,7 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.CLASSIC -> R.string.app_theme_classic
         AppTheme.NIGHT -> R.string.app_theme_night
         AppTheme.EMBER -> R.string.app_theme_ember
+        AppTheme.INSTAGRAM -> R.string.app_theme_instagram
     },
 )
 
@@ -3996,6 +4000,9 @@ private fun AppThemePicker(title: String, selected: AppTheme) {
 private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
     val look = remember(theme) { lookFor(theme) }
     val scheme = MaterialTheme.colorScheme
+    // A look that answers for both modes shows the set this app is actually
+    // drawing, so the card is the page the user would get and not the other one.
+    val surfaces = look.surfacesFor(LocalLookDark.current)
     val cardRadius = look.cardRadius
     // The bars inside follow the card's own corners rather than carrying their
     // own, so a square look has nothing round inside it and a round one has
@@ -4016,7 +4023,7 @@ private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> U
                 // accent and its own corners: three of the four things a theme
                 // changes, all visible before it is chosen. The fourth, the
                 // player's backdrop, needs a song and cannot be shown here.
-                .background(look.surface ?: scheme.surface)
+                .background(surfaces?.background ?: look.surface ?: scheme.surface)
                 .border(
                     width = if (selected) 2.dp else 1.dp,
                     color = if (selected) (look.accent ?: scheme.primary) else scheme.outline.copy(alpha = 0.45f),
@@ -4054,7 +4061,17 @@ private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> U
                         .height(10.dp)
                         .fillMaxWidth(0.55f)
                         .clip(RoundedCornerShape(innerRadius))
-                        .background((look.accent ?: scheme.primary).copy(alpha = 0.85f)),
+                        .then(
+                            // A look whose accent is more than one colour shows the
+                            // gradient rather than one stop of it: this card is where
+                            // a new theme has to look unlike the palettes beside it.
+                            look.accentGradient?.let { stops ->
+                                Modifier.background(
+                                    Brush.horizontalGradient(stops),
+                                    RoundedCornerShape(innerRadius),
+                                )
+                            } ?: Modifier.background((look.accent ?: scheme.primary).copy(alpha = 0.85f)),
+                        ),
                 )
             }
         }

@@ -21,6 +21,26 @@ import com.bocchi.player.ui.theme.LocalSectionLabelCaps
  * colour theme can sit on any look.
  */
 
+/**
+ * The surfaces one look lays down in one mode.
+ *
+ * A look that answers for a single mode pins that mode ([ThemeLook.dark]) and
+ * needs nothing more than the flat fields below. A look that answers for both - a
+ * theme whose dark page is near-black and whose light page is white, the way a
+ * social app ships - names a set for each and leaves [ThemeLook.dark] null, so
+ * the phone's own setting decides which one is drawn. Without that, a look could
+ * only ever be a room with the lights fixed.
+ */
+class LookSurfaces(
+    val background: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val onBackground: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val outline: Color,
+)
+
 /** Everything a look decides, with null meaning "whatever the colour theme said". */
 class ThemeLook(
     val theme: AppTheme,
@@ -54,7 +74,21 @@ class ThemeLook(
     /** The backdrop behind the player. Part of the theme, not a second setting. */
     val playerTheme: PlayerTheme = PlayerTheme.DEFAULT,
     val shapes: Shapes = BocchiShapes,
+    /** Surfaces for light mode, when the look answers for both modes. */
+    val lightSurfaces: LookSurfaces? = null,
+    /** Surfaces for dark mode, when the look answers for both modes. */
+    val darkSurfaces: LookSurfaces? = null,
+    /**
+     * The accent as more than one colour, for a bar, a ring or a selected state.
+     * Null means the look has one accent and nothing to blend it with.
+     */
+    val accentGradient: List<Color>? = null,
+    /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
+    val tabLabels: Boolean? = null,
 )
+
+/** The surfaces this look lays down in [dark], or null when it does not answer for that mode. */
+fun ThemeLook.surfacesFor(dark: Boolean): LookSurfaces? = if (dark) darkSurfaces else lightSurfaces
 
 private val NightShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -62,6 +96,14 @@ private val NightShapes = Shapes(
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(10.dp),
     extraLarge = RoundedCornerShape(14.dp),
+)
+
+private val InstagramShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )
 
 private val EmberShapes = Shapes(
@@ -73,12 +115,18 @@ private val EmberShapes = Shapes(
 )
 
 /**
- * The three themes.
+ * The themes.
  *
  * Each one changes four things, and it has to change all four to be a theme
  * rather than a corner radius: the palette (page, card, text and accent), the
  * backdrop behind the player, the corner language, and the type. Classic is the
  * app as it already is, so nothing moves for anyone who does not choose.
+ *
+ * Instagram is the first that answers for both modes rather than pinning one, and
+ * the first to reach the bar: its glyphs stand without labels under them. It
+ * also carries a gradient, because one pink is not the identity it is imitating -
+ * the accent is the first stop of that gradient and the gradient is what a
+ * selected state or a progress line is drawn from.
  */
 fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
     // Classic: exactly what the colour theme asks for, and nothing more.
@@ -128,10 +176,43 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         playerTheme = PlayerTheme.LEGACY,
         shapes = EmberShapes,
     )
+
+    // Instagram: near-black page or white page, charcoal or soft neutral cards,
+    // one hairline, square-ish corners, sentence-case labels, and a bar of glyphs
+    // with no labels under them. The gradient is the accent, so nothing here is a
+    // second setting to keep in step with the first.
+    AppTheme.INSTAGRAM -> ThemeLook(
+        theme = AppTheme.INSTAGRAM,
+        lightSurfaces = InstagramLightSurfaces,
+        darkSurfaces = InstagramDarkSurfaces,
+        accent = Color(0xFFE1306C),
+        accentGradient = InstagramGradient,
+        cardRadius = 12.dp,
+        sectionLabelCaps = false,
+        headingScale = 1f,
+        headingWeight = FontWeight.W600,
+        headingTracking = -0.2f,
+        playerTheme = PlayerTheme.DEFAULT,
+        shapes = InstagramShapes,
+        tabLabels = false,
+    )
 }
 
-/** The colour theme's scheme with the look's surfaces laid over it. */
-fun lookScheme(base: ColorScheme, look: ThemeLook): ColorScheme {
+/** The colour theme's scheme with the look's surfaces laid over it, in [dark]. */
+fun lookScheme(base: ColorScheme, look: ThemeLook, dark: Boolean = false): ColorScheme {
+    // A look that answers for both modes is asked first: it has a page and a card
+    // for this one, and there is nothing for the flat fields to add.
+    look.surfacesFor(dark)?.let { mode ->
+        return base.copy(
+            background = mode.background,
+            surface = mode.surface,
+            surfaceVariant = mode.surfaceVariant,
+            onBackground = mode.onBackground,
+            onSurface = mode.onSurface,
+            onSurfaceVariant = mode.onSurfaceVariant,
+            outline = mode.outline,
+        )
+    }
     if (look.background == null) return base
     return base.copy(
         background = look.background,

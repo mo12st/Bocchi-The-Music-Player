@@ -1712,6 +1712,7 @@
     <string name="app_theme_classic">Classic</string>
     <string name="app_theme_night">Night</string>
     <string name="app_theme_ember">Ember</string>
+    <string name="app_theme_instagram">Instagram</string>
     <string name="plugin_progress">Progress plugin</string>
     <string name="plugin_progress_default">Default bar</string>
     <string name="plugin_nyan">Nyan Cat</string>
