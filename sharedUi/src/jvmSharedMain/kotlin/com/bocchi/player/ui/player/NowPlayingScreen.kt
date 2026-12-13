@@ -2717,6 +2717,7 @@ fun NowPlayingScreen(
                                     lines = lyrics.orEmpty(),
                                     subLines = lyricsTranslation.subLines,
                                     trackKey = song.videoId,
+                                    artworkUrl = remoteArt,
                                     playhead = lyricsPlayhead,
                                     looking = !lyricsUnavailable,
                                     isPlaying = isPlaying && position.advancing,

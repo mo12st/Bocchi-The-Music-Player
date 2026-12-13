@@ -610,6 +610,8 @@ internal fun adjustedLyricsSeekTarget(lineTimeMs: Long, offsetMs: Int): Long =
 internal fun CurrentLyricStrip(
     lines: List<LyricLine>,
     trackKey: String,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
     durationMs: Long,
@@ -658,6 +660,7 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
+                    artworkUrl = artworkUrl,
                     playhead = playhead,
                     isPlaying = isPlaying,
                     durationMs = durationMs,
@@ -2845,6 +2848,8 @@ private const val LYRIC_FADE_MAX_MS = 700f
 private fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
     durationMs: Long,
@@ -2852,6 +2857,11 @@ private fun CurrentLyricLine(
     modifier: Modifier = Modifier,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+    // The strip above the scrubber wears the same style as the panel: it is the
+    // line he reads most often, so a style that only reached the panel would
+    // look like a setting that half works.
+    val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
+    val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
@@ -3016,10 +3026,11 @@ private fun CurrentLyricLine(
                     dimAlpha = UNSUNG_ALPHA_STRIP,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    glowAlpha = if (itemIndex == index) glow else 0f,
+                    glowAlpha = if (itemIndex == index) glow * ink.glowScale else 0f,
                     glowLayerOutset = GLOW_ROOM,
                     feather = itemIndex == index,
                     rise = false,
+                    color = ink.ink,
                     modifier = fading,
                 )
             } else {
@@ -3028,7 +3039,7 @@ private fun CurrentLyricLine(
                     text = lineText,
                     style = voiceStyle(
                         stripStyle.copy(
-                            color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White
+                            color = if (itemInstrumental) ink.ink.copy(alpha = 0.5f) else ink.ink
                         ),
                         lineText,
                         alignEnd = false,
