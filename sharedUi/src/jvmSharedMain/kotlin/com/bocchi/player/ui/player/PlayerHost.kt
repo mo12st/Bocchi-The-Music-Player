@@ -13,6 +13,7 @@ import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.LastPlayerScreen
+import com.bocchi.player.data.settings.LyricsStyle
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.settings.SmartAnalysis
 import com.bocchi.player.data.settings.MixBlend
@@ -332,6 +333,8 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
+    /** How the lyrics panel sets the words: plain, the cover's colours, or the timed look. */
+    val lyricsStyle: StateFlow<LyricsStyle>
     val versionAlignmentInProgress: StateFlow<Boolean>
     /** The 8D mode in force: 0..4 are the modes, -1 is off. */
     val eightDMode: StateFlow<Int>

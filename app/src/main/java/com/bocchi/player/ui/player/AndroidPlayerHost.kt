@@ -117,6 +117,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val translationLanguage get() = AppSettings.translationLanguage
+        override val lyricsStyle get() = AppSettings.lyricsStyle
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
         override val eightDMode get() = AppSettings.eightDMode
 

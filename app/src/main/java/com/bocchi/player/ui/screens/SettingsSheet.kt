@@ -199,6 +199,7 @@ import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
 import com.bocchi.player.ui.theme.lookFor
+import com.bocchi.player.data.settings.LyricsStyle
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -283,6 +284,7 @@ fun SettingsScreen(
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
+    val lyricsStyle by AppSettings.lyricsStyle.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
@@ -1340,6 +1342,16 @@ fun SettingsScreen(
                 "orb", "block", "round", "square", "surfaces", "corners", "type",
             ) {
                 AppThemePicker(title = appThemeTitle, selected = appTheme)
+            }
+            // A separate axis from the look above: the look says how the app is
+            // drawn, this says how the song's words are set. Same idiom, its own
+            // row, and its own setting.
+            val lyricsStyleTitle = stringResource(R.string.lyrics_style)
+            row(
+                lyricsStyleTitle, "lyrics", "words", "karaoke", "sing", "along",
+                "colour", "color", "artwork", "cover", "timed", "style",
+            ) {
+                LyricsStylePicker(title = lyricsStyleTitle, selected = lyricsStyle)
             }
             // Three settings on top of the look. Each starts on "Theme", which
             // is whatever the look asks for, so nothing moves until one is
@@ -2509,6 +2521,119 @@ private val SHIPPED_THEMES = listOf(
     AppTheme.POSTER,
     AppTheme.ORB,
     AppTheme.BLOCK,
+)
+
+/**
+ * The lyric style picker: one card per style, in the same idiom as the look
+ * picker above it.
+ *
+ * Each card is three lines of a song rather than a name: what changes between
+ * these styles is how the words are lit, and a row of three words cannot show
+ * that any more than a row of six could show a corner radius. The card shows a
+ * line already sung, the line being sung, and the line still to come.
+ */
+@Composable
+private fun LyricsStylePicker(title: String, selected: LyricsStyle) {
+    SettingsRow(icon = SfIcons.Appearance, title = title, subtitle = selected.localizedLabel())
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LyricsStyle.entries.forEach { style ->
+            LyricsStylePreview(
+                style = style,
+                selected = style == selected,
+                onClick = { AppSettings.setLyricsStyle(style) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    // A cover's colour cannot be known before a song is playing, so the card
+    // that borrows one shows the colour the player would fall back to anyway.
+    val sung = when (style) {
+        LyricsStyle.PLAIN -> Color.White
+        LyricsStyle.ARTWORK -> scheme.primary
+        LyricsStyle.TIMED -> scheme.primary
+    }
+    val unsung = Color.White.copy(alpha = if (style == LyricsStyle.TIMED) 0.22f else 0.45f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(LOOK_PREVIEW_WIDTH)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
+                .clip(RoundedCornerShape(12.dp))
+                .background(scheme.surface)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                .padding(11.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column {
+                LyricPreviewBar(widthFraction = 0.9f, colour = unsung)
+                Spacer(Modifier.height(7.dp))
+                Box {
+                    if (style == LyricsStyle.TIMED) {
+                        // The bloom the timed style puts on the words it is
+                        // carrying, at the size it really is.
+                        Box(
+                            Modifier
+                                .height(12.dp)
+                                .fillMaxWidth(0.78f)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(sung.copy(alpha = 0.35f)),
+                        )
+                    }
+                    LyricPreviewBar(widthFraction = 0.78f, colour = sung, height = 7.dp)
+                }
+                Spacer(Modifier.height(7.dp))
+                LyricPreviewBar(widthFraction = 0.62f, colour = unsung)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = style.localizedLabel(),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W600),
+            color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+    }
+}
+
+@Composable
+private fun LyricPreviewBar(widthFraction: Float, colour: Color, height: Dp = 6.dp) {
+    Box(
+        Modifier
+            .height(height)
+            .fillMaxWidth(widthFraction)
+            .clip(RoundedCornerShape(4.dp))
+            .background(colour),
+    )
+}
+
+@Composable
+private fun LyricsStyle.localizedLabel(): String = stringResource(
+    when (this) {
+        LyricsStyle.PLAIN -> R.string.lyrics_style_plain
+        LyricsStyle.ARTWORK -> R.string.lyrics_style_artwork
+        LyricsStyle.TIMED -> R.string.lyrics_style_timed
+    },
 )
 
 /** How big one look's preview is. Wide enough that a 38dp corner and a 0dp corner read as different shapes at a glance. */

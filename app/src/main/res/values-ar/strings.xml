@@ -63,6 +63,10 @@
     <string name="retry">حاول تاني</string>
     <string name="shuffle">عشوائي</string>
     <string name="more">المزيد</string>
+    <string name="lyrics_style">شكل الكلمات</string>
+    <string name="lyrics_style_plain">عادي</string>
+    <string name="lyrics_style_artwork">ألوان الغلاف</string>
+    <string name="lyrics_style_timed">غنّي معاها</string>
     <string name="lyrics_offset">إزاحة الكلمات</string>
     <string name="automix_overview">نظرة على Automix</string>
     <string name="auto_quick_picks">اختيارات سريعة</string>

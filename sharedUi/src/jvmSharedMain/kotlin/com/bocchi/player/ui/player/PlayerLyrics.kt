@@ -1808,6 +1808,8 @@ internal fun LyricsPanel(
      */
     subLines: List<LyricLine>? = null,
     trackKey: String,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     /** Whether a lookup for this track is still in flight. */
     looking: Boolean,
@@ -1843,6 +1845,11 @@ internal fun LyricsPanel(
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
+    // How the words are set. Read once for the panel rather than per row: a
+    // hundred rows each collecting one setting would be a hundred collectors
+    // for a value that changes once in a while.
+    val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
+    val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // Only a song that actually names a second voice is laid out as one. A
@@ -2475,6 +2482,7 @@ internal fun LyricsPanel(
                         picking = picking,
                         glowAlpha = glow,
                         room = GLOW_ROOM,
+                        ink = ink,
                         alignEnd = alignEnd,
                         laneLocked = duet,
                         modifier = Modifier.fillMaxWidth(),
@@ -2615,6 +2623,8 @@ private fun PanelVoice(
      * movement competes with the line being read and makes the row look busy.
      */
     rise: Boolean = true,
+    /** How this row's words are painted; see [LyricsInk]. */
+    ink: LyricsInk = LyricsInk.Plain,
     modifier: Modifier = Modifier,
 ) {
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
@@ -2634,7 +2644,7 @@ private fun PanelVoice(
         // popped up to meet the rest of it in a single frame. Animating the
         // tail instead lets a finished line close up as it dims away.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else ink.unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2643,14 +2653,14 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
             feather = isActive,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = ink.ink,
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2658,7 +2668,7 @@ private fun PanelVoice(
         // browsing or picking; only the unfocused-row blur is removed there.
         // Non-active lines get the same dim tail as when not browsing.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else ink.unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2667,14 +2677,14 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
             feather = isActive,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = ink.ink,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -2687,14 +2697,14 @@ private fun PanelVoice(
         // yet" looks like, or changing provider changes the panel rather than
         // the words. Lyrics with no timing at all are all "now", and stay lit.
         val lit by animateFloatAsState(
-            targetValue = if (!synced || sung || isActive) 1f else UNSUNG_ALPHA,
+            targetValue = if (!synced || sung || isActive) 1f else ink.unsungAlpha,
             label = "lyricLit",
         )
         var layout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
         Text(
             text = line.text,
             style = lyricStyle,
-            color = Color.White.copy(alpha = lit),
+            color = ink.ink.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )
