@@ -1,0 +1,53 @@
+name: Settings crash check
+# Installs a built APK on an emulator and opens the Settings surface, because
+# the 1.0.25 crash was in a row nothing composes at test time.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Actions run id to take the signed x86_64 split from"
+        required: true
+      api_level:
+        description: "Emulator API level"
+        required: false
+        default: "29"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Take the signed x86_64 split from the build run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -e
+          ART=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" \
+            | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='bocchi-prod-release-signed'][0])")
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$ART/zip" -o rel.zip
+          unzip -o -q rel.zip -d rel
+          ls -l rel
+      - name: Open Settings on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash ci/settings_crash_check.sh rel/app-prod-x86_64-release.apk ${{ inputs.api_level }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-crash-check
+          path: shots/
