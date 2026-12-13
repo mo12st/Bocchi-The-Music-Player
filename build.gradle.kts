@@ -53,7 +53,7 @@ buildscript {
 // above 624 is what makes a build from here install over it, and the run number
 // keeps the code rising after that.
 extra["bocchiVersionCode"] = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-extra["bocchiVersionName"] = "1.0.25"
+extra["bocchiVersionName"] = "1.0.26"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
