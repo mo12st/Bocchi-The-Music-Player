@@ -169,7 +169,7 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">سجّل دخول عشان تحمّل قوائمك. التشغيل بيتم من YouTube Music.</string>
     <string name="spotify_sign_in">سجّل دخول بـ Spotify</string>
-    <string name="spotify_use_spdc_token">استخدم توكن sp_dc</string>
+    <string name="spotify_use_spdc_token">استعمل توكن sp_dc</string>
     <string name="spotify_disconnect">افصل</string>
     <string name="spotify_empty_playlists">مفيش قوائم تشغيل في الحساب ده</string>
     <string name="spotify_empty_tracks">القائمة دي مفيهاش أغاني</string>
@@ -207,8 +207,8 @@
     <string name="sign_in_youtube_music">سجّل دخول YouTube Music</string>
     <string name="choose_a_channel">اختار قناة</string>
     <string name="channel_session_unavailable">مفيش جلسة في الصفحة دي لسه، افتح YouTube Music الأول</string>
-    <string name="channel_switch_instructions">بدّل من الصورة الشخصية، وبعدين دوس استخدم القناة دي</string>
-    <string name="use_this_channel">استخدم القناة دي</string>
+    <string name="channel_switch_instructions">بدّل من الصورة الشخصية، وبعدين دوس استعمل القناة دي</string>
+    <string name="use_this_channel">استعمل القناة دي</string>
     <string name="sign_in_discord">سجّل دخول Discord</string>
     <string name="personalized_recommendations">خد اقتراحات مخصوصة ليك</string>
     <string name="play_next">شغّل بعدها</string>
@@ -356,7 +356,7 @@
     <string name="equalizer_bitstream_footer">الإيكوالايزر بيشتغل على الصوت المفكوك. الأغنية دي بتعدّي كـ bitstream عشان جهازك يفكها، فمفيش عينات هنا نفلترها.</string>
     <string name="system_equalizer">إيكوالايزر النظام</string>
     <string name="system_equalizer_subtitle">اللوحة الخاصة بجهازك</string>
-    <string name="system_equalizer_footer">بيشتغل بعد إيكوالايزر بوتشي، على جلسة الصوت كلها. لو استخدمت الاتنين هيتطبقوا مع بعض.</string>
+    <string name="system_equalizer_footer">بيشتغل بعد إيكوالايزر بوتشي، على جلسة الصوت كلها. لو شغّلت الاتنين، هيشتغلوا مع بعض.</string>
     <string name="eq_preset_flat">مسطّح</string>
     <string name="eq_preset_acoustic">أكوستيك</string>
     <string name="eq_preset_bass_boost">تعزيز الباس</string>
@@ -461,10 +461,10 @@
     <string name="beta">تجريبي</string>
     <string name="refresh_rate">معدل التحديث</string>
     <string name="high_performance_before_enabling">قبل التفعيل</string>
-    <string name="high_performance_battery_warning">الأول اظبط استخدام البطارية لبوتشي على غير مقيّد. معدلات التحديث الأعلى بتستهلك بطارية ومعالج وجرافيك أكتر، وممكن تسخّن جهازك.</string>
+    <string name="high_performance_battery_warning">الأول خلي بطارية بوتشي مسموح لها تشتغل من غير قيود. معدلات التحديث الأعلى بتاكل بطارية ومعالج وجرافيك أكتر، وممكن تسخّن جهازك.</string>
     <string name="open_battery_settings">افتح إعدادات البطارية</string>
     <string name="enable_high_performance_title">تفعّل وضع الأداء العالي؟</string>
-    <string name="enable_high_performance_confirmation">فعّله بس لو استخدام البطارية لبوتشي متظبط على غير مقيّد. أندرويد لسه ممكن يحدّ من معدل التحديث لو الجهاز سخن أو البطارية واطية.</string>
+    <string name="enable_high_performance_confirmation">فعّله بس لو بطارية بوتشي مسموح لها تشتغل من غير قيود. أندرويد لسه ممكن يحدّ من معدل التحديث لو الجهاز سخن أو البطارية واطية.</string>
     <string name="enable">فعّل</string>
     <string name="not_yet">مش دلوقتي</string>
     <string name="activity">النشاط</string>
@@ -511,7 +511,7 @@
     <string name="discord_token">توكن Discord</string>
     <string name="discord_token_description">الصق توكن حساب Discord بتاعك. بيفضل مشفّر على الجهاز ده وبيتبعت لـ Discord بس.</string>
     <string name="discord_token_rejected">Discord رفض التوكن ده.</string>
-    <string name="discord_token_warning">Discord مش بيوفّر API يخلّي التطبيقات تظبط حضورك، فالميزة دي بتسجّل دخول بحسابك وتستخدم بروتوكول Discord. التوكن بيفضل مشفّر على الجهاز ده وبيتبعت لـ Discord بس. وهو بيدّي وصول لحسابك كله، وأتمتة الحسابات بتخالف شروط Discord. استخدمها بس لو قابل المخاطرة دي.</string>
+    <string name="discord_token_warning">Discord مش بيوفّر API يخلّي التطبيقات تظبط حضورك، فالميزة دي بتسجّل دخول بحسابك وتستخدم بروتوكول Discord. التوكن بيفضل مشفّر على الجهاز ده وبيتبعت لـ Discord بس. وهو بيدّي وصول لحسابك كله، وأتمتة الحسابات بتخالف شروط Discord. استعملها بس لو قابل المخاطرة دي.</string>
     <string name="dislike">مش عاجبني</string>
     <string name="done">تم</string>
     <string name="download">نزّل</string>
@@ -520,7 +520,7 @@
     <string name="drag_to_reorder">اسحب عشان تغيّر الترتيب</string>
     <string name="enabled">متفعّل</string>
     <string name="enter_token_instead">اكتب توكن بدل كده</string>
-    <string name="enter_token_instead_subtitle">استخدمها لو صفحة تسجيل الدخول مابتفتحش</string>
+    <string name="enter_token_instead_subtitle">استعملها لو صفحة تسجيل الدخول مابتفتحش</string>
     <string name="enter_token_to_enable">اكتب توكن عشان تفعّل</string>
     <string name="first_button">الزرار الأول</string>
     <string name="got_it">تمام</string>
@@ -727,7 +727,7 @@
     <string name="addon_url_description">الصق رابط الإضافة، سواء الجذر أو manifest.json. بوتشي بيقرا اللي تقدر تبحث فيه وتبثه، وبعدين بيطلب منها الأغاني عن طريق HTTP عادي.</string>
     <string name="monthly_listeners">%1$s مستمع شهرياً</string>
     <string name="name">الاسم</string>
-    <string name="no_playlists_yet">مفيش قوائم تشغيل لسه. استخدم الصف اللي فوق عشان تعمل واحدة.</string>
+    <string name="no_playlists_yet">مفيش قوائم تشغيل لسه. استعمل الصف اللي فوق عشان تعمل واحدة.</string>
     <string name="no_tracks_here">مفيش أغاني هنا</string>
     <string name="not_connected">مش متصل</string>
     <string name="one_hour">ساعة</string>
@@ -1065,8 +1065,8 @@
     <string name="default_youtube_profile">البروفايل الافتراضي في YouTube Music</string>
     <string name="account_profiles_help">حساب جوجل ممكن يبقى فيه بروفايل شخصي وبروفايلات براند. كل واحد ليه مكتبته وإعجاباته وسجله.</string>
     <string name="choose_profile">اختار بروفايل</string>
-    <string name="use_this_profile">استخدم البروفايل ده</string>
-    <string name="switch_profile_hint">بدّل من الصورة الشخصية، وبعدين استخدم البروفايل ده.</string>
+    <string name="use_this_profile">استعمل البروفايل ده</string>
+    <string name="switch_profile_hint">بدّل من الصورة الشخصية، وبعدين استعمل البروفايل ده.</string>
     <string name="profile_unavailable">مفيش بروفايل مسجّل دخول متاح في الصفحة دي لسه.</string>
     <string name="listen_together">اسمعوا مع بعض</string>
     <string name="listen_together_subtitle">شارك كود واسمعوا نفس الموسيقى في نفس الوقت</string>
@@ -1078,7 +1078,7 @@
     <string name="listen_together_server_offline">مش قادر أوصله دلوقتي</string>
     <string name="listen_together_server_checking">بيتأكد…</string>
     <string name="listen_together_server_unknown">دوس عشان تتأكد</string>
-    <string name="listen_together_custom_server">استخدم سيرفر بتاعك</string>
+    <string name="listen_together_custom_server">استعمل سيرفر بتاعك</string>
     <string name="listen_together_custom_server_footer">سيبه فاضي عشان تستخدم السيرفر الافتراضي. لو بتشغّل نسختك، لازم كل اللي في الجلسة يتوجّهوا لنفس السيرفر.</string>
     <string name="listen_together_using_default">بيستخدم السيرفر الافتراضي</string>
     <string name="listen_together_remove_server">شيل السيرفر</string>
@@ -1152,7 +1152,7 @@
     <string name="listen_together_official_server_dialog_title">ترجع للسيرفر الرسمي؟</string>
     <string name="listen_together_official_server_dialog_message">الجلسة دي مستضافة على سيرفر بوتشي الرسمي.\n\nعايز ترجع للسيرفر الرسمي وتدخل الجلسة %1$s؟</string>
     <string name="listen_together_switch_failed_stayed_in_party">مقدرتش أخش الجلسة: %1$s. فاضل في الجلسة %2$s.</string>
-    <string name="listen_together_switch_failed">مقدرتش أدخل الجلسة: %1$s.</string>
+    <string name="listen_together_switch_failed">مقدرتش أخش الجلسة: %1$s.</string>
     <string name="listen_together_ping">%1$d مللي ثانية</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">رابط السيرفر غلط. اكتب عنوان صحيح (مثلاً https://your-server.com)</string>
@@ -1190,7 +1190,7 @@
     <string name="bit_perfect_mode_usb_android_subtitle">أندرويد 14 بيفتح الـ DAC بمعدل وعمق بت كل أغنية، من غير دمج أو إعادة أخذ عينات.</string>
     <string name="bit_perfect_requires_android_14">محتاج أندرويد 14 أو أحدث</string>
     <string name="bit_perfect_mode_dap_exclusive">DAC مدمج (AAudio حصري)</string>
-    <string name="bit_perfect_mode_dap_exclusive_subtitle">لمشغّلات الموسيقى اللي فيها DAC خاص. بيفتح خرج السماعة أو الخط بشكل حصري بمعدل كل أغنية. مش كل جهاز بيدّي الوضع الحصري.</string>
+    <string name="bit_perfect_mode_dap_exclusive_subtitle">لمشغّلات الموسيقى اللي فيها DAC. بيفتح مخرج السماعة أو الخط حصري لمشغّل واحد، بمعدل كل أغنية. ومش كل جهاز بيدّي الوضع الحصري.</string>
     <string name="bit_perfect_requires_android_8_1">محتاج أندرويد 8.1 أو أحدث</string>
     <string name="bit_perfect_mode_usb_direct">USB DAC (درايفر مباشر)</string>
     <string name="bit_perfect_mode_usb_direct_subtitle">بوتشي بيشغّل الـ DAC بنفسه، على أي إصدار أندرويد، وبيظبط صوته على الـ DAC. بيطلب إذن USB. ممكن يبقى أعلى بكتير من الخرج العادي.</string>
@@ -1199,7 +1199,7 @@
     <string name="usb_allow_fixed_volume">خلي الـ DAC يشتغل من غير تحكم في الصوت</string>
     <string name="usb_allow_fixed_volume_subtitle">غير كده الـ DAC ده بيشتغل بالخرج العادي</string>
     <string name="usb_allow_fixed_volume_confirm_title">تشغّل بأقصى مستوى؟</string>
-    <string name="usb_allow_fixed_volume_confirm_message">بوتشي مش قادر يظبط صوت النوع ده من الـ DAC، فبيشتغل بأقصى مستوى وزرار الـ DAC نفسه، لو فيه، هو اللي بيتحكم. ممكن يبقى عالي بشكل خطر مع السماعات الحساسة.</string>
+    <string name="usb_allow_fixed_volume_confirm_message">بوتشي مش قادر يظبط صوت النوع ده من الـ DAC، فبيشتغل بأقصى مستوى وزرار الـ DAC نفسه، لو فيه، هو اللي بيتحكم. وممكن يطلع عالي لدرجة خطيرة مع السماعات الحساسة.</string>
     <string name="convert_for_limited_dac">حوّل للـ DAC الأضعف</string>
     <string name="convert_for_limited_dac_subtitle">بيحوّل الأغاني اللي فوق حد الـ DAC لأعلى صيغة بيدعمها. الأغاني ممكن تتأخر تبدأ ومش هتبقى bit-perfect للأصل.</string>
     <string name="bit_perfect_confirm_title">تفعّل خرج bit-perfect؟</string>
@@ -1267,8 +1267,8 @@
     <string name="card_views_format">%1$s مشاهدة</string>
     <string name="card_plays_format">%1$s تشغيل</string>
     <string name="card_songs_format">%1$s أغنية</string>
-    <string name="source_needs_lossless_output">محتاج خرج Lossless · استخدم جهاز بيدعمه</string>
-    <string name="source_needs_lossless_bt_codec">محتاج خرج Lossless · البلوتوث على %1$s؛ استخدم جهاز بيدعم Lossless</string>
+    <string name="source_needs_lossless_output">محتاج خرج Lossless · استعمل جهاز بيدعمه</string>
+    <string name="source_needs_lossless_bt_codec">محتاج خرج Lossless · البلوتوث على %1$s؛ استعمل جهاز بيدعم Lossless</string>
     <string name="source_needs_lossless_bt_unknown">محتاج خرج Lossless · مش عارف كوديك البلوتوث المستخدم</string>
     <string name="source_downloads_on">التنزيل مسموح</string>
     <string name="source_downloads_off">بث بس</string>
@@ -1603,7 +1603,7 @@
     <string name="source_msg_no_module_index">مقدرناش نوصل لفهرس الموديولات</string>
     <string name="source_msg_no_manifest">مفيش ملف تعريف · البحث شغال</string>
     <string name="source_msg_failed">فشل</string>
-    <string name="source_msg_needs_lossless_output">الإضافة دي بتشتغل بمخرج صوت بدون فقدان بس، استخدم جهاز بيدعمه</string>
+    <string name="source_msg_needs_lossless_output">الإضافة دي بتشتغل بمخرج صوت بدون فقدان بس، فاستعمل جهاز بيدعمه</string>
     <string name="source_msg_no_addon">مقدرناش نوصل للإضافة</string>
     <string name="download_recovery_channel_name">استكمال التحميل</string>
     <string name="download_recovery_channel_description">بنكمّل التحميلات اللي وقفت بسبب إعادة التشغيل</string>
@@ -1687,7 +1687,7 @@
     <string name="update_downloading">بيتنزّل… %1$d%%</string>
     <string name="update_hint">بينزّل ملف APK ويتأكد من SHA-256. بعدها أندرويد هيظهر شاشة التثبيت بتاعته، وبوتشي محتاج إذن «تثبيت التطبيقات غير المعروفة» مرة واحدة.</string>
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
-    <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
+    <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. دوس عشان تفتح صفحة الإصدار.</string>
     <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
     <string name="art_shape">شكل الغلاف</string>
     <string name="art_shape_square">مربع</string>
@@ -1743,11 +1743,11 @@
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>
     <string name="plugin_nyan">نيان كات</string>
-    <string name="plugin_progress_note">الإضافات جزء من التطبيق نفسه، فلا يُنزَّل أي كود من خارجه ولا يعمل. ويظل الوقتان الظاهر والمنقضي أسفل الشريط في كل الحالات.</string>
+    <string name="plugin_progress_note">الإضافات جزء من التطبيق نفسه، مفيش أي كود بيتنزّل من برّاه ولا بيشتغل. والوقتين الظاهر والمنقضي بيفضلوا تحت الشريط في كل الحالات.</string>
     <string name="plugins_page_title">الإضافات</string>
     <string name="plugins_intro">كل الإضافات اللي هنا جزء من الإصدار ده. مفيش حاجة بتتنزّل، ومفيش أي كود من برّه التطبيق بيشتغل.</string>
     <string name="plugins_progress_header">شريط التقدّم</string>
-    <string name="plugins_one_at_a_time">إضافة واحدة لكل مكان: تشغيل إضافة يُوقف الأخريات في المكان نفسه.</string>
+    <string name="plugins_one_at_a_time">إضافة واحدة بس في كل مكان: لما تشغّل إضافة، الباقي في نفس المكان بيقف.</string>
     <string name="plugins_none_note">لو مفيش إضافة شغالة، بيرجع شريط التطبيق نفسه.</string>
     <string name="plugins_default_desc">شريط التطبيق نفسه، بدون أي إضافة عليه.</string>
     <string name="plugins_default_note">يرسم صف التقدّم، ولا يفعل شيئًا آخر.</string>
@@ -1756,7 +1756,7 @@
     <string name="plugin_spectrum_desc">أعمدة رفيعة تسير على الشريط، أطولها عند مؤشّر التشغيل.</string>
     <string name="plugin_tape">شريط كاسيت</string>
     <string name="plugin_tape_desc">بكرتان تدوران أثناء التشغيل، والشريط بينهما هو التقدّم.</string>
-    <string name="plugins_store_intro">الإضافات تأتي مع تحديثات التطبيق: لا يُنزَّل شيء، ولا يعمل أي كود من خارج التطبيق.</string>
+    <string name="plugins_store_intro">الإضافات بتيجي مع تحديثات التطبيق: مفيش حاجة بتتنزّل، ومفيش كود من برّه التطبيق بيشتغل.</string>
     <string name="plugins_backdrop_header">خلفية المشغّل</string>
     <string name="plugins_backdrop_default">بدون إضافة خلفية</string>
     <string name="plugins_backdrop_default_desc">خلفية المشغّل الخاصة بالتطبيق، بدون أي إضافة عليها.</string>
