@@ -1590,4 +1590,6 @@
     <string name="replay_year_summary_minutes">收聽分鐘數</string>
     <string name="replay_year_mute">將故事靜音</string>
     <string name="replay_year_unmute">取消故事靜音</string>
+    <string name="app_theme_orb">球體</string>
+    <string name="app_theme_block">方塊</string>
 </resources>

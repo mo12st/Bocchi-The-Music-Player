@@ -1864,4 +1864,6 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
+    <string name="app_theme_orb">ออร์บ</string>
+    <string name="app_theme_block">บล็อก</string>
 </resources>
