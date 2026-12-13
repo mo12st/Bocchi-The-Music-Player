@@ -1,10 +1,9 @@
-package com.bocchi.player
+package com.bocchi.player.data.lyrics
 
-import com.bocchi.player.data.lyrics.PoemRhyme
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * The rhyme check behind the Jahili style. It has one job - keep a paragraph of
