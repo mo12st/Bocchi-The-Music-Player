@@ -2,11 +2,15 @@ name: Settings crash check
 # Installs a built APK on an emulator and opens the Settings surface, because
 # the 1.0.25 crash was in a row nothing composes at test time.
 on:
+  # workflow_dispatch only works once the file is on the default branch, and
+  # this check is deliberately not on main, so the push trigger is how it runs.
+  push:
+    branches: [ci/settings-crash-check]
   workflow_dispatch:
     inputs:
       run_id:
         description: "Actions run id to take the signed x86_64 split from"
-        required: true
+        required: false
       api_level:
         description: "Emulator API level"
         required: false
@@ -27,7 +31,7 @@ jobs:
       - name: Take the signed x86_64 split from the build run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ inputs.run_id || '49135465935' }}
         run: |
           set -e
           ART=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
@@ -40,12 +44,12 @@ jobs:
       - name: Open Settings on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ inputs.api_level }}
+          api-level: ${{ inputs.api_level || '29' }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: bash ci/settings_crash_check.sh rel/app-prod-x86_64-release.apk ${{ inputs.api_level }}
+          script: bash ci/settings_crash_check.sh rel/app-prod-x86_64-release.apk ${{ inputs.api_level || '29' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
