@@ -3352,7 +3352,11 @@ internal fun rememberLyricsTranslation(
     // never disagree about what it says.
     // What the text on screen is, named honestly. A styled destination whose
     // styled answer has not arrived is showing the plain one, and says so.
-    val plainStandIn = translationLanguage.equals(LyricsTranslation.MASRI_CODE, ignoreCase = true) &&
+    val standInIsJahili = translationLanguage.equals(LyricsTranslation.JAHILI_CODE, ignoreCase = true)
+    val plainStandIn = (
+        translationLanguage.equals(LyricsTranslation.MASRI_CODE, ignoreCase = true) ||
+            standInIsJahili
+        ) &&
         translationState is LyricsTranslationUiState.Ready &&
         !styledOnScreen
     val shownLanguageName = if (plainStandIn) {
@@ -3368,7 +3372,13 @@ internal fun rememberLyricsTranslation(
         // which register the text in front of him actually is.
         (translationState as? LyricsTranslationUiState.Ready)?.arriving == true ->
             if (plainStandIn) {
-                stringResource(Res.string.lyrics_egyptian_still_coming)
+                stringResource(
+                    if (standInIsJahili) {
+                        Res.string.lyrics_jahili_still_coming
+                    } else {
+                        Res.string.lyrics_egyptian_still_coming
+                    },
+                )
             } else {
                 stringResource(Res.string.translating_lyrics_to, translationLanguageName)
             }
