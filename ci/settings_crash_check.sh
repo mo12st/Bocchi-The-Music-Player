@@ -66,21 +66,79 @@ PYPY
   adb shell input tap $xy
 }
 
-# The icon row: tap it if it is on this page, then look for the eight tiles.
-if tap_label "App icon"; then
-  log "  tapped the App icon row"
-  sleep 6
-  adb exec-out screencap -p > shots/icon_row.png
+# The icon row sits below the fold on the appearance page, and the settings
+# page is one scrolling Column, so every row on it composes the moment the page
+# opens. Scroll to it anyway and photograph it: "it composed" is what the crash
+# was about, and the tiles on the glass are the proof of that.
+find_label() {  # $1 = label; prints centre xy, exit 1 if absent
+  dump_ui /tmp/ui.xml || return 1
+  python3 - "$1" <<'PYPY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node[^>]*>', xml):
+    node = m.group(0)
+    vals = []
+    for attr in ('text', 'content-desc'):
+        v = re.search(attr + r'="([^"]*)"', node)
+        if v:
+            vals.append(v.group(1).strip())
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    if want in vals:
+        x1, y1, x2, y2 = map(int, b.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PYPY
+}
+
+found=""
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  if xy=$(find_label "App icon"); then found=$xy; break; fi
+  adb shell input swipe 540 1900 540 700 300 >/dev/null 2>&1
+  sleep 2
+done
+if [ -n "$found" ]; then
+  log "  App icon row on screen after $i scrolls, at $found"
+  # If the title came up near the bottom edge, lift it so the tiles under it
+  # are on the glass rather than half off it.
+  y=${found#* }
+  if [ "$y" -gt 1500 ]; then
+    adb shell input swipe 540 1900 540 1300 300 >/dev/null 2>&1
+    sleep 2
+  fi
 else
-  log "  no App icon row on the appearance page, staying on it"
+  log "  App icon row not reachable by scrolling"
 fi
+sleep 4
+adb exec-out screencap -p > shots/icon_row.png
 if alive; then log "  after the icon row: process alive"; else log "  after the icon row: PROCESS DEAD"; fi
 
 if dump_ui /tmp/ui_after.xml; then
   cp /tmp/ui_after.xml shots/ui_after.xml
-  for want in "Christmas" "Nyan Cat" "Coral"; do
-    if grep -q "text=\"$want\"" shots/ui_after.xml; then log "  tile present: $want"; else log "  tile NOT on screen: $want"; fi
-  done
+  python3 - >> "$OUT" <<'PYPY'
+import re
+xml = open('shots/ui_after.xml', encoding='utf-8', errors='replace').read()
+descs, texts = [], []
+for m in re.finditer(r'<node[^>]*>', xml):
+    node = m.group(0)
+    d = re.search(r'content-desc="([^"]*)"', node)
+    t = re.search(r'text="([^"]*)"', node)
+    if d and d.group(1).strip():
+        descs.append(d.group(1).strip())
+    if t and t.group(1).strip():
+        texts.append(t.group(1).strip())
+tiles = ["Coral", "Violet", "Cyan", "Green", "Ink", "Light", "Christmas", "Nyan Cat"]
+present = [t for t in tiles if t in descs]
+print("  tiles on screen: %d of 8 -> %s" % (len(present), ", ".join(present) if present else "none"))
+missing = [t for t in tiles if t not in descs]
+if missing:
+    print("  tiles missing: %s" % ", ".join(missing))
+print("  icon row title on screen: %s" % ("App icon" in texts))
+print("  icon row note on screen: %s" % any(t.startswith("Changing this changes the icon") for t in texts))
+print("  all tile-like content-descs: %s" % ", ".join(descs))
+PYPY
 fi
 
 adb logcat -d > shots/logcat.txt
