@@ -314,11 +314,34 @@ if dump_ui /tmp/ui_perm.xml && grep -q "Allow access" /tmp/ui_perm.xml; then
   adb exec-out screencap -p > shots/00b_after_permission.png
 fi
 
-# ---- the word-timed track, and the disc ------------------------------------
+# ---- the theme shots, with the preference written directly ------------------
+#
+# The disc is one control on one page; a check that can only reach a theme
+# through it turns a missing control into five missing verdicts. The theme is a
+# stored value, so write the store the app reads (bocchi_settings.xml,
+# lyrics_style = the enum name) and relaunch. The disc is photographed on its
+# own, below, and whether it is there is recorded rather than worked around.
+set_theme() {  # $1 = enum name
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  cat > /tmp/prefs.xml <<XML
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="onboarding_complete" value="true" />
+    <string name="lyrics_style">$1</string>
+</map>
+XML
+  adb push /tmp/prefs.xml /data/local/tmp/prefs.xml >/dev/null 2>&1 || return 1
+  adb shell "cat /data/local/tmp/prefs.xml > /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1 || return 1
+  local uid
+  uid=$(adb shell "stat -c %u /data/data/$P" | tr -d '\r')
+  adb shell "chown -R $uid:$uid /data/data/$P/shared_prefs" >/dev/null 2>&1 || true
+  adb shell "chmod 660 /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1 || true
+  return 0
+}
 
+# The disc, on its own: is it among the controls at all?
 lyrics_of "Word Timing" || log "  could not reach the lyrics screen for Word Timing"
 adb exec-out screencap -p > shots/01_lyrics_word.png
-
 if tap_text "Lyric theme"; then
   sleep 3
   adb exec-out screencap -p > shots/02_theme_menu.png
@@ -331,30 +354,51 @@ if tap_text "Lyric theme"; then
       fi
     done
   fi
-  # Picking from the open menu closes it.
-  tap_text "Classic" >/dev/null 2>&1 || adb shell input keyevent 4 >/dev/null 2>&1
-  sleep 3
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 2
 else
-  log "  no lyric-theme disc on the lyrics screen"
+  log "  DISC NOT FOUND: the controls were up and the theme disc was not among them"
 fi
 
-for theme in Classic Neon Ember Ink Aurora; do
+for theme in CLASSIC NEON EMBER INK AURORA; do
   lower=$(echo "$theme" | tr 'A-Z' 'a-z')
-  pick_theme "$theme" || continue
+  set_theme "$theme" || { log "  could not write the $theme preference"; continue; }
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 8
+  if ! lyrics_of "Word Timing"; then
+    log "  $theme: could not reach the lyrics panel"
+    adb exec-out screencap -p > "shots/theme_${lower}_unreached.png"
+    continue
+  fi
   shoot_mid_line "shots/theme_${lower}.png" 8000 3000 5500
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  sleep 2
+  set_theme "$theme"
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 6
 done
 
 # ---- the Arabic line, and a file with no word timings ----------------------
 
+if set_theme NEON; then
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 8
+fi
 if lyrics_of "Arabic Line"; then
-  pick_theme "Neon" || true
   shoot_mid_line shots/03_arabic_neon.png 30000 7000 22000
 else
   log "  could not reach the lyrics screen for Arabic Line"
 fi
 
+if set_theme NEON; then
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 8
+fi
 if lyrics_of "Line Timing"; then
-  pick_theme "Neon" || true
   shoot_mid_line shots/04_line_bar_neon.png 8000 3000 5500
 else
   log "  could not reach the lyrics screen for Line Timing"
