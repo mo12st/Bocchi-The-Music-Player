@@ -28,6 +28,13 @@ made every second string look formal.
 
 Exit status is always 0. If a number here should fail a build, that rule
 belongs in ci/arabic_audit.py and nowhere else.
+
+One marker hit is known and deliberate, so a reader of the output does not
+have to re-litigate it: wear_os_step_developer carries حول because that is the
+Pixel Watch's own Arabic name for the About menu, inside a path the user has to
+follow on the watch. Renaming it would send him to a menu that does not exist.
+A word list cannot tell a preposition from a proper noun, and the honest fix is
+this paragraph, not the string.
 """
 import re, sys, xml.etree.ElementTree as ET, collections, json
 
