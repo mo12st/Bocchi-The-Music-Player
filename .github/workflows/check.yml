@@ -66,9 +66,16 @@ jobs:
           name: bocchi-dev-debug
           path: app/build/outputs/apk/dev/debug/*.apk
 
+      # Always, not only on failure: a suite's count that appears only when
+      # something breaks is a number carried from memory, and a suite that
+      # quietly stops running looks identical to one that passes. All three
+      # test tasks report here, so the artifact is the step's real numbers.
       - name: Upload test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            tv/build/reports/tests/
+            shared/build/reports/tests/
