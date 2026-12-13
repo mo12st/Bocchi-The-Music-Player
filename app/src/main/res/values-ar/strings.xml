@@ -1730,10 +1730,10 @@
     <string name="app_theme">الطابع</string>
     <string name="app_theme_classic">كلاسيكي</string>
     <string name="app_theme_paper">ورقي</string>
-    <string name="app_theme_glass">زجاج داكن</string>
+    <string name="app_theme_glass">زجاج غامق</string>
     <string name="app_theme_orb">دائري</string>
     <string name="app_theme_block">مربّع</string>
-    <string name="app_theme_poster">ملصق</string>
+    <string name="app_theme_poster">بوستر</string>
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>
     <string name="plugin_nyan">نيان كات</string>
