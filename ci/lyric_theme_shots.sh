@@ -31,6 +31,11 @@ if ! adb install -r "$APK" 2>&1 | tee -a "$OUT" | grep -qi success; then
   exit 1
 fi
 log "  installed"
+# API 29 predates READ_MEDIA_AUDIO: the grant that matters here is the storage
+# one, and without it Home only ever draws its "Allow access to your music"
+# card and the fixtures are never listed. Grant both, then press the card's own
+# button in case the grant alone is not enough for the app's own check.
+adb shell pm grant $P android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb shell pm grant $P android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
@@ -249,6 +254,17 @@ adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
 wait_for_app || true
 sleep 10
 adb exec-out screencap -p > shots/00_home.png
+
+# The library card, if the app still wants the permission pressed.
+if dump_ui /tmp/ui_perm.xml && grep -q "Allow access" /tmp/ui_perm.xml; then
+  tap_text "Allow access" >/dev/null 2>&1 || true
+  sleep 3
+  for t in "Allow" "While using the app" "OK"; do
+    tap_text "$t" >/dev/null 2>&1 && { log "  granted the music permission from the system dialog"; break; }
+  done
+  sleep 5
+  adb exec-out screencap -p > shots/00b_after_permission.png
+fi
 
 # ---- the word-timed track, and the disc ------------------------------------
 
