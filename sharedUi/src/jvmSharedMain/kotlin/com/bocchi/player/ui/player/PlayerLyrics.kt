@@ -92,10 +92,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -337,8 +335,9 @@ private const val SUB_LYRIC_CLOSE_MS = 260
  */
 private val WIPE_FEATHER = 30.dp
 
-/** The progress bar's thickness. Laid over the row, so it adds no height. */
-private val BAR_HEIGHT = 3.dp
+/** How far the light column of [LyricProgress.EDGE_LIGHT] reaches either side of the wipe. */
+private val EDGE_LIGHT_REACH = 26.dp
+
 
 /**
  * How far the word being sung lifts off the line.
@@ -858,15 +857,15 @@ private fun SweptLyricLine(
     /** What the bloom coming off a held note is coloured. */
     glowColor: Color = color,
     /**
-     * A bar under this line that fills as the line is sung, or null for none.
+     * How the singing is shown moving through this line; see [LyricProgress].
      *
-     * The wipe already follows the singing where a file timestamps words; this
-     * is the same progress drawn where it only timestamps lines, and there is
-     * nothing for a wipe to cross. It reads the clock in draw, like the wipe,
-     * and fills from the line's start edge, so it runs the way the words do in
-     * either direction.
+     * Read in draw against the same clock the sweep uses, so it moves with the
+     * singing rather than beside it, and a still frame can be checked against
+     * the line's position.
      */
-    bar: Color? = null,
+    progress: LyricProgress = LyricProgress.WIPE,
+    /** The hues a travelling gradient moves through; only [LyricProgress.TRAVEL] reads it. */
+    travel: List<Color> = emptyList(),
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -954,16 +953,53 @@ private fun SweptLyricLine(
 
     val sweep = Modifier.drawWithContent {
         val position = drawnAt()
+        // How far through the line the singing has got, for the effects that
+        // move with the line rather than with its words.
+        val span = line.endMs - line.timeMs
+        val through = if (span > 0L) {
+            ((position - line.timeMs).toFloat() / span).coerceIn(0f, 1f)
+        } else if (position >= line.endMs) {
+            1f
+        } else {
+            0f
+        }
+        // The travelling gradient: a ramp twice the row's width, slid by half
+        // its own length either way as the line is sung, so the hues move
+        // across the words instead of sitting still on them.
+        val tint: Brush? = if (progress == LyricProgress.TRAVEL && travel.size >= 2) {
+            val ramp = size.width * 1.8f
+            val startX = (size.width - ramp) / 2f + (through * 2f - 1f) * ramp * 0.5f
+            Brush.horizontalGradient(travel, startX = startX, endX = startX + ramp)
+        } else {
+            null
+        }
         when {
             // Sung and done with: all of it is lit. Checked first so the lines
             // above and below the playing one — which are in this same state
             // for minutes at a time — cost a comparison per frame rather than
             // a walk of their words.
-            position >= line.endMs -> drawContent()
+            position >= line.endMs -> {
+                drawContent()
+                // A finished line keeps its colours: the gradient is the theme,
+                // not a property of the singing.
+                if (tint != null) drawRect(tint, blendMode = BlendMode.SrcIn)
+            }
             // Not started: nothing lit, the dim copy is the whole of it.
             position <= line.timeMs -> Unit
+            layout == null -> Unit
+            // The level rises from the bottom of the row to its top, so what
+            // has been sung is the lower part of the words and what has not is
+            // above it — a different picture from a wipe, not a slower one.
+            progress == LyricProgress.LEVEL -> levelTo(through)
             else -> layout?.let {
-                sweepTo(it, line.revealedChars(position), line.sweepSpans, featherPx)
+                sweepTo(
+                    layout = it,
+                    revealedChars = line.revealedChars(position),
+                    spans = line.sweepSpans,
+                    featherWidth = featherPx,
+                    tint = tint,
+                    edgeLight = if (progress == LyricProgress.EDGE_LIGHT) glowColor else null,
+                )
             }
         }
     }
@@ -1032,7 +1068,12 @@ private fun SweptLyricLine(
             modifier = riseAgainst(
                 Modifier
                     .graphicsLayer {
-                        compositingStrategy = if (featherPx > 0f) {
+                        // Only two things need a layer of their own: the feather,
+                        // which erases into it, and the travelling gradient,
+                        // which keeps only what the words drew. The level and
+                        // the light column are plain canvas work and pay
+                        // nothing for being on a themed panel.
+                        compositingStrategy = if (featherPx > 0f || progress == LyricProgress.TRAVEL) {
                             CompositingStrategy.Offscreen
                         } else {
                             CompositingStrategy.Auto
@@ -1042,32 +1083,25 @@ private fun SweptLyricLine(
                     .then(sweep),
             ),
         )
-        if (bar != null) {
-            // Laid over the bottom of the row rather than under it, so a line
-            // carrying a bar is exactly as tall as one that is not and the
-            // panel's scroll positions do not depend on which theme is on.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(BAR_HEIGHT)
-                    .drawBehind {
-                        val now = drawnAt()
-                        val span = line.endMs - line.timeMs
-                        if (span <= 0L) return@drawBehind
-                        val through = ((now - line.timeMs).toFloat() / span).coerceIn(0f, 1f)
-                        if (through <= 0f) return@drawBehind
-                        val filled = size.width * through
-                        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - filled else 0f
-                        drawRoundRect(
-                            color = bar,
-                            topLeft = Offset(left, 0f),
-                            size = Size(filled, size.height),
-                            cornerRadius = CornerRadius(size.height / 2f),
-                        )
-                    },
-            )
-        }
+    }
+}
+
+/**
+ * Draws this text clipped to its lower [through] share.
+ *
+ * The level theme's whole picture: what has been sung is the bottom of the
+ * row and what has not is above it, with a hard line between them. It reads in
+ * a still frame without any colour at all, which is what makes it a different
+ * mechanism from the wipe rather than a slower one.
+ */
+private fun ContentDrawScope.levelTo(through: Float) {
+    if (through <= 0f) return
+    if (through >= 1f) {
+        drawContent()
+        return
+    }
+    clipRect(top = size.height * (1f - through), bottom = size.height) {
+        this@levelTo.drawContent()
     }
 }
 
@@ -1430,6 +1464,10 @@ private fun ContentDrawScope.sweepTo(
     revealedChars: Float,
     spans: List<IntRange>,
     featherWidth: Float,
+    /** A gradient the lit words are tinted with, for [LyricProgress.TRAVEL]. */
+    tint: Brush? = null,
+    /** A colour for the column of light standing in the wipe's edge, or null. */
+    edgeLight: Color? = null,
 ) {
     if (revealedChars <= 0f) return
     val textLen = layout.layoutInput.text.length
@@ -1519,6 +1557,10 @@ private fun ContentDrawScope.sweepTo(
             bottom = bottom,
         ) {
             this@sweepTo.drawContent()
+            // The tint keeps only what the words drew and paints the gradient
+            // over it, so the glyphs take the colours and the gaps between them
+            // do not. The caller has given this an offscreen layer to work in.
+            if (tint != null) drawRect(tint, blendMode = BlendMode.SrcIn)
         }
 
         // Only the visual line holding the boundary has an edge to soften; a
@@ -1541,6 +1583,38 @@ private fun ContentDrawScope.sweepTo(
                     endX = if (rtl) safeCharPos - featherPx else safeCharPos + featherPx,
                 ),
                 blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
+    if (edgeLight == null) return
+    // The column of light stands in the edge the wipe has reached, after the
+    // feather has been erased so the light is whole on both sides of it rather
+    // than cut in half by its own boundary. Wide enough to read as light in a
+    // photograph of a single frame, which a coloured word would not be.
+    val reach = EDGE_LIGHT_REACH.toPx()
+    for (visualLine in 0 until layout.lineCount) {
+        val lineStart = layout.getLineStart(visualLine)
+        if (revealedChars <= lineStart) break
+        val lineEndAll = layout.getLineEnd(visualLine, visibleEnd = false)
+        val cut = revealedChars < lineEndAll
+        val at = if (cut) {
+            horizontalAt(layout, revealedChars, visualLine, spans)
+        } else {
+            continue
+        }
+        clipRect(
+            top = layout.getLineTop(visualLine),
+            bottom = layout.getLineBottom(visualLine),
+        ) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.5f to edgeLight,
+                    1f to Color.Transparent,
+                    startX = at - reach,
+                    endX = at + reach,
+                ),
             )
         }
     }
@@ -2720,7 +2794,8 @@ private fun PanelVoice(
             color = ink.sung,
             dimColor = ink.unsung,
             glowColor = ink.glow,
-            bar = ink.bar.takeIf { isActive },
+            progress = ink.progress,
+            travel = ink.travel,
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2747,11 +2822,43 @@ private fun PanelVoice(
             color = ink.sung,
             dimColor = ink.unsung,
             glowColor = ink.glow,
-            bar = ink.bar.takeIf { isActive },
+            progress = ink.progress,
+            travel = ink.travel,
+        )
+    } else if (line.hasKnownEnd && ink.timedWipe) {
+        // A file that stamps the line but not its words. There is still a real
+        // position inside this line - revealedChars interpolates across the
+        // text from the line's own start and end - so the theme's effect runs
+        // on the same clock as everywhere else instead of the line sitting
+        // whole and pretending it has no progress to show. Classic opts out:
+        // it is the look the panel always had, and that look lit these lines
+        // whole.
+        val tail by animateFloatAsState(
+            targetValue = if (sung) 1f else ink.unsungAlpha,
+            label = "lyricTail",
+        )
+        SweptLyricLine(
+            line = line,
+            clock = clock,
+            style = lyricStyle,
+            dimAlpha = tail,
+            modifier = modifier,
+            glowAlpha = glowAlpha * ink.glowScale,
+            glowRoom = room,
+            featherPx = if (isActive) featherPx else 0f,
+            rise = rise,
+            alignEnd = alignEnd,
+            laneLocked = laneLocked,
+            translationProgress = translationProgress,
+            color = ink.sung,
+            dimColor = ink.unsung,
+            glowColor = ink.glow,
+            progress = ink.progress,
+            travel = ink.travel,
         )
     } else {
-        // No word timings, so there is no sweep to light the words as they are
-        // sung: the line lights whole, the moment it starts.
+        // No timings at all, so there is no sweep to light the words as they
+        // are sung: the line lights whole, the moment it starts.
         //
         // It still has to hold itself back until then. The parent's falloff
         // alone left a line not yet sung reading brighter here than the same
@@ -3094,6 +3201,8 @@ private fun CurrentLyricLine(
                     color = ink.sung,
                     dimColor = ink.unsung,
                     glowColor = ink.glow,
+                    progress = ink.progress,
+                    travel = ink.travel,
                     modifier = fading,
                 )
             } else {

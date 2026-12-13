@@ -203,6 +203,7 @@ import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
+import com.bocchi.player.ui.player.LyricProgress
 import com.bocchi.player.ui.player.LyricsInk
 import com.bocchi.player.ui.player.rememberLyricsInk
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
@@ -2573,9 +2574,10 @@ private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: (
             Column {
                 LyricPreviewBar(widthFraction = 0.9f, colour = unsung)
                 Spacer(Modifier.height(7.dp))
-                // The line being sung: lit up to the edge, still to come after
-                // it. The width of the fade between the two is the theme's own
-                // edge, so a hard theme shows a cut and a soft one shows a wash.
+                // The line being sung, drawn the way the panel draws it: the
+                // level rises from the bottom, the travelling theme shows its
+                // hues, and the rest are lit up to the wipe's edge with the
+                // theme's own width of fade across it.
                 Box(Modifier.height(7.dp).fillMaxWidth(0.78f)) {
                     Box(
                         Modifier
@@ -2583,32 +2585,45 @@ private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: (
                             .clip(RoundedCornerShape(4.dp))
                             .background(unsung),
                     )
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colorStops = edgeStops(ink, sung, unsung),
-                                ),
-                            ),
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
-                Box(Modifier.height(3.dp).fillMaxWidth(0.78f)) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(scheme.surfaceVariant.copy(alpha = 0.5f)),
-                    )
-                    ink.bar?.let { bar ->
-                        Box(
+                    when (ink.progress) {
+                        LyricProgress.LEVEL -> Box(
                             Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(0.55f)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(bar),
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.5f)
+                                .background(sung),
+                        )
+                        LyricProgress.TRAVEL -> Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Brush.horizontalGradient(ink.travel)),
+                        )
+                        // The light column is drawn as a bright stop in the
+                        // edge, which is the same picture at card size.
+                        LyricProgress.EDGE_LIGHT -> Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        0f to sung,
+                                        0.42f to sung,
+                                        0.5f to ink.glow,
+                                        0.58f to unsung,
+                                        1f to unsung,
+                                    ),
+                                ),
+                        )
+                        else -> Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = edgeStops(ink, sung, unsung),
+                                    ),
+                                ),
                         )
                     }
                 }
