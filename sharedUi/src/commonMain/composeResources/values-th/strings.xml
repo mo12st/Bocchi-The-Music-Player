@@ -212,4 +212,5 @@
     <string name="section_loop">เล่นซ้ำช่วงหนึ่ง</string>
     <string name="section_loop_clear">หยุดเล่นซ้ำช่วงนี้</string>
     <string name="lyrics_egyptian_still_coming">ภาษาอาหรับอียิปต์ยังมาไม่ถึง — ตอนนี้เป็นอาหรับมาตรฐาน</string>
+    <string name="lyrics_jahili_still_coming">บทกวีญาฮิลียังมาไม่ถึง ตอนนี้เป็นอาหรับมาตรฐาน</string>
 </resources>

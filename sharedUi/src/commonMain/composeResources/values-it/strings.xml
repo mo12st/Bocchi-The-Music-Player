@@ -212,4 +212,5 @@
     <string name="section_loop">Ripeti una sezione</string>
     <string name="section_loop_clear">Interrompi la ripetizione della sezione</string>
     <string name="lyrics_egyptian_still_coming">L'egiziano sta ancora arrivando: questo è arabo standard per ora</string>
+    <string name="lyrics_jahili_still_coming">Il verso jahili sta ancora arrivando: questo è arabo standard per ora</string>
 </resources>

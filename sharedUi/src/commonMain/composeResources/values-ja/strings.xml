@@ -212,4 +212,5 @@
     <string name="section_loop">区間をリピート</string>
     <string name="section_loop_clear">区間のリピートを解除</string>
     <string name="lyrics_egyptian_still_coming">エジプト方言はまだ取得中です — これは今のところ標準アラビア語です</string>
+    <string name="lyrics_jahili_still_coming">ジャーヒリーヤの詩はまだ取得中です。今は標準アラビア語です</string>
 </resources>

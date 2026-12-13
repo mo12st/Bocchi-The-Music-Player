@@ -292,4 +292,5 @@
     <string name="section_loop">구간 반복</string>
     <string name="section_loop_clear">구간 반복 해제</string>
     <string name="lyrics_egyptian_still_coming">이집트어는 아직 오는 중입니다 — 지금은 표준 아랍어입니다</string>
+    <string name="lyrics_jahili_still_coming">자힐리 시는 아직 오는 중입니다. 지금은 표준 아랍어입니다</string>
 </resources>

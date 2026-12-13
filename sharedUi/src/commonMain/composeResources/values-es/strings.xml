@@ -212,4 +212,5 @@
     <string name="section_loop">Repetir un fragmento</string>
     <string name="section_loop_clear">Dejar de repetir el fragmento</string>
     <string name="lyrics_egyptian_still_coming">El egipcio aún viene: esto es árabe estándar por ahora</string>
+    <string name="lyrics_jahili_still_coming">El verso jahili aún viene: por ahora esto es árabe estándar</string>
 </resources>

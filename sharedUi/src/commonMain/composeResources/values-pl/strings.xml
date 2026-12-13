@@ -212,4 +212,5 @@
     <string name="section_loop">Powtarzaj fragment</string>
     <string name="section_loop_clear">Zatrzymaj powtarzanie fragmentu</string>
     <string name="lyrics_egyptian_still_coming">Egipski jeszcze nadchodzi — to na razie arabski standardowy</string>
+    <string name="lyrics_jahili_still_coming">Wiersz dżahili jeszcze nadchodzi, to na razie arabski standardowy</string>
 </resources>

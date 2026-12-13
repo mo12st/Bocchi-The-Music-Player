@@ -212,4 +212,5 @@
     <string name="section_loop">Répéter un passage</string>
     <string name="section_loop_clear">Arrêter de répéter le passage</string>
     <string name="lyrics_egyptian_still_coming">L'égyptien arrive encore : ceci est de l'arabe standard pour l'instant</string>
+    <string name="lyrics_jahili_still_coming">Le vers jahili arrive encore : c'est de l'arabe standard pour l'instant</string>
 </resources>

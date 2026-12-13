@@ -212,4 +212,5 @@
     <string name="section_loop">Повторять фрагмент</string>
     <string name="section_loop_clear">Остановить повтор фрагмента</string>
     <string name="lyrics_egyptian_still_coming">Египетский вариант ещё в пути — пока это стандартный арабский</string>
+    <string name="lyrics_jahili_still_coming">Джахилийский стих ещё в пути, пока это стандартный арабский</string>
 </resources>
