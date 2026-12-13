@@ -3161,6 +3161,14 @@ internal fun rememberLyricsTranslation(
     var translationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
+    // Whether the text on screen is the *styled* answer or the plain one standing
+    // in for it. For Egyptian the fast answer is Modern Standard Arabic, and a
+    // label that calls that Egyptian is worse than no label at all: he trusts it.
+    // True once the model's reading has actually landed, false until then and
+    // false again if it never lands.
+    var styledOnScreen by remember(trackId, translationLanguage, lyrics) {
+        mutableStateOf(false)
+    }
     var romanizationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
@@ -3197,10 +3205,13 @@ internal fun rememberLyricsTranslation(
                 val current = translationState as? LyricsTranslationUiState.Ready ?: return@collect
                 when (val answer = upgrade.answer) {
                     is LyricsTranslation.LateAnswer.Arrived -> {
+                        styledOnScreen = true
                         translationState = LyricsTranslationUiState.Ready(answer.lines)
                         if (lyricsDisplayMode == LyricsDisplayMode.Translated) translationTransition++
                     }
                     LyricsTranslation.LateAnswer.Failed -> {
+                        // Nothing better is coming. The plain answer stays, and
+                        // it keeps saying it is plain.
                         translationState = current.copy(arriving = false)
                     }
                 }
@@ -3258,6 +3269,7 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsTranslationResult.Translated -> {
+                            styledOnScreen = !result.arriving
                             translationState = LyricsTranslationUiState.Ready(result.lines, result.arriving)
                             lyricsDisplayMode = LyricsDisplayMode.Translated
                             translationTransition++
@@ -3338,17 +3350,32 @@ internal fun rememberLyricsTranslation(
     // Worked out once for both layouts — the portrait player puts it over its
     // half-player, the landscape one under its lyric column — so the two can
     // never disagree about what it says.
+    // What the text on screen is, named honestly. A styled destination whose
+    // styled answer has not arrived is showing the plain one, and says so.
+    val plainStandIn = translationLanguage.equals(LyricsTranslation.MASRI_CODE, ignoreCase = true) &&
+        translationState is LyricsTranslationUiState.Ready &&
+        !styledOnScreen
+    val shownLanguageName = if (plainStandIn) {
+        translationLanguageName("ar", Locale.forLanguageTag(configuredLocale))
+    } else {
+        translationLanguageName
+    }
     val status = when {
         translationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
         // The fast answer is up and the better one is still coming: the lyrics
-        // are readable now, and the line says what is still in flight.
+        // are readable now, and the line says what is still in flight — and in
+        // which register the text in front of him actually is.
         (translationState as? LyricsTranslationUiState.Ready)?.arriving == true ->
-            stringResource(Res.string.translating_lyrics_to, translationLanguageName)
+            if (plainStandIn) {
+                stringResource(Res.string.lyrics_egyptian_still_coming)
+            } else {
+                stringResource(Res.string.translating_lyrics_to, translationLanguageName)
+            }
         romanizationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.romanizing_lyrics)
         showingTranslation ->
-            stringResource(Res.string.lyrics_translated_to, translationLanguageName)
+            stringResource(Res.string.lyrics_translated_to, shownLanguageName)
         showingRomanization ->
             stringResource(Res.string.lyrics_romanized)
         translationState is LyricsTranslationUiState.SameLanguage ->

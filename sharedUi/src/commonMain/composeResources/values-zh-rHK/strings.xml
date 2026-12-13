@@ -211,4 +211,5 @@
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
     <string name="section_loop">重複片段</string>
     <string name="section_loop_clear">停止重複片段</string>
+    <string name="lyrics_egyptian_still_coming">埃及方言還在路上 — 目前顯示的是標準阿拉伯語</string>
 </resources>

@@ -211,4 +211,5 @@
     <string name="mixes_none">Aún no hay mixes. Sigue escuchando y YouTube Music creará algunos para ti.</string>
     <string name="section_loop">Repetir un fragmento</string>
     <string name="section_loop_clear">Dejar de repetir el fragmento</string>
+    <string name="lyrics_egyptian_still_coming">El egipcio aún viene: esto es árabe estándar por ahora</string>
 </resources>
