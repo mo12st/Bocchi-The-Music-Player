@@ -1866,4 +1866,8 @@
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
     <string name="app_theme_orb">ออร์บ</string>
     <string name="app_theme_block">บล็อก</string>
+    <string name="lyrics_style">Lyrics look</string>
+    <string name="lyrics_style_plain">Plain</string>
+    <string name="lyrics_style_artwork">Album art</string>
+    <string name="lyrics_style_timed">Sing along</string>
 </resources>
