@@ -2724,6 +2724,49 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
     },
 )
 
+@Composable
+private fun AppFont.localizedLabel(): String = stringResource(
+    when (this) {
+        AppFont.DEFAULT -> R.string.font_default
+        AppFont.LEGACY -> R.string.font_legacy
+    },
+)
+
+/** The typeface each [AppFont] sets, named under its label. */
+@Composable
+private fun AppFont.description(): String = stringResource(
+    when (this) {
+        AppFont.DEFAULT -> R.string.font_default_subtitle
+        AppFont.LEGACY -> R.string.font_legacy_subtitle
+    },
+)
+
+@Composable
+private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
+    when (this) {
+        AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
+        AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced
+        AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance
+    },
+)
+
+/**
+ * Hands the device's own effect panel this app's audio session.
+ *
+ * Shared with [EqualizerScreen], which offers the same escape hatch a second
+ * time next to the equaliser it might be an alternative to.
+ */
+internal fun openEqualizer(context: Context, sessionId: Int) {
+    val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(context, context.getString(R.string.no_equalizer), Toast.LENGTH_SHORT).show()
+    }
+}
+
 /** Above this, the cache limit slider's subtitle warns rather than reassures. */
 private const val CACHE_WARNING_MB = 2048
 
