@@ -1677,6 +1677,8 @@
     <string name="app_icon_cyan">Lục lam</string>
     <string name="app_icon_green">Xanh lá</string>
     <string name="app_icon_ink">Mực</string>
+    <string name="app_icon_christmas">Giáng sinh</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Sáng</string>
     <string name="app_icon_note">Đổi mục này sẽ đổi biểu tượng trên màn hình chính. Một số trình khởi chạy gỡ rồi gắn lại khi chuyển, vài trình đóng ứng dụng để làm vậy. Không gì khác trong ứng dụng thay đổi.</string>
     <string name="color_theme_amoled">Đen AMOLED</string>

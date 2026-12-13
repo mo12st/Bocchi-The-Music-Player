@@ -1737,6 +1737,8 @@
     <string name="app_icon_cyan">青色</string>
     <string name="app_icon_green">綠色</string>
     <string name="app_icon_ink">墨色</string>
+    <string name="app_icon_christmas">聖誕節</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">淺色</string>
     <string name="app_icon_note">變更這項會改變主畫面上的圖示。有些啟動器在切換時會先移除再放回，少數會為此關閉應用程式。應用程式的其他部分不會改變。</string>
     <string name="color_theme_amoled">AMOLED 純黑</string>

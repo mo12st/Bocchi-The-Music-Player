@@ -1738,6 +1738,8 @@
     <string name="app_icon_cyan">シアン</string>
     <string name="app_icon_green">グリーン</string>
     <string name="app_icon_ink">インク</string>
+    <string name="app_icon_christmas">クリスマス</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">ライト</string>
     <string name="app_icon_note">これを変えるとホーム画面のアイコンが変わります。ランチャーによっては切り替え中にアイコンを外して戻し、一部はそのためにアプリを終了します。アプリの他の部分は変わりません。</string>
     <string name="color_theme_amoled">AMOLEDブラック</string>

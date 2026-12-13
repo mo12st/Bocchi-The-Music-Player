@@ -1743,6 +1743,8 @@
     <string name="app_icon_cyan">ฟ้าเขียว</string>
     <string name="app_icon_green">เขียว</string>
     <string name="app_icon_ink">หมึก</string>
+    <string name="app_icon_christmas">คริสต์มาส</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">สว่าง</string>
     <string name="app_icon_note">การเปลี่ยนสิ่งนี้จะเปลี่ยนไอคอนบนหน้าจอหลัก ตัวเรียกใช้บางตัวถอดและใส่กลับระหว่างสลับ และบางตัวปิดแอปเพื่อทำเช่นนั้น ไม่มีอะไรอื่นในแอปเปลี่ยน</string>
     <string name="color_theme_amoled">ดำ AMOLED</string>

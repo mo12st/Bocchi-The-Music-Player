@@ -1766,6 +1766,8 @@
     <string name="app_icon_cyan">Türkis</string>
     <string name="app_icon_green">Grün</string>
     <string name="app_icon_ink">Tinte</string>
+    <string name="app_icon_christmas">Weihnachten</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Hell</string>
     <string name="app_icon_note">Das ändert das Symbol auf deinem Startbildschirm. Manche Launcher nehmen es beim Wechsel weg und legen es wieder hin, und ein paar schließen dafür die App. Sonst ändert sich nichts an der App.</string>
     <string name="color_theme_amoled">AMOLED-Schwarz</string>

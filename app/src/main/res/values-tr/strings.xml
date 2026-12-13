@@ -1723,6 +1723,8 @@
     <string name="app_icon_cyan">Camgöbeği</string>
     <string name="app_icon_green">Yeşil</string>
     <string name="app_icon_ink">Mürekkep</string>
+    <string name="app_icon_christmas">Noel</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Açık</string>
     <string name="app_icon_note">Bunu değiştirmek ana ekrandaki simgeyi değiştirir. Bazı başlatıcılar geçiş sırasında simgeyi kaldırıp geri koyar, birkaçı bunun için uygulamayı kapatır. Uygulamada başka bir şey değişmez.</string>
     <string name="color_theme_amoled">AMOLED siyah</string>

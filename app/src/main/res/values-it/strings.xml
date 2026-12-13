@@ -1710,6 +1710,8 @@
     <string name="app_icon_cyan">Ciano</string>
     <string name="app_icon_green">Verde</string>
     <string name="app_icon_ink">Inchiostro</string>
+    <string name="app_icon_christmas">Natale</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Chiaro</string>
     <string name="app_icon_note">Cambiando questo cambia l\'icona sulla schermata home. Alcuni launcher la tolgono e la rimettono durante il cambio, e alcuni chiudono l\'app per farlo. Nient\'altro dell\'app cambia.</string>
     <string name="color_theme_amoled">Nero AMOLED</string>

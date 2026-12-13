@@ -1596,4 +1596,6 @@
     <string name="replay_year_unmute">取消故事靜音</string>
     <string name="app_theme_orb">球體</string>
     <string name="app_theme_block">方塊</string>
+    <string name="app_icon_christmas">聖誕節</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
 </resources>

@@ -1613,6 +1613,8 @@
     <string name="app_icon_cyan">시안</string>
     <string name="app_icon_green">그린</string>
     <string name="app_icon_ink">잉크</string>
+    <string name="app_icon_christmas">크리스마스</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">라이트</string>
     <string name="app_icon_note">이것을 바꾸면 홈 화면 아이콘이 바뀝니다. 일부 런처는 전환 중에 아이콘을 뺐다가 다시 넣고, 몇몇은 그러기 위해 앱을 닫습니다. 앱의 다른 것은 바뀌지 않습니다.</string>
     <string name="color_theme_amoled">AMOLED 블랙</string>

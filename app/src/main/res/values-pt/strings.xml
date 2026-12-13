@@ -1776,6 +1776,8 @@
     <string name="app_icon_cyan">Ciano</string>
     <string name="app_icon_green">Verde</string>
     <string name="app_icon_ink">Tinta</string>
+    <string name="app_icon_christmas">Natal</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Claro</string>
     <string name="app_icon_note">Mudar isso muda o ícone na sua tela inicial. Alguns launchers o removem e colocam de volta durante a troca, e alguns fecham o app para fazer isso. Nada mais no app muda.</string>
     <string name="color_theme_amoled">Preto AMOLED</string>

@@ -1776,6 +1776,8 @@
     <string name="app_icon_cyan">ציאן</string>
     <string name="app_icon_green">ירוק</string>
     <string name="app_icon_ink">דיו</string>
+    <string name="app_icon_christmas">חג המולד</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">בהיר</string>
     <string name="app_icon_note">שינוי זה משנה את הסמל במסך הבית. חלק מהמשגרים מסירים ומחזירים אותו בזמן המעבר, ומעטים סוגרים את האפליקציה לשם כך. שום דבר אחר באפליקציה לא משתנה.</string>
     <string name="color_theme_amoled">שחור AMOLED</string>

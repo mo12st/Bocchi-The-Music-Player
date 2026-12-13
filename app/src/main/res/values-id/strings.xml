@@ -1737,6 +1737,8 @@
     <string name="app_icon_cyan">Sian</string>
     <string name="app_icon_green">Hijau</string>
     <string name="app_icon_ink">Tinta</string>
+    <string name="app_icon_christmas">Natal</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Terang</string>
     <string name="app_icon_note">Mengubah ini mengubah ikon di layar utama. Beberapa peluncur melepas dan memasangnya lagi saat berganti, dan sebagian menutup aplikasi untuk melakukannya. Tidak ada hal lain di aplikasi yang berubah.</string>
     <string name="color_theme_amoled">Hitam AMOLED</string>

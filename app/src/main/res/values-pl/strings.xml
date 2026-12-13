@@ -1818,6 +1818,8 @@
     <string name="app_icon_cyan">Cyjan</string>
     <string name="app_icon_green">Zieleń</string>
     <string name="app_icon_ink">Atrament</string>
+    <string name="app_icon_christmas">Boże Narodzenie</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Jasny</string>
     <string name="app_icon_note">Zmiana tego zmienia ikonę na ekranie głównym. Niektóre launchery ją zdejmują i wracają podczas zmiany, a kilka zamyka aplikację, żeby to zrobić. Nic więcej w aplikacji się nie zmienia.</string>
     <string name="color_theme_amoled">Czerń AMOLED</string>

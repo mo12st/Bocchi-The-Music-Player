@@ -1772,6 +1772,8 @@
     <string name="app_icon_cyan">Cyan</string>
     <string name="app_icon_green">Vert</string>
     <string name="app_icon_ink">Encre</string>
+    <string name="app_icon_christmas">Noël</string>
+    <string name="app_icon_nyan">Nyan Cat</string>
     <string name="app_icon_light">Clair</string>
     <string name="app_icon_note">Changer cela change l\'icône de votre écran d\'accueil. Certains lanceurs la retirent puis la remettent pendant le changement, et quelques-uns ferment l\'appli pour le faire. Rien d\'autre dans l\'appli ne change.</string>
     <string name="color_theme_amoled">Noir AMOLED</string>
