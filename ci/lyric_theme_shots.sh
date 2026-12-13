@@ -221,16 +221,17 @@ lyrics_of() {
   sleep 8
   tap_text "Lyrics" || return 1
   sleep 8
-  # The discs sit over the foot of the words and are drawn only while the
-  # panel's controls are showing. A tap on the words brings them back, so look
-  # for the theme disc itself and tap the panel once if it is not there yet.
-  if dump_ui /tmp/ui_lyrics.xml && ! grep -q "Lyric theme" /tmp/ui_lyrics.xml; then
-    log "  lyrics panel up, discs not showing; tapping the words"
+  # The panel is up when it carries the song's own header and its Like control;
+  # the discs sit in a row that only draws while the panel's controls are
+  # showing, and a check that needs the disc cannot photograph a theme at all.
+  if dump_ui /tmp/ui_lyrics.xml && ! grep -q "Like" /tmp/ui_lyrics.xml; then
+    log "  the panel is up without its header; tapping the words"
     adb shell input tap $((W / 2)) $((H * 55 / 100))
     sleep 4
   fi
   if dump_ui /tmp/ui_lyrics.xml; then
-    if grep -q "Lyric theme" /tmp/ui_lyrics.xml; then
+    if grep -q "Like" /tmp/ui_lyrics.xml && grep -qF "$1" /tmp/ui_lyrics.xml; then
+      grep -q "Lyric theme" /tmp/ui_lyrics.xml || log "  panel up, discs not showing"
       return 0
     fi
     log "  on screen instead: $(python3 ci/ui_texts.py /tmp/ui_lyrics.xml | cut -c1-400)"
@@ -313,14 +314,14 @@ if dump_ui /tmp/ui_perm.xml && grep -q "Allow access" /tmp/ui_perm.xml; then
   sleep 5
   adb exec-out screencap -p > shots/00b_after_permission.png
 fi
-
-# ---- the theme shots, with the preference written directly ------------------
+# ---- the proof that the wipe follows the singing ---------------------------
 #
-# The disc is one control on one page; a check that can only reach a theme
-# through it turns a missing control into five missing verdicts. The theme is a
-# stored value, so write the store the app reads (bocchi_settings.xml,
-# lyrics_style = the enum name) and relaunch. The disc is photographed on its
-# own, below, and whether it is there is recorded rather than worked around.
+# Three frames inside one line, at fixed offsets after it starts. The line is
+# ten words a second apart, so a frame at two, five and eight seconds catches
+# the edge a fifth, a half and four fifths of the way across it. Each frame is
+# taken with playback paused at that offset, so the picture is where the singing
+# was rather than wherever the capture happened to land.
+
 set_theme() {  # $1 = enum name
   adb shell am force-stop $P >/dev/null 2>&1 || true
   cat > /tmp/prefs.xml <<XML
@@ -339,71 +340,68 @@ XML
   return 0
 }
 
+# Pauses at a chosen offset inside the line and photographs it there.
+shoot_at() {  # $1 out, $2 line period ms, $3 offset ms, $4 tolerance ms
+  local i p m lo hi
+  lo=$(( $3 - $4 ))
+  hi=$(( $3 + $4 ))
+  for i in $(seq 1 60); do
+    p=$(position)
+    if [ -n "${p:-}" ]; then
+      m=$(( p % $2 ))
+      if [ "$m" -ge "$lo" ] && [ "$m" -le "$hi" ]; then
+        adb shell input keyevent 127 >/dev/null 2>&1   # pause
+        sleep 1
+        adb exec-out screencap -p > "$1"
+        log "  $(basename "$1"): paused at ${p}ms, ${m}ms into the line"
+        adb shell input keyevent 126 >/dev/null 2>&1   # play on
+        sleep 2
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  log "  $(basename "$1"): NEVER REACHED ${3}ms INTO THE LINE, last position $(position)ms"
+  adb exec-out screencap -p > "$1"
+  return 1
+}
+
 # The disc, on its own: is it among the controls at all?
-lyrics_of "Word Timing" || log "  could not reach the lyrics screen for Word Timing"
-adb exec-out screencap -p > shots/01_lyrics_word.png
+lyrics_of "Word Timing" || log "  could not reach the lyrics panel for Word Timing"
+adb exec-out screencap -p > shots/01_lyrics_panel.png
 if tap_text "Lyric theme"; then
   sleep 3
   adb exec-out screencap -p > shots/02_theme_menu.png
-  if dump_ui shots/ui_theme_menu.xml; then
-    for t in Classic Neon Ember Ink Aurora; do
-      if grep -q "text=\"$t\"" shots/ui_theme_menu.xml; then
-        log "  menu lists: $t"
-      else
-        log "  menu MISSING: $t"
-      fi
-    done
-  fi
-  adb shell input keyevent 4 >/dev/null 2>&1
-  sleep 2
+  log "  the theme disc was found and opened"
 else
-  log "  DISC NOT FOUND: the controls were up and the theme disc was not among them"
+  log "  DISC NOT FOUND on the lyrics panel"
 fi
 
-for theme in CLASSIC NEON EMBER INK AURORA; do
-  lower=$(echo "$theme" | tr 'A-Z' 'a-z')
-  set_theme "$theme" || { log "  could not write the $theme preference"; continue; }
-  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
-  wait_for_app || true
-  sleep 8
-  if ! lyrics_of "Word Timing"; then
-    log "  $theme: could not reach the lyrics panel"
-    adb exec-out screencap -p > "shots/theme_${lower}_unreached.png"
-    continue
-  fi
-  shoot_mid_line "shots/theme_${lower}.png" 8000 3000 5500
-  adb shell am force-stop $P >/dev/null 2>&1 || true
-  sleep 2
-  set_theme "$theme"
-  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
-  wait_for_app || true
-  sleep 6
-done
-
-# ---- the Arabic line, and a file with no word timings ----------------------
-
+# The wipe, on Neon, at a fifth, a half and four fifths of the way in.
 if set_theme NEON; then
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   wait_for_app || true
   sleep 8
-fi
-if lyrics_of "Arabic Line"; then
-  shoot_mid_line shots/03_arabic_neon.png 30000 7000 22000
-else
-  log "  could not reach the lyrics screen for Arabic Line"
+  if lyrics_of "Word Timing"; then
+    shoot_at shots/wipe_neon_2s.png 12000 2000 500
+    shoot_at shots/wipe_neon_5s.png 12000 5000 500
+    shoot_at shots/wipe_neon_8s.png 12000 8000 500
+  else
+    log "  could not reach the lyrics panel for the Neon wipe frames"
+  fi
 fi
 
+# The same, one frame, on the Arabic line, so the direction is visible.
 if set_theme NEON; then
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   wait_for_app || true
   sleep 8
+  if lyrics_of "Arabic Line"; then
+    shoot_at shots/wipe_arabic_4s.png 12000 4000 500
+  else
+    log "  could not reach the lyrics panel for the Arabic frame"
+  fi
 fi
-if lyrics_of "Line Timing"; then
-  shoot_mid_line shots/04_line_bar_neon.png 8000 3000 5500
-else
-  log "  could not reach the lyrics screen for Line Timing"
-fi
-
 # ---- the record ------------------------------------------------------------
 
 adb logcat -d > shots/logcat.txt

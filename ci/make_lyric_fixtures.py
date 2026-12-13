@@ -29,19 +29,27 @@ import tempfile
 
 WORD_LYRICS = "\n".join(
     [
-        "[00:00.00]<00:00.00>The <00:01.00>city <00:02.00>hums <00:03.00>beneath <00:04.00>my <00:05.00>feet<00:06.00>",
-        "[00:08.00]<00:08.00>I <00:09.00>keep <00:10.00>the <00:11.00>headlights <00:12.00>in <00:13.00>my <00:14.00>eyes<00:15.00>",
-        "[00:16.00]<00:16.00>Every <00:17.00>street <00:18.00>remembers <00:19.00>me<00:22.00>",
-        "[00:24.00]<00:24.00>And <00:25.00>every <00:26.00>window <00:27.00>holds <00:28.00>the <00:29.00>night<00:30.00>",
-        "[00:32.00]<00:32.00>The <00:33.00>city <00:34.00>hums <00:35.00>again<00:36.00>",
+        # Ten words a second apart: the long line the wipe frames are taken in.
+        # Two, five and eight seconds after the line starts are a fifth, a half
+        # and four fifths of the way across it.
+        "[00:00.00]<00:00.00>The <00:01.00>city <00:02.00>hums <00:03.00>beneath "
+        "<00:04.00>my <00:05.00>feet <00:06.00>and <00:07.00>the <00:08.00>night "
+        "<00:09.00>falls<00:10.00>",
+        "[00:12.00]<00:12.00>Every <00:13.00>street <00:14.00>remembers "
+        "<00:15.00>me<00:16.00>",
+        "[00:18.00]<00:18.00>The <00:19.00>city <00:20.00>hums <00:21.00>again<00:22.00>",
     ]
 )
 
 # `<R>` is the marker toEnhancedLrc writes for an end-aligned (right to left)
 # line; LrcLib strips it and sets the alignment from it.
 ARABIC_LYRICS = (
-    "[00:00.00]<R><00:00.00>الشارع <00:06.00>بينده <00:12.00>اسمك "
-    "<00:18.00>وانا <00:24.00>سامع<00:30.00>"
+    # One long line, a word a second, marked `<R>` for right to left. A frame at
+    # four seconds is inside it, so the direction of the wipe is in the picture.
+    "[00:00.00]<R><00:00.00>الشارع <00:01.00>بينده <00:02.00>اسمك "
+    "<00:03.00>وانا <00:04.00>سامع <00:05.00>الليل <00:06.00>بينده "
+    "<00:07.00>تاني <00:08.00>وانا <00:09.00>سامع<00:10.00>\n"
+    "[00:12.00]<R><00:12.00>و <00:13.00>الصبح <00:14.00>بيبان<00:15.00>"
 )
 
 LINE_LYRICS = "\n".join(
