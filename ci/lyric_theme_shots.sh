@@ -127,6 +127,7 @@ playing() {
 
 wait_playing() {  # $1 = title to tap if nothing is playing
   local i
+  ensure_app
   for attempt in 1 2 3; do
     if ! playing; then
       tap_card "$1" >/dev/null 2>&1 || tap_text "$1" >/dev/null 2>&1 || true
@@ -184,13 +185,33 @@ pick_theme() {  # $1 = theme label
   return 0
 }
 
+# The app has to be in front before anything is tapped: three blind BACK presses
+# walked out of the app on the first attempt, and every tap after that landed on
+# the launcher. Only go back while a page this check opened is the one on screen.
+ensure_app() {
+  if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
+    log "  app not in front, starting it"
+    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+    wait_for_app || true
+    sleep 6
+  fi
+}
+
 # Lyrics screen for the track whose title is $1, from wherever we are.
 lyrics_of() {
   local i
+  ensure_app
   for i in 1 2 3; do
-    adb shell input keyevent 4 >/dev/null 2>&1
-    sleep 2
+    if dump_ui /tmp/ui_here.xml; then
+      if grep -q "Translate" /tmp/ui_here.xml || grep -q "Playing from" /tmp/ui_here.xml; then
+        adb shell input keyevent 4 >/dev/null 2>&1
+        sleep 3
+        continue
+      fi
+    fi
+    break
   done
+  ensure_app
   if ! playing || ! dump_ui /tmp/ui_home.xml || ! grep -qF "$1" /tmp/ui_home.xml; then
     tap_text "Home" >/dev/null 2>&1 || true
     sleep 4
