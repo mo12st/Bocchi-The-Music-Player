@@ -162,6 +162,7 @@ import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.ui.plugin.PluginRegistry
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
@@ -229,6 +230,8 @@ fun SettingsScreen(
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
+    /** Opens [PluginsScreen]: everything this build can put on the progress bar. */
+    onPlugins: () -> Unit,
     /**
      * Asks before [mode] is turned on: it hands volume to the DAC at full
      * scale. Shown in the app's frosted alert, which needs the app's blur.
@@ -306,6 +309,7 @@ fun SettingsScreen(
     val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
     val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
     val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+    val progressPlugin by AppSettings.progressPlugin.collectAsStateWithLifecycle()
     val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1300,6 +1304,19 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            // First in Appearance, because it is the one row here that leads to
+            // something rather than setting something: the plugins used to live
+            // as a single row further down, and a feature nobody finds is not
+            // one the app has.
+            val pluginsTitle = stringResource(R.string.plugins_page_title)
+            row(pluginsTitle, "plugin", "plugins", "addon", "nyan", "cat", "spectrum", "tape", "progress", "bar") {
+                SettingsRow(
+                    icon = Icons.Rounded.Extension,
+                    title = pluginsTitle,
+                    subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
+                    onClick = onPlugins,
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1339,26 +1356,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val labelsTitle = stringResource(R.string.look_labels)
-            row(labelsTitle, "labels", "caps", "capitals", "section", "case") {
-                SettingsRow(icon = SfIcons.Font, title = labelsTitle)
-                SegmentedControl(
-                    options = LookLabels.entries.map { it.localizedLabel() },
-                    selectedIndex = LookLabels.entries.indexOf(lookLabels),
-                    onSelect = { AppSettings.setLookLabels(LookLabels.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
-            val headingTitle = stringResource(R.string.look_heading)
-            row(headingTitle, "heading", "headings", "size", "text") {
-                SettingsRow(icon = SfIcons.Font, title = headingTitle)
-                SegmentedControl(
-                    options = LookTypeScale.entries.map { it.localizedLabel() },
-                    selectedIndex = LookTypeScale.entries.indexOf(lookTypeScale),
-                    onSelect = { AppSettings.setLookTypeScale(LookTypeScale.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
+            // Section labels' capitals and heading sizes used to be rows here.
+            // The look already sets both, and a second control over the same
+            // pixels is how the two end up disagreeing.
             val artShapeTitle = stringResource(R.string.art_shape)
             row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
                 SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
@@ -1369,16 +1369,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val progressTitle = stringResource(R.string.progress_style)
-            row(progressTitle, "progress", "bar", "scrubber", "thick", "thin") {
-                SettingsRow(icon = SfIcons.Tune, title = progressTitle)
-                SegmentedControl(
-                    options = ProgressStyle.entries.map { it.localizedLabel() },
-                    selectedIndex = ProgressStyle.entries.indexOf(progressStyle),
-                    onSelect = { AppSettings.setProgressStyle(ProgressStyle.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
+            // The bar's thickness used to be a row here. It is the plugins'
+            // slot now: one place decides what the progress row looks like, and
+            // a second control over the same thing is how the two disagree.
             val tabLabelsTitle = stringResource(R.string.tab_labels)
             row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
                 SettingsRow(

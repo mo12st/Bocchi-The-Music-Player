@@ -143,6 +143,9 @@ import com.bocchi.player.data.settings.TrackAnalysisState
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.AutoMixVisualPhase
+import com.bocchi.player.ui.plugin.LocalProgressPlugin
+import com.bocchi.player.ui.plugin.PluginTrack
+import com.bocchi.player.ui.plugin.ProgressState
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -244,6 +247,11 @@ internal fun PlayerScrubber(
      */
     shown: () -> Float,
     durationMs: Long,
+    /**
+     * True only while the track is advancing. A progress plugin draws a still
+     * row when it is false, which is how a paused Nyan cat stops running.
+     */
+    playing: Boolean = false,
     /** A version switch's wait, drawn along the bar — see [ThinSlider.loading]. */
     loading: Boolean,
     /** An analysed Automix handoff, drawn as a travelling sheen. */
@@ -275,6 +283,17 @@ internal fun PlayerScrubber(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
+        // A plugin replaces the bar, not the row: the times under it are drawn
+        // either way, so elapsed and remaining survive the picture.
+        val plugin = LocalProgressPlugin.current
+        if (plugin != null) {
+            PluginTrack(
+                plugin = plugin,
+                state = { ProgressState(fraction = shown, playing = playing, durationMs = durationMs) },
+                onScrub = onScrub,
+                onScrubFinished = onScrubFinished,
+            )
+        } else {
         ThinSlider(
             value = shown,
             onValueChange = onScrub,
@@ -288,12 +307,16 @@ internal fun PlayerScrubber(
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
         )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 // The slider's touch target extends well past the drawn bar,
-                // so pull the labels back up under it.
-                .offset(y = -SCRUBBER_LABEL_LIFT),
+                // so pull the labels back up under it. A plugin's row is filled
+                // edge to edge with its own picture — the Nyan cat is taller than
+                // its band and hangs over both edges — so there the times are
+                // drawn under the row rather than inside it.
+                .offset(y = if (plugin != null) 0.dp else -SCRUBBER_LABEL_LIFT),
         ) {
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current
