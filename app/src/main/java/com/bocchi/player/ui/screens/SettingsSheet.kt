@@ -198,6 +198,7 @@ import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
+import com.bocchi.player.ui.theme.lookFor
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -1334,14 +1335,11 @@ fun SettingsScreen(
             // The look sits beside the colours rather than replacing them: a
             // theme says how the app is drawn, a colour says what it is drawn in.
             val appThemeTitle = stringResource(R.string.app_theme)
-            row(appThemeTitle, "theme", "look", "classic", "paper", "surfaces", "corners", "type") {
-                SettingsRow(icon = SfIcons.Appearance, title = appThemeTitle)
-                SegmentedControl(
-                    options = SHIPPED_THEMES.map { it.localizedLabel() },
-                    selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
-                    onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
+            row(
+                appThemeTitle, "theme", "look", "classic", "paper", "glass", "poster",
+                "orb", "block", "round", "square", "surfaces", "corners", "type",
+            ) {
+                AppThemePicker(title = appThemeTitle, selected = appTheme)
             }
             // Three settings on top of the look. Each starts on "Theme", which
             // is whatever the look asks for, so nothing moves until one is
@@ -2504,7 +2502,14 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
+private val SHIPPED_THEMES = listOf(
+    AppTheme.CLASSIC,
+    AppTheme.PAPER,
+    AppTheme.GLASS,
+    AppTheme.POSTER,
+    AppTheme.ORB,
+    AppTheme.BLOCK,
+)
 
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
@@ -3800,6 +3805,121 @@ private fun ColorTheme.labelRes(): Int = when (this) {
  * black with an outline so it still reads on a black card.
  */
 @Composable
+/** How big one look's preview is. Wide enough that a 30dp corner and a 0dp corner read as different shapes at a glance. */
+private val LOOK_PREVIEW_WIDTH = 108.dp
+private val LOOK_PREVIEW_HEIGHT = 78.dp
+
+/**
+ * The look picker: one preview per look, scrolled sideways, each drawn in that
+ * look's own geometry.
+ *
+ * A segmented control was here before and could not do this job. A row of six
+ * words shows no shape, and the shape is the whole choice, so what sits under
+ * the row is a small card with a heading line, two text lines and a bar, at the
+ * look's own corner radius and heading weight. Orb and Block are visibly
+ * different before the app changes at all, which is the only test of a preview
+ * that matters.
+ *
+ * The previews use the *current* colour scheme on purpose. A look says how the
+ * app is drawn and the colour row above says what it is drawn in; a preview
+ * that brought its own palette would be answering a question nobody asked.
+ */
+@Composable
+private fun AppThemePicker(title: String, selected: AppTheme) {
+    SettingsRow(icon = SfIcons.Appearance, title = title, subtitle = selected.localizedLabel())
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SHIPPED_THEMES.forEach { theme ->
+            AppThemePreview(
+                theme = theme,
+                selected = theme == selected,
+                onClick = { AppSettings.setAppTheme(theme) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val look = remember(theme) { lookFor(theme) }
+    val scheme = MaterialTheme.colorScheme
+    val cardRadius = look.cardRadius
+    // The bars inside follow the card's own corners rather than carrying their
+    // own, so a square look has nothing round inside it and a round one has
+    // nothing square. That is what makes the two poles readable side by side.
+    val innerRadius = (cardRadius.value / 3f).dp
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(LOOK_PREVIEW_WIDTH)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
+                .clip(RoundedCornerShape(cardRadius))
+                .background(scheme.surface)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(cardRadius),
+                )
+                .padding(11.dp),
+        ) {
+            Column {
+                Box(
+                    Modifier
+                        .height(9.dp)
+                        .fillMaxWidth(0.66f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.75f)),
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .height(6.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.20f)),
+                )
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier
+                        .height(6.dp)
+                        .fillMaxWidth(0.8f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.20f)),
+                )
+                Spacer(Modifier.height(9.dp))
+                Box(
+                    Modifier
+                        .height(10.dp)
+                        .fillMaxWidth(0.55f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.primary.copy(alpha = 0.85f)),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = theme.localizedLabel(),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = (11.5f * look.headingScale).sp,
+                fontWeight = look.headingWeight,
+            ),
+            color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+    }
+}
+
 private fun ColorThemePicker(title: String) {
     val selected by AppSettings.colorTheme.collectAsStateWithLifecycle()
     val hue by AppSettings.customHue.collectAsStateWithLifecycle()
