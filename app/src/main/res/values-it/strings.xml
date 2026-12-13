@@ -1024,6 +1024,10 @@
     <string name="upgrade_quality">Migliora qualità</string>
 
 
+    <string name="lyrics_style">Aspetto del testo</string>
+    <string name="lyrics_style_plain">Semplice</string>
+    <string name="lyrics_style_artwork">Copertina</string>
+    <string name="lyrics_style_timed">Canta insieme</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

@@ -1030,6 +1030,10 @@
     <string name="use_this_profile">使用此资料</string>
 
 
+    <string name="lyrics_style">歌词外观</string>
+    <string name="lyrics_style_plain">简约</string>
+    <string name="lyrics_style_artwork">专辑封面</string>
+    <string name="lyrics_style_timed">跟唱</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

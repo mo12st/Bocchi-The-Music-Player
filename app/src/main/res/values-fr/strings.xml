@@ -1052,6 +1052,10 @@
     <string name="use_this_profile">Utiliser ce profil</string>
 
 
+    <string name="lyrics_style">Style des paroles</string>
+    <string name="lyrics_style_plain">Simple</string>
+    <string name="lyrics_style_artwork">Pochette</string>
+    <string name="lyrics_style_timed">Chante avec</string>
     <string name="lyrics_offset">Décalage des paroles</string>
 
 

@@ -1089,6 +1089,10 @@
     <string name="use_this_profile">Użyj tego profilu</string>
 
 
+    <string name="lyrics_style">Wygląd tekstu</string>
+    <string name="lyrics_style_plain">Prosty</string>
+    <string name="lyrics_style_artwork">Okładka</string>
+    <string name="lyrics_style_timed">Śpiewaj razem</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

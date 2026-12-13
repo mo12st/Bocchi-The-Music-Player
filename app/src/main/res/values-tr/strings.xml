@@ -1006,6 +1006,10 @@
     <string name="upgrade_quality">Kaliteyi yükselt</string>
 
 
+    <string name="lyrics_style">Şarkı sözü görünümü</string>
+    <string name="lyrics_style_plain">Sade</string>
+    <string name="lyrics_style_artwork">Albüm kapağı</string>
+    <string name="lyrics_style_timed">Birlikte söyle</string>
     <string name="lyrics_offset">Söz zamanlama ayarı</string>
 
 

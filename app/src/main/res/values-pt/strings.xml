@@ -1056,6 +1056,10 @@
     <string name="use_this_profile">Usar este perfil</string>
 
 
+    <string name="lyrics_style">Aparência da letra</string>
+    <string name="lyrics_style_plain">Simples</string>
+    <string name="lyrics_style_artwork">Capa do álbum</string>
+    <string name="lyrics_style_timed">Cante junto</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

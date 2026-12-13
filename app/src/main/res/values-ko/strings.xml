@@ -45,6 +45,10 @@
     <string name="retry">재시도</string>
     <string name="shuffle">셔플</string>
     <string name="more">더보기</string>
+    <string name="lyrics_style">가사 모양</string>
+    <string name="lyrics_style_plain">기본</string>
+    <string name="lyrics_style_artwork">앨범 아트</string>
+    <string name="lyrics_style_timed">따라 부르기</string>
     <string name="lyrics_offset">가사 오프셋</string>
     <string name="auto_quick_picks">빠른 선곡</string>
     <string name="auto_recents">최근</string>

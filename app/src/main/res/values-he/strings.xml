@@ -1060,6 +1060,10 @@
     <string name="use_this_profile">השתמש בפרופיל זה</string>
 
 
+    <string name="lyrics_style">מראה המילים</string>
+    <string name="lyrics_style_plain">פשוט</string>
+    <string name="lyrics_style_artwork">עטיפת האלבום</string>
+    <string name="lyrics_style_timed">לשיר יחד</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

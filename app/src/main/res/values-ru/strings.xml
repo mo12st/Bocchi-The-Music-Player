@@ -1079,6 +1079,10 @@
     <string name="use_this_profile">Использовать этот профиль</string>
 
 
+    <string name="lyrics_style">Вид текста</string>
+    <string name="lyrics_style_plain">Простой</string>
+    <string name="lyrics_style_artwork">Обложка</string>
+    <string name="lyrics_style_timed">Подпевать</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

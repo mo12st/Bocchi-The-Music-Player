@@ -1031,6 +1031,10 @@
     <string name="use_this_channel">このチャンネルを使用</string>
 
 
+    <string name="lyrics_style">歌詞の見た目</string>
+    <string name="lyrics_style_plain">シンプル</string>
+    <string name="lyrics_style_artwork">ジャケット</string>
+    <string name="lyrics_style_timed">一緒に歌う</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

@@ -1051,6 +1051,10 @@
     <string name="use_this_profile">Dieses Profil nutzen</string>
 
 
+    <string name="lyrics_style">Textbild</string>
+    <string name="lyrics_style_plain">Schlicht</string>
+    <string name="lyrics_style_artwork">Albumcover</string>
+    <string name="lyrics_style_timed">Mitsingen</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 
