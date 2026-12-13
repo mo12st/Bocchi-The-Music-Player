@@ -4483,6 +4483,13 @@ fun NowPlayingScreen(
                             // nobody asked for the controls is one more thing between
                             // the reader and them.
                             val translateShown = lyricsPanelVisible && lyricsControlsOpen
+                            // The lyric theme, chosen here rather than only in Settings:
+                            // a set of colours is chosen by watching the words change.
+                            val lyricTheme by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
+                            var themeMenuOpen by remember { mutableStateOf(false) }
+                            LaunchedEffect(translateShown) {
+                                if (!translateShown) themeMenuOpen = false
+                            }
                             val translateFade by animateFloatAsState(
                                 targetValue = if (translateShown) 1f else 0f,
                                 animationSpec = tween(if (translateShown) 220 else 160),
@@ -4506,13 +4513,34 @@ fun NowPlayingScreen(
                                         .align(Alignment.BottomEnd)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
-                                    TranslationToggleButton(
-                                        state = lyricsTranslation.translationState,
-                                        showingTranslation = lyricsTranslation.showingTranslation,
-                                        // Not tappable on the way out: a disc at 20%
-                                        // opacity is on its way to gone, not a target.
-                                        enabled = translateShown && !lyrics.isNullOrEmpty(),
-                                        onClick = lyricsTranslation.toggleTranslation,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        LyricThemeButton(
+                                            open = themeMenuOpen,
+                                            onClick = { themeMenuOpen = !themeMenuOpen },
+                                        )
+                                        TranslationToggleButton(
+                                            state = lyricsTranslation.translationState,
+                                            showingTranslation = lyricsTranslation.showingTranslation,
+                                            // Not tappable on the way out: a disc at 20%
+                                            // opacity is on its way to gone, not a target.
+                                            enabled = translateShown && !lyrics.isNullOrEmpty(),
+                                            onClick = lyricsTranslation.toggleTranslation,
+                                        )
+                                    }
+                                }
+                                if (themeMenuOpen && translateShown) {
+                                    LyricThemeMenu(
+                                        selected = lyricTheme,
+                                        onPick = { picked ->
+                                            PlayerSettings.setLyricsStyle(picked)
+                                            themeMenuOpen = false
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 4.dp, bottom = 46.dp),
                                     )
                                 }
                             }

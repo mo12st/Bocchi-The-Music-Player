@@ -341,6 +341,8 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    /** How the words are set, chosen from the lyrics screen as well as Settings. */
+    fun setLyricsStyle(value: LyricsStyle)
     fun setEightDMode(value: Int)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)

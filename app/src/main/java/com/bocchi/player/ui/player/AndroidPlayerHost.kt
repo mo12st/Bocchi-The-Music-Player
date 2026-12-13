@@ -1,5 +1,6 @@
 package com.bocchi.player.ui.player
 
+import com.bocchi.player.data.settings.LyricsStyle
 import com.bocchi.player.wear.WearBridge
 import android.content.Context
 import android.database.ContentObserver
@@ -123,6 +124,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setLyricsStyle(value: LyricsStyle) = AppSettings.setLyricsStyle(value)
         override fun setEightDMode(value: Int) = AppSettings.setEightDMode(value)
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
