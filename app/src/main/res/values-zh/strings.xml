@@ -1030,10 +1030,12 @@
     <string name="use_this_profile">使用此资料</string>
 
 
-    <string name="lyrics_style">歌词外观</string>
-    <string name="lyrics_style_plain">简约</string>
-    <string name="lyrics_style_artwork">专辑封面</string>
-    <string name="lyrics_style_timed">跟唱</string>
+    <string name="lyrics_style">歌词主题</string>
+    <string name="lyrics_theme_classic">经典</string>
+    <string name="lyrics_theme_neon">霓虹</string>
+    <string name="lyrics_theme_ember">余烬</string>
+    <string name="lyrics_theme_ink">墨色</string>
+    <string name="lyrics_theme_aurora">极光</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

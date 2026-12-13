@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">Esta letra ya está en %1$s</string>
     <string name="lyrics_already_romanized">Esta letra ya usa caracteres latinos</string>
     <string name="lyrics_by">Letra de %1$s</string>
+    <string name="lyric_theme">Tema de la letra</string>
+    <string name="lyric_theme_classic">Clásico</string>
+    <string name="lyric_theme_neon">Neón</string>
+    <string name="lyric_theme_ember">Brasa</string>
+    <string name="lyric_theme_ink">Tinta</string>
+    <string name="lyric_theme_aurora">Aurora</string>
     <string-array name="lyrics_intro_lines">
         <item>Entra el ritmo</item>
         <item>Empieza la canción</item>

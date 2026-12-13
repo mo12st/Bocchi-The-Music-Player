@@ -123,6 +123,12 @@
     <string name="lossless">بدون فقدان للجودة</string>
     <string name="lyrics_already_romanized">الكلمات دي مكتوبة بحروف لاتينية أصلاً</string>
     <string name="lyrics_by">كلمات: %1$s</string>
+    <string name="lyric_theme">ثيم الكلمات</string>
+    <string name="lyric_theme_classic">كلاسيكي</string>
+    <string name="lyric_theme_neon">نيون</string>
+    <string name="lyric_theme_ember">جمر</string>
+    <string name="lyric_theme_ink">حبر</string>
+    <string name="lyric_theme_aurora">شفق</string>
     <string-array name="lyrics_intro_lines">
         <item>الإيقاع داخل</item>
         <item>الأغنية بتبدأ</item>

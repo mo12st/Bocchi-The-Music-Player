@@ -54,6 +54,12 @@
     <string name="lyrics_already_in_language">These lyrics are already in %1$s</string>
     <string name="lyrics_already_romanized">These lyrics already use Latin characters</string>
     <string name="lyrics_by">Lyrics by %1$s</string>
+    <string name="lyric_theme">Lyric theme</string>
+    <string name="lyric_theme_classic">Classic</string>
+    <string name="lyric_theme_neon">Neon</string>
+    <string name="lyric_theme_ember">Ember</string>
+    <string name="lyric_theme_ink">Ink</string>
+    <string name="lyric_theme_aurora">Aurora</string>
     <string-array name="lyrics_intro_lines">
         <item>The beat is landing</item>
         <item>The song is starting</item>

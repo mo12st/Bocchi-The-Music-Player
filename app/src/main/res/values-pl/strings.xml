@@ -1089,10 +1089,12 @@
     <string name="use_this_profile">Użyj tego profilu</string>
 
 
-    <string name="lyrics_style">Wygląd tekstu</string>
-    <string name="lyrics_style_plain">Prosty</string>
-    <string name="lyrics_style_artwork">Okładka</string>
-    <string name="lyrics_style_timed">Śpiewaj razem</string>
+    <string name="lyrics_style">Motyw tekstu</string>
+    <string name="lyrics_theme_classic">Klasyczny</string>
+    <string name="lyrics_theme_neon">Neon</string>
+    <string name="lyrics_theme_ember">Żar</string>
+    <string name="lyrics_theme_ink">Atrament</string>
+    <string name="lyrics_theme_aurora">Zorza</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

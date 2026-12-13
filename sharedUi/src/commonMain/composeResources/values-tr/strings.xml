@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">Bu sözler zaten %1$s dilinde</string>
     <string name="lyrics_already_romanized">Bu sözler zaten Latin harfleri kullanıyor</string>
     <string name="lyrics_by">Sözler: %1$s</string>
+    <string name="lyric_theme">Şarkı sözü teması</string>
+    <string name="lyric_theme_classic">Klasik</string>
+    <string name="lyric_theme_neon">Neon</string>
+    <string name="lyric_theme_ember">Kor</string>
+    <string name="lyric_theme_ink">Mürekkep</string>
+    <string name="lyric_theme_aurora">Aurora</string>
     <string-array name="lyrics_intro_lines">
         <item>Ritim geliyor</item>
         <item>Şarkı başlıyor</item>

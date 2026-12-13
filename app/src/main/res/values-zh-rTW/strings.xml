@@ -1030,10 +1030,12 @@
     <string name="use_this_profile">使用此資料</string>
 
 
-    <string name="lyrics_style">歌詞外觀</string>
-    <string name="lyrics_style_plain">簡約</string>
-    <string name="lyrics_style_artwork">專輯封面</string>
-    <string name="lyrics_style_timed">跟唱</string>
+    <string name="lyrics_style">歌詞主題</string>
+    <string name="lyrics_theme_classic">經典</string>
+    <string name="lyrics_theme_neon">霓虹</string>
+    <string name="lyrics_theme_ember">餘燼</string>
+    <string name="lyrics_theme_ink">墨色</string>
+    <string name="lyrics_theme_aurora">極光</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

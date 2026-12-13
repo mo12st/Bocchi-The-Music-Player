@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">歌詞已經是%1$s</string>
     <string name="lyrics_already_romanized">這些歌詞已經是拉丁字母</string>
     <string name="lyrics_by">歌詞來自 %1$s</string>
+    <string name="lyric_theme">歌詞主題</string>
+    <string name="lyric_theme_classic">經典</string>
+    <string name="lyric_theme_neon">霓虹</string>
+    <string name="lyric_theme_ember">餘燼</string>
+    <string name="lyric_theme_ink">墨色</string>
+    <string name="lyric_theme_aurora">極光</string>
     <string-array name="lyrics_intro_lines">
         <item>節奏落地啦</item>
         <item>歌曲開始啦</item>

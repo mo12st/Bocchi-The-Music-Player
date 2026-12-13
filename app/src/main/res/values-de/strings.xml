@@ -1051,10 +1051,12 @@
     <string name="use_this_profile">Dieses Profil nutzen</string>
 
 
-    <string name="lyrics_style">Textbild</string>
-    <string name="lyrics_style_plain">Schlicht</string>
-    <string name="lyrics_style_artwork">Albumcover</string>
-    <string name="lyrics_style_timed">Mitsingen</string>
+    <string name="lyrics_style">Lyrik-Thema</string>
+    <string name="lyrics_theme_classic">Klassisch</string>
+    <string name="lyrics_theme_neon">Neon</string>
+    <string name="lyrics_theme_ember">Glut</string>
+    <string name="lyrics_theme_ink">Tinte</string>
+    <string name="lyrics_theme_aurora">Polarlicht</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

@@ -1030,10 +1030,12 @@
     <string name="use_this_profile">Gunakan profil ini</string>
 
 
-    <string name="lyrics_style">Tampilan lirik</string>
-    <string name="lyrics_style_plain">Polos</string>
-    <string name="lyrics_style_artwork">Sampul album</string>
-    <string name="lyrics_style_timed">Nyanyi bareng</string>
+    <string name="lyrics_style">Tema lirik</string>
+    <string name="lyrics_theme_classic">Klasik</string>
+    <string name="lyrics_theme_neon">Neon</string>
+    <string name="lyrics_theme_ember">Bara</string>
+    <string name="lyrics_theme_ink">Tinta</string>
+    <string name="lyrics_theme_aurora">Aurora</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

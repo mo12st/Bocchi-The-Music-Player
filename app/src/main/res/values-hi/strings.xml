@@ -1051,10 +1051,12 @@
     <string name="use_this_profile">इस प्रोफ़ाइल का उपयोग करें</string>
 
 
-    <string name="lyrics_style">बोल का रूप</string>
-    <string name="lyrics_style_plain">सादा</string>
-    <string name="lyrics_style_artwork">एल्बम कवर</string>
-    <string name="lyrics_style_timed">साथ गाएँ</string>
+    <string name="lyrics_style">लिरिक थीम</string>
+    <string name="lyrics_theme_classic">क्लासिक</string>
+    <string name="lyrics_theme_neon">नियॉन</string>
+    <string name="lyrics_theme_ember">अंगार</string>
+    <string name="lyrics_theme_ink">स्याही</string>
+    <string name="lyrics_theme_aurora">ध्रुवीय ज्योति</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

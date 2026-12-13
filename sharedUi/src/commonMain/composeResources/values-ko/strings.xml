@@ -52,6 +52,12 @@
     <string name="lyrics_already_in_language">이 가사는 이미 %1$s입니다</string>
     <string name="lyrics_already_romanized">이 가사는 이미 로마자를 사용하고 있습니다</string>
     <string name="lyrics_by">가사: %1$s</string>
+    <string name="lyric_theme">가사 테마</string>
+    <string name="lyric_theme_classic">클래식</string>
+    <string name="lyric_theme_neon">네온</string>
+    <string name="lyric_theme_ember">잔불</string>
+    <string name="lyric_theme_ink">잉크</string>
+    <string name="lyric_theme_aurora">오로라</string>
     <string-array name="lyrics_intro_lines">
         <item>비트가 깔리는 중</item>
         <item>노래가 시작하는 중</item>

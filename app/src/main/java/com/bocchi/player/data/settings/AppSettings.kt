@@ -716,7 +716,7 @@ object AppSettings {
     val lyricsBlur = MutableStateFlow(true)
 
     /** How the lyrics panel sets the words. See [LyricsStyle]. */
-    val lyricsStyle = MutableStateFlow(LyricsStyle.PLAIN)
+    val lyricsStyle = MutableStateFlow(LyricsStyle.CLASSIC)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -1391,9 +1391,9 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
-        lyricsStyle.value = runCatching {
-            LyricsStyle.valueOf(prefs.getString(KEY_LYRICS_STYLE, null) ?: LyricsStyle.PLAIN.name)
-        }.getOrDefault(LyricsStyle.PLAIN)
+        // The three names this replaced are carried over rather than reset; see
+        // LyricsStyle.fromStored.
+        lyricsStyle.value = LyricsStyle.fromStored(prefs.getString(KEY_LYRICS_STYLE, null))
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()

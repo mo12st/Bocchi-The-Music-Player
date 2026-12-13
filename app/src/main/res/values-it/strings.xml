@@ -1024,10 +1024,12 @@
     <string name="upgrade_quality">Migliora qualità</string>
 
 
-    <string name="lyrics_style">Aspetto del testo</string>
-    <string name="lyrics_style_plain">Semplice</string>
-    <string name="lyrics_style_artwork">Copertina</string>
-    <string name="lyrics_style_timed">Canta insieme</string>
+    <string name="lyrics_style">Tema dei testi</string>
+    <string name="lyrics_theme_classic">Classico</string>
+    <string name="lyrics_theme_neon">Neon</string>
+    <string name="lyrics_theme_ember">Brace</string>
+    <string name="lyrics_theme_ink">Inchiostro</string>
+    <string name="lyrics_theme_aurora">Aurora</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

@@ -800,10 +800,12 @@
     <string name="card_plays_format">%1$s lượt phát</string>
     <string name="card_songs_format">%1$s bài hát</string>
 
-    <string name="lyrics_style">Kiểu lời bài hát</string>
-    <string name="lyrics_style_plain">Đơn giản</string>
-    <string name="lyrics_style_artwork">Bìa album</string>
-    <string name="lyrics_style_timed">Hát theo</string>
+    <string name="lyrics_style">Giao diện lời bài hát</string>
+    <string name="lyrics_theme_classic">Cổ điển</string>
+    <string name="lyrics_theme_neon">Neon</string>
+    <string name="lyrics_theme_ember">Than hồng</string>
+    <string name="lyrics_theme_ink">Mực</string>
+    <string name="lyrics_theme_aurora">Cực quang</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

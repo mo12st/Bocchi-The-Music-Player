@@ -1060,10 +1060,12 @@
     <string name="use_this_profile">השתמש בפרופיל זה</string>
 
 
-    <string name="lyrics_style">מראה המילים</string>
-    <string name="lyrics_style_plain">פשוט</string>
-    <string name="lyrics_style_artwork">עטיפת האלבום</string>
-    <string name="lyrics_style_timed">לשיר יחד</string>
+    <string name="lyrics_style">ערכת מילים</string>
+    <string name="lyrics_theme_classic">קלאסי</string>
+    <string name="lyrics_theme_neon">ניאון</string>
+    <string name="lyrics_theme_ember">גחלים</string>
+    <string name="lyrics_theme_ink">דיו</string>
+    <string name="lyrics_theme_aurora">זוהר</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

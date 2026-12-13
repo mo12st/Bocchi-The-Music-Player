@@ -32,24 +32,44 @@ enum class AudioQuality(
  *
  * A separate axis from the app theme, which is how the app is drawn: this is
  * how the song's words are set, and the two are chosen in two different rows.
- * Three styles rather than one style and a slider, because the point of them is
- * that they read differently at a glance.
+ * Each theme is a colour for the words and a character for the wipe that
+ * crosses them as they are sung, so no two of them are the same screen in a
+ * different shade.
  */
 enum class LyricsStyle {
-    /** White words, the sung part lit, the rest held back. What the panel always did. */
-    PLAIN,
+    /** White words and the soft edge the panel always had. The one that changes nothing. */
+    CLASSIC,
 
-    /** The words take their colour from the cover of the song being sung. */
-    ARTWORK,
+    /** Electric cyan on indigo, with a wide glowing edge and a bar under the line. */
+    NEON,
 
-    /**
-     * The sung words carry the theme's accent and a heavier bloom, so the eye
-     * follows the singing. Where a file has line timings but no word timings the
-     * whole line lights at its start, and where it has no timings at all the
-     * text simply stays lit: the style follows the words to the resolution the
-     * file actually has, and never pretends to a timing it was not given.
-     */
-    TIMED,
+    /** Amber, a warm bloom, and a narrow edge: a candle rather than a lamp. */
+    EMBER,
+
+    /** White on near-black with a hard edge and no bloom at all: the wipe, not a glow. */
+    INK,
+
+    /** The cover's own colour, washed wide enough to read as light rather than a line. */
+    AURORA,
+    ;
+
+    companion object {
+        /**
+         * The theme a stored name means.
+         *
+         * The first set of these was called PLAIN, ARTWORK and TIMED, and a
+         * phone that has been through that build still holds one of those names.
+         * They carry over rather than resetting to the default, because a
+         * preference the reader chose should not be taken away by an update;
+         * anything unrecognised, including nothing at all, is CLASSIC.
+         */
+        fun fromStored(name: String?): LyricsStyle = when (name) {
+            "PLAIN" -> CLASSIC
+            "ARTWORK" -> AURORA
+            "TIMED" -> NEON
+            else -> entries.firstOrNull { it.name == name } ?: CLASSIC
+        }
+    }
 }
 
 /** What the phone's main player stands on, below the artwork. */

@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">Lirik ini sudah dalam %1$s</string>
     <string name="lyrics_already_romanized">Lirik ini sudah memakai huruf Latin</string>
     <string name="lyrics_by">Lirik oleh %1$s</string>
+    <string name="lyric_theme">Tema lirik</string>
+    <string name="lyric_theme_classic">Klasik</string>
+    <string name="lyric_theme_neon">Neon</string>
+    <string name="lyric_theme_ember">Bara</string>
+    <string name="lyric_theme_ink">Tinta</string>
+    <string name="lyric_theme_aurora">Aurora</string>
     <string-array name="lyrics_intro_lines">
         <item>Ketukan mulai terasa</item>
         <item>Lagu segera dimulai</item>

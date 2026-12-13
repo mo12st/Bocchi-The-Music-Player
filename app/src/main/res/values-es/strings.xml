@@ -1023,10 +1023,12 @@
     <string name="playlist_action">Lista de reproducción</string>
 
 
-    <string name="lyrics_style">Aspecto de la letra</string>
-    <string name="lyrics_style_plain">Sencillo</string>
-    <string name="lyrics_style_artwork">Portada</string>
-    <string name="lyrics_style_timed">Canta con ella</string>
+    <string name="lyrics_style">Tema de la letra</string>
+    <string name="lyrics_theme_classic">Clásico</string>
+    <string name="lyrics_theme_neon">Neón</string>
+    <string name="lyrics_theme_ember">Brasa</string>
+    <string name="lyrics_theme_ink">Tinta</string>
+    <string name="lyrics_theme_aurora">Aurora</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 

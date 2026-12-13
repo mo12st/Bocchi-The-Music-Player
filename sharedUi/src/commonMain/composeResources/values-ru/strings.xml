@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">Текст уже на языке %1$s</string>
     <string name="lyrics_already_romanized">Этот текст уже написан латиницей</string>
     <string name="lyrics_by">Текст песни: %1$s</string>
+    <string name="lyric_theme">Тема текста</string>
+    <string name="lyric_theme_classic">Классика</string>
+    <string name="lyric_theme_neon">Неон</string>
+    <string name="lyric_theme_ember">Угли</string>
+    <string name="lyric_theme_ink">Чернила</string>
+    <string name="lyric_theme_aurora">Сияние</string>
     <string-array name="lyrics_intro_lines">
         <item>Бит набирает обороты</item>
         <item>Песня начинается</item>

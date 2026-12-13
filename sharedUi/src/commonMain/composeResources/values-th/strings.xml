@@ -50,6 +50,12 @@
     <string name="lyrics_already_in_language">เนื้อเพลงนี้เป็นภาษา %1$s อยู่แล้ว</string>
     <string name="lyrics_already_romanized">เนื้อเพลงนี้ใช้อักษรละตินอยู่แล้ว</string>
     <string name="lyrics_by">เนื้อเพลงโดย %1$s</string>
+    <string name="lyric_theme">ธีมเนื้อเพลง</string>
+    <string name="lyric_theme_classic">คลาสสิก</string>
+    <string name="lyric_theme_neon">นีออน</string>
+    <string name="lyric_theme_ember">ถ่านไฟ</string>
+    <string name="lyric_theme_ink">หมึก</string>
+    <string name="lyric_theme_aurora">ออโรรา</string>
     <string-array name="lyrics_intro_lines">
         <item>จังหวะกำลังจะมา</item>
         <item>เพลงกำลังเริ่ม</item>

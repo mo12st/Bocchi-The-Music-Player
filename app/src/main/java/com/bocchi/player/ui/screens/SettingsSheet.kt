@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -126,6 +127,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -201,6 +203,8 @@ import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
+import com.bocchi.player.ui.player.LyricsInk
+import com.bocchi.player.ui.player.rememberLyricsInk
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
@@ -2539,14 +2543,13 @@ private fun LyricsStylePicker(title: String, selected: LyricsStyle) {
 @Composable
 private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    // A cover's colour cannot be known before a song is playing, so the card
-    // that borrows one shows the colour the player would fall back to anyway.
-    val sung = when (style) {
-        LyricsStyle.PLAIN -> Color.White
-        LyricsStyle.ARTWORK -> scheme.primary
-        LyricsStyle.TIMED -> scheme.primary
-    }
-    val unsung = Color.White.copy(alpha = if (style == LyricsStyle.TIMED) 0.22f else 0.45f)
+    // Drawn with the same ink the panel draws the words with, so the card is
+    // the theme rather than a picture of it. There is no song playing in
+    // Settings, so the cover-coloured theme shows the accent it falls back to
+    // when a cover has nothing to give.
+    val ink = rememberLyricsInk(style, artworkUrl = null)
+    val sung = ink.sung
+    val unsung = ink.unsung.copy(alpha = ink.unsungAlpha)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -2570,19 +2573,44 @@ private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: (
             Column {
                 LyricPreviewBar(widthFraction = 0.9f, colour = unsung)
                 Spacer(Modifier.height(7.dp))
-                Box {
-                    if (style == LyricsStyle.TIMED) {
-                        // The bloom the timed style puts on the words it is
-                        // carrying, at the size it really is.
+                // The line being sung: lit up to the edge, still to come after
+                // it. The width of the fade between the two is the theme's own
+                // edge, so a hard theme shows a cut and a soft one shows a wash.
+                Box(Modifier.height(7.dp).fillMaxWidth(0.78f)) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(unsung),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colorStops = edgeStops(ink, sung, unsung),
+                                ),
+                            ),
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.height(3.dp).fillMaxWidth(0.78f)) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(scheme.surfaceVariant.copy(alpha = 0.5f)),
+                    )
+                    ink.bar?.let { bar ->
                         Box(
                             Modifier
-                                .height(12.dp)
-                                .fillMaxWidth(0.78f)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(sung.copy(alpha = 0.35f)),
+                                .fillMaxHeight()
+                                .fillMaxWidth(0.55f)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(bar),
                         )
                     }
-                    LyricPreviewBar(widthFraction = 0.78f, colour = sung, height = 7.dp)
                 }
                 Spacer(Modifier.height(7.dp))
                 LyricPreviewBar(widthFraction = 0.62f, colour = unsung)
@@ -2600,6 +2628,27 @@ private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: (
     }
 }
 
+/**
+ * The sung-to-unsung fade the card draws, in the theme's own width.
+ *
+ * A theme with no feather is a cut: two stops in the same place. A wide one
+ * spreads the fade across the whole bar, which is the difference the eye is
+ * being asked to see between Ink and Aurora.
+ */
+private fun edgeStops(ink: LyricsInk, sung: Color, unsung: Color): Array<Pair<Float, Color>> {
+    // The preview bar is 78% of a 96dp card, and the feather is stated in dp
+    // against the panel's own width, so the share is scaled to stay readable at
+    // card size rather than reproduced exactly.
+    val share = (ink.feather.value / 160f).coerceIn(0f, 0.9f)
+    val from = 0.5f - share / 2f
+    val to = 0.5f + share / 2f
+    return if (share <= 0.01f) {
+        arrayOf(0f to sung, 0.5f to sung, 0.5f to unsung, 1f to unsung)
+    } else {
+        arrayOf(0f to sung, from to sung, to to unsung, 1f to unsung)
+    }
+}
+
 @Composable
 private fun LyricPreviewBar(widthFraction: Float, colour: Color, height: Dp = 6.dp) {
     Box(
@@ -2614,9 +2663,11 @@ private fun LyricPreviewBar(widthFraction: Float, colour: Color, height: Dp = 6.
 @Composable
 private fun LyricsStyle.localizedLabel(): String = stringResource(
     when (this) {
-        LyricsStyle.PLAIN -> R.string.lyrics_style_plain
-        LyricsStyle.ARTWORK -> R.string.lyrics_style_artwork
-        LyricsStyle.TIMED -> R.string.lyrics_style_timed
+        LyricsStyle.CLASSIC -> R.string.lyrics_theme_classic
+        LyricsStyle.NEON -> R.string.lyrics_theme_neon
+        LyricsStyle.EMBER -> R.string.lyrics_theme_ember
+        LyricsStyle.INK -> R.string.lyrics_theme_ink
+        LyricsStyle.AURORA -> R.string.lyrics_theme_aurora
     },
 )
 

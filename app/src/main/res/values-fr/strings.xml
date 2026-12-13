@@ -1052,10 +1052,12 @@
     <string name="use_this_profile">Utiliser ce profil</string>
 
 
-    <string name="lyrics_style">Style des paroles</string>
-    <string name="lyrics_style_plain">Simple</string>
-    <string name="lyrics_style_artwork">Pochette</string>
-    <string name="lyrics_style_timed">Chante avec</string>
+    <string name="lyrics_style">Thème des paroles</string>
+    <string name="lyrics_theme_classic">Classique</string>
+    <string name="lyrics_theme_neon">Néon</string>
+    <string name="lyrics_theme_ember">Braise</string>
+    <string name="lyrics_theme_ink">Encre</string>
+    <string name="lyrics_theme_aurora">Aurore</string>
     <string name="lyrics_offset">Décalage des paroles</string>
 
 

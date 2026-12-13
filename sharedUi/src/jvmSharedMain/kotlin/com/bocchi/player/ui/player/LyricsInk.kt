@@ -6,45 +6,114 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.bocchi.player.data.settings.LyricsStyle
 
 /**
- * How a lyric style paints the words.
+ * How a lyric theme paints the words and how it crosses them as they are sung.
  *
- * The renderer already had every lever this needs - the ink colour, how far the
- * not-yet-sung words are held back, and how hard the bloom is driven - so a
- * style is a choice of values for them rather than a second renderer. [Plain] is
- * exactly what the panel did before styles existed, which is what keeps the
- * default from changing anything.
+ * The renderer already had every lever this needs - the colour of the sung
+ * words, the colour of the ones still to come, how hard the bloom is driven, and
+ * how wide the wipe's soft edge is - so a theme is a choice of values for them
+ * rather than a second renderer. [Plain] is exactly what the panel did before
+ * themes existed, which is what keeps the default from changing anything.
+ *
+ * The wipe itself is the progress effect: it is driven by the line's own
+ * timings, so it moves with the singing rather than on a clock of its own. A
+ * theme chooses how that edge looks - hard, narrow, or wide enough to read as
+ * light - and whether the line also carries a bar that fills as it is sung,
+ * which is the only progress cue a file without word timings can honestly give.
  */
-internal class LyricsInk(
-    /** The colour of the sung words. */
-    val ink: Color,
+class LyricsInk(
+    /** The colour of the words already sung. */
+    val sung: Color,
+    /** The colour of the words still to come, drawn at [unsungAlpha]. */
+    val unsung: Color,
     /** How far the words ahead of the singing are held back. */
     val unsungAlpha: Float,
-    /** Multiplies the panel's own bloom; 1 is what it always was. */
+    /** The colour of the bloom coming off a held note. */
+    val glow: Color,
+    /** Multiplies the panel's own bloom; 1 is what it always was, 0 is none. */
     val glowScale: Float,
+    /** How far the wipe's edge is softened. Zero leaves a hard edge. */
+    val feather: Dp,
+    /** A bar under the playing line that fills as the line is sung, or null for none. */
+    val bar: Color?,
 ) {
     companion object {
         /** White at the panel's own unsung alpha, with no extra bloom. */
-        val Plain = LyricsInk(Color.White, 0.45f, 1f)
+        val Plain = LyricsInk(
+            sung = Color.White,
+            unsung = Color.White,
+            unsungAlpha = 0.45f,
+            glow = Color.White,
+            glowScale = 1f,
+            feather = 30.dp,
+            bar = null,
+        )
     }
 }
 
-/** The ink for [style], with the cover's colour resolved for [LyricsStyle.ARTWORK]. */
+/** The ink for [style], with the cover's colour resolved for [LyricsStyle.AURORA]. */
 @Composable
-internal fun rememberLyricsInk(style: LyricsStyle, artworkUrl: String?): LyricsInk = when (style) {
-    LyricsStyle.PLAIN -> LyricsInk.Plain
-    LyricsStyle.ARTWORK -> LyricsInk(rememberArtworkAccent(artworkUrl), 0.45f, 1f)
-    LyricsStyle.TIMED -> LyricsInk(
-        ink = MaterialTheme.colorScheme.primary,
-        // Further back than the plain look holds them: the contrast between sung
-        // and unsung is the whole point of the style, plus a heavier bloom on the
-        // words actually being carried.
-        unsungAlpha = 0.26f,
-        glowScale = 1.5f,
+fun rememberLyricsInk(style: LyricsStyle, artworkUrl: String?): LyricsInk = when (style) {
+    LyricsStyle.CLASSIC -> LyricsInk.Plain
+    LyricsStyle.NEON -> LyricsInk(
+        sung = NeonCyan,
+        unsung = NeonIndigo,
+        unsungAlpha = 0.55f,
+        glow = NeonCyan,
+        glowScale = 1.9f,
+        feather = 44.dp,
+        bar = NeonCyan,
     )
+    LyricsStyle.EMBER -> LyricsInk(
+        sung = EmberAmber,
+        unsung = EmberBrown,
+        unsungAlpha = 0.55f,
+        glow = EmberAmber,
+        glowScale = 1.5f,
+        feather = 22.dp,
+        bar = EmberAmber,
+    )
+    LyricsStyle.INK -> LyricsInk(
+        sung = Color.White,
+        // Further back than the plain look holds them: the contrast between what
+        // has been sung and what has not is the whole of this theme, and a bloom
+        // would put the light back where the hard edge was meant to be.
+        unsung = Color.White,
+        unsungAlpha = 0.24f,
+        glow = Color.White,
+        glowScale = 0f,
+        feather = 0.dp,
+        bar = Color.White,
+    )
+    LyricsStyle.AURORA -> {
+        val accent = rememberArtworkAccent(artworkUrl)
+        LyricsInk(
+            sung = accent,
+            unsung = accent,
+            unsungAlpha = 0.42f,
+            glow = accent,
+            glowScale = 1.6f,
+            feather = 60.dp,
+            bar = accent,
+        )
+    }
 }
+
+/** Electric cyan, bright enough to read on any cover behind it. */
+private val NeonCyan = Color(0xFF4DF3FF)
+
+/** The indigo the cyan is sung out of. Light enough that the coming words still read. */
+private val NeonIndigo = Color(0xFF9AA6F0)
+
+/** Amber, for a candle rather than a lamp. */
+private val EmberAmber = Color(0xFFFFB259)
+
+/** The warm brown the amber is sung out of. */
+private val EmberBrown = Color(0xFFC98F72)
 
 /**
  * A colour from the cover of the song being sung, or the theme's accent when

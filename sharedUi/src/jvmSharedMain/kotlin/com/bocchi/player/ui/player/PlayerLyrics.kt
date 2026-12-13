@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -51,10 +53,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,8 +92,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -126,6 +133,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bocchi.player.data.settings.LyricsStyle
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.sharedui.resources.*
 import com.bocchi.player.data.LocaleTags
@@ -328,6 +336,9 @@ private const val SUB_LYRIC_CLOSE_MS = 260
  * cut back into a wavefront.
  */
 private val WIPE_FEATHER = 30.dp
+
+/** The progress bar's thickness. Laid over the row, so it adds no height. */
+private val BAR_HEIGHT = 3.dp
 
 /**
  * How far the word being sung lifts off the line.
@@ -834,13 +845,28 @@ private fun SweptLyricLine(
     glowRadius: Dp = GLOW_RADIUS,
     glowRoom: Dp = 0.dp,
     glowLayerOutset: Dp = 0.dp,
-    feather: Boolean = false,
+    /** How far the wipe's edge is softened, in pixels. Zero leaves a hard edge. */
+    featherPx: Float = 0f,
     rise: Boolean = true,
     alignEnd: Boolean = false,
     laneLocked: Boolean = false,
     translationProgress: State<Float>? = null,
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
+    /** What the words not yet sung are set in, under [dimAlpha]. */
+    dimColor: Color = color,
+    /** What the bloom coming off a held note is coloured. */
+    glowColor: Color = color,
+    /**
+     * A bar under this line that fills as the line is sung, or null for none.
+     *
+     * The wipe already follows the singing where a file timestamps words; this
+     * is the same progress drawn where it only timestamps lines, and there is
+     * nothing for a wipe to cross. It reads the clock in draw, like the wipe,
+     * and fills from the line's start edge, so it runs the way the words do in
+     * either direction.
+     */
+    bar: Color? = null,
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -937,7 +963,7 @@ private fun SweptLyricLine(
             // Not started: nothing lit, the dim copy is the whole of it.
             position <= line.timeMs -> Unit
             else -> layout?.let {
-                sweepTo(it, line.revealedChars(position), line.sweepSpans, feather)
+                sweepTo(it, line.revealedChars(position), line.sweepSpans, featherPx)
             }
         }
     }
@@ -950,7 +976,7 @@ private fun SweptLyricLine(
         Text(
             text = line.text,
             style = style,
-            color = color.copy(alpha = dimAlpha),
+            color = dimColor.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
             onTextLayout = { layout = it },
@@ -965,7 +991,7 @@ private fun SweptLyricLine(
             Text(
                 text = line.text,
                 style = style,
-                color = color,
+                color = glowColor,
                 maxLines = maxLines,
                 overflow = overflow,
                 modifier = glowAlphaLayer
@@ -1006,7 +1032,7 @@ private fun SweptLyricLine(
             modifier = riseAgainst(
                 Modifier
                     .graphicsLayer {
-                        compositingStrategy = if (feather) {
+                        compositingStrategy = if (featherPx > 0f) {
                             CompositingStrategy.Offscreen
                         } else {
                             CompositingStrategy.Auto
@@ -1016,6 +1042,32 @@ private fun SweptLyricLine(
                     .then(sweep),
             ),
         )
+        if (bar != null) {
+            // Laid over the bottom of the row rather than under it, so a line
+            // carrying a bar is exactly as tall as one that is not and the
+            // panel's scroll positions do not depend on which theme is on.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(BAR_HEIGHT)
+                    .drawBehind {
+                        val now = drawnAt()
+                        val span = line.endMs - line.timeMs
+                        if (span <= 0L) return@drawBehind
+                        val through = ((now - line.timeMs).toFloat() / span).coerceIn(0f, 1f)
+                        if (through <= 0f) return@drawBehind
+                        val filled = size.width * through
+                        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - filled else 0f
+                        drawRoundRect(
+                            color = bar,
+                            topLeft = Offset(left, 0f),
+                            size = Size(filled, size.height),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                        )
+                    },
+            )
+        }
     }
 }
 
@@ -1377,7 +1429,7 @@ private fun ContentDrawScope.sweepTo(
     layout: TextLayoutResult,
     revealedChars: Float,
     spans: List<IntRange>,
-    feather: Boolean,
+    featherWidth: Float,
 ) {
     if (revealedChars <= 0f) return
     val textLen = layout.layoutInput.text.length
@@ -1432,9 +1484,9 @@ private fun ContentDrawScope.sweepTo(
         // Grown in over the first [WIPE_FEATHER] of each row rather than
         // opened at full width, or the first letter of every row would pop in
         // half-lit the frame the sweep reached it.
-        val featherPx = if (feather && cut) {
+        val featherPx = if (featherWidth > 0f && cut) {
             minOf(
-                WIPE_FEATHER.toPx(),
+                featherWidth,
                 if (rtl) lineRight - safeCharPos else safeCharPos - lineLeft,
             )
         } else {
@@ -2630,6 +2682,8 @@ private fun PanelVoice(
     ink: LyricsInk = LyricsInk.Plain,
     modifier: Modifier = Modifier,
 ) {
+    // The wipe's edge is a length on screen, and a theme states it in dp.
+    val featherPx = with(LocalDensity.current) { ink.feather.toPx() }
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
     val arabicScript = remember(line.text) { usesArabicScript(line.text) }
     val lyricStyle = if (arabicScript) {
@@ -2658,12 +2712,15 @@ private fun PanelVoice(
             modifier = modifier,
             glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
-            feather = isActive,
+            featherPx = if (isActive) featherPx else 0f,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = ink.ink,
+            color = ink.sung,
+            dimColor = ink.unsung,
+            glowColor = ink.glow,
+            bar = ink.bar.takeIf { isActive },
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2682,12 +2739,15 @@ private fun PanelVoice(
             modifier = modifier,
             glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
-            feather = isActive,
+            featherPx = if (isActive) featherPx else 0f,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = ink.ink,
+            color = ink.sung,
+            dimColor = ink.unsung,
+            glowColor = ink.glow,
+            bar = ink.bar.takeIf { isActive },
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -2707,7 +2767,7 @@ private fun PanelVoice(
         Text(
             text = line.text,
             style = lyricStyle,
-            color = ink.ink.copy(alpha = lit),
+            color = ink.sung.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )
@@ -2862,6 +2922,7 @@ private fun CurrentLyricLine(
     // look like a setting that half works.
     val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
     val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
+    val stripFeatherPx = with(LocalDensity.current) { ink.feather.toPx() }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
@@ -3028,9 +3089,11 @@ private fun CurrentLyricLine(
                     overflow = TextOverflow.Ellipsis,
                     glowAlpha = if (itemIndex == index) glow * ink.glowScale else 0f,
                     glowLayerOutset = GLOW_ROOM,
-                    feather = itemIndex == index,
+                    featherPx = if (itemIndex == index) stripFeatherPx else 0f,
                     rise = false,
-                    color = ink.ink,
+                    color = ink.sung,
+                    dimColor = ink.unsung,
+                    glowColor = ink.glow,
                     modifier = fading,
                 )
             } else {
@@ -3039,7 +3102,7 @@ private fun CurrentLyricLine(
                     text = lineText,
                     style = voiceStyle(
                         stripStyle.copy(
-                            color = if (itemInstrumental) ink.ink.copy(alpha = 0.5f) else ink.ink
+                            color = if (itemInstrumental) ink.sung.copy(alpha = 0.5f) else ink.sung
                         ),
                         lineText,
                         alignEnd = false,

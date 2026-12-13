@@ -1079,10 +1079,12 @@
     <string name="use_this_profile">Использовать этот профиль</string>
 
 
-    <string name="lyrics_style">Вид текста</string>
-    <string name="lyrics_style_plain">Простой</string>
-    <string name="lyrics_style_artwork">Обложка</string>
-    <string name="lyrics_style_timed">Подпевать</string>
+    <string name="lyrics_style">Тема текста</string>
+    <string name="lyrics_theme_classic">Классика</string>
+    <string name="lyrics_theme_neon">Неон</string>
+    <string name="lyrics_theme_ember">Угли</string>
+    <string name="lyrics_theme_ink">Чернила</string>
+    <string name="lyrics_theme_aurora">Сияние</string>
     <string name="lyrics_offset">Lyrics offset</string>
 
 
