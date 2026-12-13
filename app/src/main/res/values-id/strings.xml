@@ -1821,9 +1821,8 @@
     <string name="look_larger">Lebih besar</string>
     <string name="app_theme">Gaya</string>
     <string name="app_theme_classic">Klasik</string>
-    <string name="app_theme_paper">Kertas</string>
-    <string name="app_theme_glass">Kaca dalam</string>
-    <string name="app_theme_poster">Poster</string>
+    <string name="app_theme_night">Malam</string>
+    <string name="app_theme_ember">Bara</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1864,6 +1863,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">Bulat</string>
-    <string name="app_theme_block">Kotak</string>
 </resources>

@@ -1902,9 +1902,8 @@
     <string name="look_larger">Większy</string>
     <string name="app_theme">Styl</string>
     <string name="app_theme_classic">Klasyczny</string>
-    <string name="app_theme_paper">Papier</string>
-    <string name="app_theme_glass">Głębokie szkło</string>
-    <string name="app_theme_poster">Plakat</string>
+    <string name="app_theme_night">Noc</string>
+    <string name="app_theme_ember">Żar</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1945,6 +1944,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">Kula</string>
-    <string name="app_theme_block">Blok</string>
 </resources>

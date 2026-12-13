@@ -1807,9 +1807,8 @@
     <string name="look_larger">Daha büyük</string>
     <string name="app_theme">Stil</string>
     <string name="app_theme_classic">Klasik</string>
-    <string name="app_theme_paper">Kağıt</string>
-    <string name="app_theme_glass">Derin cam</string>
-    <string name="app_theme_poster">Afiş</string>
+    <string name="app_theme_night">Gece</string>
+    <string name="app_theme_ember">Kor</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1850,6 +1849,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">Küre</string>
-    <string name="app_theme_block">Blok</string>
 </resources>

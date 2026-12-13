@@ -1697,9 +1697,8 @@
     <string name="look_larger">더 크게</string>
     <string name="app_theme">스타일</string>
     <string name="app_theme_classic">클래식</string>
-    <string name="app_theme_paper">페이퍼</string>
-    <string name="app_theme_glass">딥 글라스</string>
-    <string name="app_theme_poster">포스터</string>
+    <string name="app_theme_night">밤</string>
+    <string name="app_theme_ember">불씨</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1740,6 +1739,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">오브</string>
-    <string name="app_theme_block">블록</string>
 </resources>

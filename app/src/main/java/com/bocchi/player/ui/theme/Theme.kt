@@ -27,6 +27,7 @@ import com.bocchi.player.data.settings.ArtShape
 import com.bocchi.player.data.settings.ProgressStyle
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
+import com.bocchi.player.ui.theme.LocalHeadingTracking
 import com.bocchi.player.ui.theme.LocalHeadingWeight
 import com.bocchi.player.ui.theme.LocalSectionLabelCaps
 import com.bocchi.player.ui.theme.LocalBarCorner
@@ -368,7 +369,19 @@ fun BocchiTheme(
         // before anything is drawn — see withReadableInk. The look has already
         // laid its own surfaces over the palette by this point, so this is the
         // one place that can see both halves of the combination.
-        val themed = lookScheme(colorSchemeFor(colorTheme, dark, customHue), look).withReadableInk()
+        // The theme's accent replaces the colour theme's primary, and the ink
+        // that sits on it is checked against it below: a theme that brings a
+        // terracotta or a mint has to stay readable, not just different.
+        val base = colorSchemeFor(colorTheme, dark, customHue)
+        val accented = look.accent?.let { accent ->
+            base.copy(
+                primary = accent,
+                // Ink for the accent, picked the way the look picks it for a
+                // surface: dark text on a light accent, light on a dark one.
+                onPrimary = if (accent.luminance() > 0.5f) Color(0xFF101214) else Color.White,
+            )
+        } ?: base
+        val themed = lookScheme(accented, look).withReadableInk()
         // High contrast lifts the muted greys to the scheme's own text colour
         // and strengthens the lines between surfaces. Nothing moves, only how
         // strongly it is drawn.
@@ -438,6 +451,7 @@ fun BocchiTheme(
         LocalSectionLabelCaps provides labelCaps,
         LocalHeadingScale provides headingScale,
         LocalHeadingWeight provides look.headingWeight,
+        LocalHeadingTracking provides look.headingTracking,
     ) {
         MaterialTheme(
             colorScheme = scheme,

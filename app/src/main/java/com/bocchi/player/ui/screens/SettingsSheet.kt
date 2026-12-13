@@ -192,7 +192,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
-import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
@@ -292,7 +291,6 @@ fun SettingsScreen(
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -1579,20 +1577,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
                 )
             }
-            val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = playerThemeTitle,
-                    subtitle = playerTheme.description(),
-                )
-                SegmentedControl(
-                    options = PlayerTheme.entries.map { it.localizedLabel() },
-                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
-                    onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
             // Carries the keywords of the rows that only appear once it is on,
             // so searching "spotify" with animated covers switched off turns up
@@ -2514,14 +2498,7 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(
-    AppTheme.CLASSIC,
-    AppTheme.PAPER,
-    AppTheme.GLASS,
-    AppTheme.POSTER,
-    AppTheme.ORB,
-    AppTheme.BLOCK,
-)
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.NIGHT, AppTheme.EMBER)
 
 /**
  * The lyric style picker: one card per style, in the same idiom as the look
@@ -2644,11 +2621,8 @@ private val LOOK_PREVIEW_HEIGHT = 78.dp
 private fun AppTheme.localizedLabel(): String = stringResource(
     when (this) {
         AppTheme.CLASSIC -> R.string.app_theme_classic
-        AppTheme.PAPER -> R.string.app_theme_paper
-        AppTheme.GLASS -> R.string.app_theme_glass
-        AppTheme.POSTER -> R.string.app_theme_poster
-        AppTheme.ORB -> R.string.app_theme_orb
-        AppTheme.BLOCK -> R.string.app_theme_block
+        AppTheme.NIGHT -> R.string.app_theme_night
+        AppTheme.EMBER -> R.string.app_theme_ember
     },
 )
 
@@ -2749,67 +2723,6 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.DARK -> R.string.dark
     },
 )
-
-@Composable
-private fun PlayerTheme.localizedLabel(): String = stringResource(
-    when (this) {
-        PlayerTheme.DEFAULT -> R.string.player_theme_default
-        PlayerTheme.LEGACY -> R.string.player_theme_legacy
-        PlayerTheme.SIMPLE -> R.string.player_theme_simple
-    },
-)
-
-@Composable
-private fun PlayerTheme.description(): String = stringResource(
-    when (this) {
-        PlayerTheme.DEFAULT -> R.string.player_theme_default_subtitle
-        PlayerTheme.LEGACY -> R.string.player_theme_legacy_subtitle
-        PlayerTheme.SIMPLE -> R.string.player_theme_simple_subtitle
-    },
-)
-
-@Composable
-private fun AppFont.localizedLabel(): String = stringResource(
-    when (this) {
-        AppFont.DEFAULT -> R.string.font_default
-        AppFont.LEGACY -> R.string.font_legacy
-    },
-)
-
-/** The typeface each [AppFont] sets, named under its label. */
-@Composable
-private fun AppFont.description(): String = stringResource(
-    when (this) {
-        AppFont.DEFAULT -> R.string.font_default_subtitle
-        AppFont.LEGACY -> R.string.font_legacy_subtitle
-    },
-)
-
-@Composable
-private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
-    when (this) {
-        AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
-        AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced
-        AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance
-    },
-)
-
-/**
- * Hands the device's own effect panel this app's audio session.
- *
- * Shared with [EqualizerScreen], which offers the same escape hatch a second
- * time next to the equaliser it might be an alternative to.
- */
-internal fun openEqualizer(context: Context, sessionId: Int) {
-    val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-    }
-    runCatching { context.startActivity(intent) }.onFailure {
-        Toast.makeText(context, context.getString(R.string.no_equalizer), Toast.LENGTH_SHORT).show()
-    }
-}
 
 /** Above this, the cache limit slider's subtitle warns rather than reassures. */
 private const val CACHE_WARNING_MB = 2048
@@ -3983,10 +3896,14 @@ private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> U
             modifier = Modifier
                 .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
                 .clip(RoundedCornerShape(cardRadius))
-                .background(scheme.surface)
+                // The card shows the theme's own page and card colour, its own
+                // accent and its own corners: three of the four things a theme
+                // changes, all visible before it is chosen. The fourth, the
+                // player's backdrop, needs a song and cannot be shown here.
+                .background(look.surface ?: scheme.surface)
                 .border(
                     width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.45f),
+                    color = if (selected) (look.accent ?: scheme.primary) else scheme.outline.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(cardRadius),
                 )
                 .padding(11.dp),
@@ -4021,7 +3938,7 @@ private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> U
                         .height(10.dp)
                         .fillMaxWidth(0.55f)
                         .clip(RoundedCornerShape(innerRadius))
-                        .background(scheme.primary.copy(alpha = 0.85f)),
+                        .background((look.accent ?: scheme.primary).copy(alpha = 0.85f)),
                 )
             }
         }

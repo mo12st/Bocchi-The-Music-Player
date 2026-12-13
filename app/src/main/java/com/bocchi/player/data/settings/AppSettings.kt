@@ -145,7 +145,31 @@ enum class ThemeMode(val label: String) {
 enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
 /** The look: surfaces, corners and type, chosen separately from the colours. */
-enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER, ORB, BLOCK }
+enum class AppTheme {
+    /** The app as it is today: the colour theme's palette, the artwork's own backdrop. */
+    CLASSIC,
+
+    /** Dark and cool, with the cover blurred behind the player. */
+    NIGHT,
+
+    /** Warm paper and terracotta, with the drifting mesh behind the player. */
+    EMBER,
+}
+
+/**
+ * The backdrop behind the player that belongs to this theme.
+ *
+ * It used to be a setting of its own. Folding it into the theme is what stops
+ * two appearance controls from disagreeing: one control now answers how the
+ * player looks. The mapping is the whole migration for anyone who had picked
+ * one by hand - see the load in AppSettings.
+ */
+val AppTheme.playerTheme: PlayerTheme
+    get() = when (this) {
+        AppTheme.CLASSIC -> PlayerTheme.DEFAULT
+        AppTheme.NIGHT -> PlayerTheme.SIMPLE
+        AppTheme.EMBER -> PlayerTheme.LEGACY
+    }
 
 /**
  * How round the cards and the bar are, on top of what the look asks for.
@@ -1267,9 +1291,25 @@ object AppSettings {
         colorTheme.value = runCatching {
             ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
         }.getOrDefault(ColorTheme.BOCCHI)
+        // The player's backdrop used to be its own setting and is now part of
+        // the theme. Anyone who picked one keeps it: the first run after the
+        // update reads the old key and lands on the theme that carries the same
+        // backdrop, and only then is the theme written down. After that the old
+        // key is never read again, so a later change of theme cannot be undone
+        // by a stale preference, and a theme already set explicitly is never
+        // overwritten - the migration only runs where KEY_APP_THEME is absent.
         appTheme.value = runCatching {
             AppTheme.valueOf(prefs.getString(KEY_APP_THEME, null) ?: AppTheme.CLASSIC.name)
-        }.getOrDefault(AppTheme.CLASSIC)
+        }.getOrElse {
+            when (prefs.getString(KEY_PLAYER_THEME, null).orEmpty()) {
+                PlayerTheme.SIMPLE.name -> AppTheme.NIGHT
+                PlayerTheme.LEGACY.name -> AppTheme.EMBER
+                else -> AppTheme.CLASSIC
+            }.also { migrated ->
+                prefs.edit().putString(KEY_APP_THEME, migrated.name).apply()
+            }
+        }
+        playerTheme.value = appTheme.value.playerTheme
         lookCorners.value = runCatching {
             LookCorners.valueOf(prefs.getString(KEY_LOOK_CORNERS, null) ?: LookCorners.THEME.name)
         }.getOrDefault(LookCorners.THEME)
@@ -1790,6 +1830,9 @@ object AppSettings {
 
     fun setAppTheme(value: AppTheme) {
         appTheme.value = value
+        // The backdrop is part of the theme now, so it moves with it. The player
+        // still reads PlayerTheme; nothing else has to know where it came from.
+        playerTheme.value = value.playerTheme
         prefs.edit().putString(KEY_APP_THEME, value.name).apply()
     }
 

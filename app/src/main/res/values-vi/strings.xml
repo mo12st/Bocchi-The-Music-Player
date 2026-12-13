@@ -1761,9 +1761,8 @@
     <string name="look_larger">Lớn hơn</string>
     <string name="app_theme">Kiểu</string>
     <string name="app_theme_classic">Cổ điển</string>
-    <string name="app_theme_paper">Giấy</string>
-    <string name="app_theme_glass">Kính sâu</string>
-    <string name="app_theme_poster">Áp phích</string>
+    <string name="app_theme_night">Đêm</string>
+    <string name="app_theme_ember">Than hồng</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1804,6 +1803,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">Cầu</string>
-    <string name="app_theme_block">Khối</string>
 </resources>

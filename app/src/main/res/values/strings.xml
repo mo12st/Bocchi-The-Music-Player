@@ -1708,11 +1708,8 @@
     <string name="look_larger">Larger</string>
     <string name="app_theme">Style</string>
     <string name="app_theme_classic">Classic</string>
-    <string name="app_theme_paper">Paper</string>
-    <string name="app_theme_glass">Deep Glass</string>
-    <string name="app_theme_orb">Orb</string>
-    <string name="app_theme_block">Block</string>
-    <string name="app_theme_poster">Poster</string>
+    <string name="app_theme_night">Night</string>
+    <string name="app_theme_ember">Ember</string>
     <string name="plugin_progress">Progress plugin</string>
     <string name="plugin_progress_default">Default bar</string>
     <string name="plugin_nyan">Nyan Cat</string>

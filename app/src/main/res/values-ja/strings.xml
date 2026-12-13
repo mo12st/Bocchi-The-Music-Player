@@ -1822,9 +1822,8 @@
     <string name="look_larger">大きく</string>
     <string name="app_theme">スタイル</string>
     <string name="app_theme_classic">クラシック</string>
-    <string name="app_theme_paper">ペーパー</string>
-    <string name="app_theme_glass">ディープグラス</string>
-    <string name="app_theme_poster">ポスター</string>
+    <string name="app_theme_night">夜</string>
+    <string name="app_theme_ember">残り火</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1865,6 +1864,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">オーブ</string>
-    <string name="app_theme_block">ブロック</string>
 </resources>

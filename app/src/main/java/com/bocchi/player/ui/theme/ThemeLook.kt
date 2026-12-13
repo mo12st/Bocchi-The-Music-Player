@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
@@ -42,154 +43,90 @@ class ThemeLook(
     /** Multiplies the section heading size. */
     val headingScale: Float = 1f,
     val headingWeight: FontWeight = FontWeight.SemiBold,
+    /**
+     * Letter spacing on a section heading, in sp. Zero leaves the type alone.
+     * A theme never sets it for Arabic - the heading composable drops it where
+     * the words are Arabic, because tracking breaks the joins between letters.
+     */
+    val headingTracking: Float = 0f,
+    /** The theme's accent, laid over the colour theme's primary when it is set. */
+    val accent: Color? = null,
+    /** The backdrop behind the player. Part of the theme, not a second setting. */
+    val playerTheme: PlayerTheme = PlayerTheme.DEFAULT,
     val shapes: Shapes = BocchiShapes,
 )
 
-private val PaperShapes = Shapes(
-    extraSmall = RoundedCornerShape(3.dp),
+private val NightShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(6.dp),
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(10.dp),
     extraLarge = RoundedCornerShape(14.dp),
 )
 
-private val GlassShapes = Shapes(
+private val EmberShapes = Shapes(
     extraSmall = RoundedCornerShape(14.dp),
     small = RoundedCornerShape(18.dp),
-    medium = RoundedCornerShape(24.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(40.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(34.dp),
 )
 
-/*
- * The two new poles, and the one rule both of them obey: their character is
- * geometry only. No capitals and no letter-spacing anywhere in either, because
- * Arabic has no capitals and tracking breaks the joins between its letters - a
- * look that reads as itself only in English is an English skin, not a look.
- * Geometry here is also symmetric on purpose: every radius is the same on all
- * four corners, so a right-to-left layout mirrors nothing and a left-to-right
- * one has nothing to mirror. Anything asymmetric belongs in ContinuousCornerShape,
- * which already flips for RTL.
+/**
+ * The three themes.
+ *
+ * Each one changes four things, and it has to change all four to be a theme
+ * rather than a corner radius: the palette (page, card, text and accent), the
+ * backdrop behind the player, the corner language, and the type. Classic is the
+ * app as it already is, so nothing moves for anyone who does not choose.
  */
-private val OrbShapes = Shapes(
-    extraSmall = RoundedCornerShape(18.dp),
-    small = RoundedCornerShape(24.dp),
-    medium = RoundedCornerShape(32.dp),
-    large = RoundedCornerShape(38.dp),
-    extraLarge = RoundedCornerShape(52.dp),
-)
-
-private val BlockShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(0.dp),
-    medium = RoundedCornerShape(1.dp),
-    large = RoundedCornerShape(1.dp),
-    extraLarge = RoundedCornerShape(2.dp),
-)
-
-private val PosterShapes = Shapes(
-    extraSmall = RoundedCornerShape(1.dp),
-    small = RoundedCornerShape(2.dp),
-    medium = RoundedCornerShape(3.dp),
-    large = RoundedCornerShape(4.dp),
-    extraLarge = RoundedCornerShape(6.dp),
-)
-
 fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
     // Classic: exactly what the colour theme asks for, and nothing more.
     AppTheme.CLASSIC -> ThemeLook(AppTheme.CLASSIC)
 
-    // Paper: a warm page, hairline edges, tighter corners, heavier headings and
-    // sentence-case labels. Nothing on it glows, so nothing here is dark.
-    AppTheme.PAPER -> ThemeLook(
-        theme = AppTheme.PAPER,
-        dark = false,
-        background = Color(0xFFF4EEE3),
-        surface = Color(0xFFFFFCF6),
-        surfaceVariant = Color(0xFFF0E8DA),
-        onBackground = Color(0xFF1E1B16),
-        onSurfaceVariant = Color(0xFF7A7166),
-        outline = Color(0xFFD6CCBC),
-        cardRadius = 6.dp,
-        sectionLabelCaps = false,
-        headingScale = 0.94f,
-        headingWeight = FontWeight.W700,
-        shapes = PaperShapes,
-    )
-
-    // Deep Glass: a cool, near-black room with everything rounder and the
-    // headings a size up.
-    AppTheme.GLASS -> ThemeLook(
-        theme = AppTheme.GLASS,
+    // Night: a cool near-black room, mint accent, tight corners and heavy
+    // headings, with the cover itself blurred behind the player.
+    AppTheme.NIGHT -> ThemeLook(
+        theme = AppTheme.NIGHT,
         dark = true,
-        background = Color(0xFF0B0E13),
-        surface = Color(0xFF1E2630),
-        surfaceVariant = Color(0xFF1A222B),
-        onBackground = Color(0xFFEEF4F6),
-        onSurfaceVariant = Color(0xFF8B9AA6),
-        outline = Color(0xFF303C48),
-        cardRadius = 22.dp,
+        background = Color(0xFF0A0B0D),
+        surface = Color(0xFF14161A),
+        surfaceVariant = Color(0xFF1B1F24),
+        onBackground = Color(0xFFF2F4F7),
+        onSurface = Color(0xFFF2F4F7),
+        onSurfaceVariant = Color(0xFFA6AFBA),
+        outline = Color(0xFF2A3037),
+        accent = Color(0xFF6FD3C0),
+        cardRadius = 8.dp,
         sectionLabelCaps = true,
         headingScale = 1.06f,
         headingWeight = FontWeight.W800,
-        shapes = GlassShapes,
+        headingTracking = 0.6f,
+        playerTheme = PlayerTheme.SIMPLE,
+        shapes = NightShapes,
     )
 
-    // Poster: hard corners, black hairlines, one loud accent, big tight headings.
-    //
-    // The cards are a warm light grey rather than black. Black cards on a paper
-    // page left every muted line outside a card — the section labels and the
-    // subtitles — too faint to read on the page, because one scheme cannot be
-    // dark for the page and light for the card at the same time. The poster
-    // character is in the corners, the rules and the type, and it survives.
-    AppTheme.POSTER -> ThemeLook(
-        theme = AppTheme.POSTER,
+    // Ember: warm paper, terracotta accent, generous corners and light headings,
+    // with the drifting mesh behind the player. Light, so it is its own page
+    // whatever the phone is set to, the way a printed sheet would be.
+    AppTheme.EMBER -> ThemeLook(
+        theme = AppTheme.EMBER,
         dark = false,
-        background = Color(0xFFF2F2EF),
-        surface = Color(0xFFE9E6DF),
-        surfaceVariant = Color(0xFFE9E6DF),
-        onBackground = Color(0xFF111111),
-        onSurface = Color(0xFF111111),
-        onSurfaceVariant = Color(0xFF5F5F5A),
-        outline = Color(0xFF111111),
-        cardRadius = 2.dp,
-        sectionLabelCaps = true,
-        headingScale = 1.08f,
-        headingWeight = FontWeight.W800,
-        shapes = PosterShapes,
-    )
-
-    // Orb: round everything, and let the chosen colour theme show through.
-    //
-    // No palette of its own on purpose. The colour row above already answers
-    // which colours, and a look that also picked them would make the two rows
-    // fight; this one is only about how round the app is.
-    //
-    // 38dp is deliberate and it is the one number to argue with. On a 78dp card
-    // that is past half the height, so the card is a stadium and has no corner
-    // at all; anything thinner clamps to a pill. At 30dp Orb and Deep Glass read
-    // as the same amount of roundness, and two looks that look the same are not
-    // two looks - which is what the preview cards showed. 30 is the reversal if
-    // he disagrees, and it is a one-number change.
-    AppTheme.ORB -> ThemeLook(
-        theme = AppTheme.ORB,
-        cardRadius = 38.dp,
+        background = Color(0xFFF6EFE6),
+        surface = Color(0xFFFFF9F1),
+        surfaceVariant = Color(0xFFEFE4D6),
+        onBackground = Color(0xFF221A14),
+        onSurface = Color(0xFF221A14),
+        onSurfaceVariant = Color(0xFF6E5B4A),
+        outline = Color(0xFFD9C7B2),
+        accent = Color(0xFFB4441F),
+        cardRadius = 22.dp,
         sectionLabelCaps = false,
-        headingScale = 1.02f,
-        headingWeight = FontWeight.W600,
-        shapes = OrbShapes,
-    )
-
-    // Block: the opposite pole. Square corners, hairline rules instead of soft
-    // cards, and the weight of the page carried by type rather than by spacing.
-    // Also no palette of its own, for the same reason as Orb.
-    AppTheme.BLOCK -> ThemeLook(
-        theme = AppTheme.BLOCK,
-        cardRadius = 0.dp,
-        sectionLabelCaps = false,
-        headingScale = 1.10f,
-        headingWeight = FontWeight.W800,
-        shapes = BlockShapes,
+        headingScale = 0.98f,
+        headingWeight = FontWeight.W500,
+        headingTracking = -0.2f,
+        playerTheme = PlayerTheme.LEGACY,
+        shapes = EmberShapes,
     )
 }
 

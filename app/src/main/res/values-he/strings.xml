@@ -1860,9 +1860,8 @@
     <string name="look_larger">גדול יותר</string>
     <string name="app_theme">סגנון</string>
     <string name="app_theme_classic">קלאסי</string>
-    <string name="app_theme_paper">נייר</string>
-    <string name="app_theme_glass">זכוכית עמוקה</string>
-    <string name="app_theme_poster">כרזה</string>
+    <string name="app_theme_night">לילה</string>
+    <string name="app_theme_ember">גחל</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1903,6 +1902,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">עגול</string>
-    <string name="app_theme_block">מרובע</string>
 </resources>

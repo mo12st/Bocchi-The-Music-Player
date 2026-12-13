@@ -1794,9 +1794,8 @@
     <string name="look_larger">Più grande</string>
     <string name="app_theme">Stile</string>
     <string name="app_theme_classic">Classico</string>
-    <string name="app_theme_paper">Carta</string>
-    <string name="app_theme_glass">Vetro profondo</string>
-    <string name="app_theme_poster">Poster</string>
+    <string name="app_theme_night">Notte</string>
+    <string name="app_theme_ember">Brace</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1837,6 +1836,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">Orbe</string>
-    <string name="app_theme_block">Blocco</string>
 </resources>

@@ -1821,9 +1821,8 @@
     <string name="look_larger">更大</string>
     <string name="app_theme">样式</string>
     <string name="app_theme_classic">经典</string>
-    <string name="app_theme_paper">纸张</string>
-    <string name="app_theme_glass">深玻璃</string>
-    <string name="app_theme_poster">海报</string>
+    <string name="app_theme_night">夜</string>
+    <string name="app_theme_ember">余烬</string>
 
     <!-- English fallbacks, on the translation backlog: these are the plugin
          surface, copied from values/strings.xml until they are translated. -->
@@ -1864,6 +1863,4 @@
     <string name="plugins_page_title">Plugins</string>
     <string name="plugins_progress_header">Progress bar</string>
     <string name="plugins_store_intro">Plugins arrive with app updates. Nothing is downloaded, and no code runs from outside the app.</string>
-    <string name="app_theme_orb">球体</string>
-    <string name="app_theme_block">方块</string>
 </resources>
