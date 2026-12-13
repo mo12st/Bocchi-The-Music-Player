@@ -42,8 +42,12 @@ jobs:
 
       - run: chmod +x gradlew
 
+      # testDevDebugUnitTest covers every Android module that has unit tests
+      # (app, tv; wearos has none). The two KMP modules are not Android modules,
+      # so their JVM test tasks have to be named, or their tests compile nowhere
+      # and run never.
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest
+        run: ./gradlew testDevDebugUnitTest :shared:jvmTest :sharedUi:jvmTest
 
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
