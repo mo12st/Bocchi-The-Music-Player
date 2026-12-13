@@ -154,6 +154,15 @@ enum class AppTheme {
 
     /** Warm paper and terracotta, with the drifting mesh behind the player. */
     EMBER,
+
+    /**
+     * Instagram's idiom rather than its colours: a near-black page or a clean
+     * white one with soft neutral cards, one pink accent carried by a
+     * purple-to-gold gradient, square-ish corners, sentence-case section labels,
+     * and a bar of glyphs with no labels under them. The only look that answers
+     * for both modes, so it follows the phone instead of pinning one.
+     */
+    INSTAGRAM,
 }
 
 /**
@@ -169,6 +178,7 @@ val AppTheme.playerTheme: PlayerTheme
         AppTheme.CLASSIC -> PlayerTheme.DEFAULT
         AppTheme.NIGHT -> PlayerTheme.SIMPLE
         AppTheme.EMBER -> PlayerTheme.LEGACY
+        AppTheme.INSTAGRAM -> PlayerTheme.DEFAULT
     }
 
 /**

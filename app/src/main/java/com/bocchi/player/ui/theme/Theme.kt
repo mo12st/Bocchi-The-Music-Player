@@ -381,7 +381,7 @@ fun BocchiTheme(
                 onPrimary = if (accent.luminance() > 0.5f) Color(0xFF101214) else Color.White,
             )
         } ?: base
-        val themed = lookScheme(accented, look).withReadableInk()
+        val themed = lookScheme(accented, look, dark).withReadableInk()
         // High contrast lifts the muted greys to the scheme's own text colour
         // and strengthens the lines between surfaces. Nothing moves, only how
         // strongly it is drawn.
@@ -395,6 +395,11 @@ fun BocchiTheme(
             themed
         }
     }
+    // The look's semantic tokens, built from the scheme the readability pass has
+    // already corrected. A component asks these for a surface or a role and gets
+    // a colour that has been checked against the surface it sits on, whichever
+    // look and whichever colour theme are in force.
+    val tokens = remember(scheme, appTheme, dark) { tokensFor(appTheme, scheme, dark) }
     // The look decides these three; a setting on top of it can override any of
     // them without changing anything else the look does, which is why they are
     // resolved here rather than inside the look.
@@ -442,9 +447,13 @@ fun BocchiTheme(
         }
     }
     CompositionLocalProvider(
+        LocalAppTokens provides tokens,
+        LocalLookDark provides dark,
         LocalDensity provides scaledDensity,
         LocalArtShape provides covers,
-        LocalTabLabels provides tabLabels,
+        // A look may ask for a bar of glyphs with no labels under them - Instagram
+        // does - and a look that says nothing leaves the setting in charge.
+        LocalTabLabels provides (look.tabLabels ?: tabLabels),
         LocalThickProgress provides (progressStyle == ProgressStyle.THICK),
         LocalCardRadius provides cardRadius,
         LocalBarCorner provides barCorner,

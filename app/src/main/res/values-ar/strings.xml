@@ -1739,6 +1739,7 @@
     <string name="app_theme_classic">كلاسيكي</string>
     <string name="app_theme_night">ليلي</string>
     <string name="app_theme_ember">جمر</string>
+    <string name="app_theme_instagram">إنستجرام</string>
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>
     <string name="plugin_nyan">نيان كات</string>
