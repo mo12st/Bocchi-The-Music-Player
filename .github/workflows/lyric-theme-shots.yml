@@ -36,9 +36,16 @@ jobs:
         run: |
           set -e
           if [ -z "${RUN_ID:-}" ]; then
+            # The build for THIS commit, not the newest build on the branch: a
+            # picture of the previous tree reads exactly like a picture of this
+            # one, and that is how a check ends up judging the wrong code.
             RUN_ID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/runs?branch=feat/lyric-themes&status=success&per_page=1" \
-              | python3 -c "import json,sys; r=json.load(sys.stdin)['workflow_runs']; print(r[0]['id'] if r else '')")
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/runs?branch=feat/lyric-themes&per_page=30" \
+              | python3 -c "import json,sys; sha='${{ github.sha }}'; rs=[r for r in json.load(sys.stdin)['workflow_runs'] if r['head_sha']==sha and r['conclusion']=='success']; print(rs[0]['id'] if rs else '')")
+            if [ -z "$RUN_ID" ]; then
+              echo "No successful Android Release APK build for commit ${{ github.sha }} yet; nothing to photograph."
+              exit 1
+            fi
           fi
           echo "build run: $RUN_ID"
           ART=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \

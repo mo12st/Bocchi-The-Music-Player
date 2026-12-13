@@ -377,31 +377,52 @@ else
   log "  DISC NOT FOUND on the lyrics panel"
 fi
 
-# The wipe, on Neon, at a fifth, a half and four fifths of the way in.
-if set_theme NEON; then
+# One theme at a time: three frames inside the same long line, at two, five and
+# eight seconds after it starts, so the edge has to have moved between them.
+for theme in CLASSIC NEON EMBER INK AURORA; do
+  lower=$(echo "$theme" | tr 'A-Z' 'a-z')
+  if ! set_theme "$theme"; then
+    log "  could not write the $theme preference"
+    continue
+  fi
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   wait_for_app || true
   sleep 8
-  if lyrics_of "Word Timing"; then
-    shoot_at shots/wipe_neon_2s.png 12000 2000 500
-    shoot_at shots/wipe_neon_5s.png 12000 5000 500
-    shoot_at shots/wipe_neon_8s.png 12000 8000 500
-  else
-    log "  could not reach the lyrics panel for the Neon wipe frames"
+  if ! lyrics_of "Word Timing"; then
+    log "  $theme: could not reach the lyrics panel"
+    adb exec-out screencap -p > "shots/${lower}_unreached.png"
+    continue
   fi
-fi
+  shoot_at "shots/${lower}_2s.png" 12000 2000 500
+  shoot_at "shots/${lower}_5s.png" 12000 5000 500
+  shoot_at "shots/${lower}_8s.png" 12000 8000 500
+done
 
-# The same, one frame, on the Arabic line, so the direction is visible.
+# The Arabic line, one frame inside it, so the direction is in the picture.
 if set_theme NEON; then
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   wait_for_app || true
   sleep 8
   if lyrics_of "Arabic Line"; then
-    shoot_at shots/wipe_arabic_4s.png 12000 4000 500
+    shoot_at shots/arabic_neon_4s.png 12000 4000 500
   else
     log "  could not reach the lyrics panel for the Arabic frame"
   fi
 fi
+
+# A file that stamps lines but not words: the effect should be there for every
+# theme except Classic, which lights such a line whole.
+if set_theme NEON; then
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 8
+  if lyrics_of "Line Timing"; then
+    shoot_at shots/lineonly_neon_4s.png 8000 4000 500
+  else
+    log "  could not reach the lyrics panel for the line-timed frame"
+  fi
+fi
+
 # ---- the record ------------------------------------------------------------
 
 adb logcat -d > shots/logcat.txt
