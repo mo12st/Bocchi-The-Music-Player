@@ -91,6 +91,18 @@ tap_text() {  # $1 = text, optional $2 = min y percentage
   return 0
 }
 
+# A track card is a large clickable node wrapping its title, and the title is
+# also drawn as a label of its own inside it. Tapping the label does nothing:
+# the click belongs to the card, so take the biggest clickable node carrying it.
+tap_card() {  # $1 = title
+  local xy
+  dump_ui /tmp/ui.xml || return 1
+  xy=$(python3 ci/card_xy.py "$1") || return 1
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy
+  return 0
+}
+
 wait_for_app() {
   local waited=0
   while [ $waited -lt 240 ]; do
@@ -117,9 +129,9 @@ wait_playing() {  # $1 = title to tap if nothing is playing
   local i
   for attempt in 1 2 3; do
     if ! playing; then
-      tap_text "$1" >/dev/null 2>&1 || tap_text "Library" >/dev/null 2>&1 || true
-      sleep 5
-      tap_text "$1" >/dev/null 2>&1 || true
+      tap_card "$1" >/dev/null 2>&1 || tap_text "$1" >/dev/null 2>&1 || true
+      sleep 6
+      playing || { tap_text "Library" >/dev/null 2>&1 && sleep 5 && tap_card "$1" >/dev/null 2>&1; }
     fi
     for i in $(seq 1 8); do
       sleep 3
