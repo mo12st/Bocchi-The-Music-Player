@@ -145,7 +145,31 @@ enum class ThemeMode(val label: String) {
 enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
 /** The look: surfaces, corners and type, chosen separately from the colours. */
-enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
+enum class AppTheme {
+    /** The app as it is today: the colour theme's palette, the artwork's own backdrop. */
+    CLASSIC,
+
+    /** Dark and cool, with the cover blurred behind the player. */
+    NIGHT,
+
+    /** Warm paper and terracotta, with the drifting mesh behind the player. */
+    EMBER,
+}
+
+/**
+ * The backdrop behind the player that belongs to this theme.
+ *
+ * It used to be a setting of its own. Folding it into the theme is what stops
+ * two appearance controls from disagreeing: one control now answers how the
+ * player looks. The mapping is the whole migration for anyone who had picked
+ * one by hand - see the load in AppSettings.
+ */
+val AppTheme.playerTheme: PlayerTheme
+    get() = when (this) {
+        AppTheme.CLASSIC -> PlayerTheme.DEFAULT
+        AppTheme.NIGHT -> PlayerTheme.SIMPLE
+        AppTheme.EMBER -> PlayerTheme.LEGACY
+    }
 
 /**
  * How round the cards and the bar are, on top of what the look asks for.
@@ -543,6 +567,21 @@ object AppSettings {
     val artShape = MutableStateFlow(ArtShape.ROUNDED)
     /** The progress bar: thin, as it is today, or thicker. */
     val progressStyle = MutableStateFlow(ProgressStyle.THIN)
+
+    /**
+     * The id of the plugin drawing the progress row, or null for the app's own
+     * bar. Only ever one of the ids [com.bocchi.player.ui.plugin.PluginRegistry]
+     * ships; an id that no longer exists falls back to the bar.
+     */
+    val progressPlugin = MutableStateFlow<String?>(null)
+
+    /**
+     * The id of the plugin drawing the player's backdrop, or null for the app's
+     * own backdrop. Same bargain as [progressPlugin]: only ids this build ships
+     * are ever stored, and an id that no longer exists falls back to the app's
+     * own backdrop rather than to a blank player.
+     */
+    val backdropPlugin = MutableStateFlow<String?>(null)
     /** Labels under the tab bar's glyphs. */
     val tabLabels = MutableStateFlow(true)
     /**
@@ -675,6 +714,9 @@ object AppSettings {
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
+
+    /** How the lyrics panel sets the words. See [LyricsStyle]. */
+    val lyricsStyle = MutableStateFlow(LyricsStyle.PLAIN)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -1249,9 +1291,25 @@ object AppSettings {
         colorTheme.value = runCatching {
             ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
         }.getOrDefault(ColorTheme.BOCCHI)
+        // The player's backdrop used to be its own setting and is now part of
+        // the theme. Anyone who picked one keeps it: the first run after the
+        // update reads the old key and lands on the theme that carries the same
+        // backdrop, and only then is the theme written down. After that the old
+        // key is never read again, so a later change of theme cannot be undone
+        // by a stale preference, and a theme already set explicitly is never
+        // overwritten - the migration only runs where KEY_APP_THEME is absent.
         appTheme.value = runCatching {
             AppTheme.valueOf(prefs.getString(KEY_APP_THEME, null) ?: AppTheme.CLASSIC.name)
-        }.getOrDefault(AppTheme.CLASSIC)
+        }.getOrElse {
+            when (prefs.getString(KEY_PLAYER_THEME, null).orEmpty()) {
+                PlayerTheme.SIMPLE.name -> AppTheme.NIGHT
+                PlayerTheme.LEGACY.name -> AppTheme.EMBER
+                else -> AppTheme.CLASSIC
+            }.also { migrated ->
+                prefs.edit().putString(KEY_APP_THEME, migrated.name).apply()
+            }
+        }
+        playerTheme.value = appTheme.value.playerTheme
         lookCorners.value = runCatching {
             LookCorners.valueOf(prefs.getString(KEY_LOOK_CORNERS, null) ?: LookCorners.THEME.name)
         }.getOrDefault(LookCorners.THEME)
@@ -1285,6 +1343,8 @@ object AppSettings {
         progressStyle.value = runCatching {
             ProgressStyle.valueOf(prefs.getString(KEY_PROGRESS_STYLE, null) ?: ProgressStyle.THIN.name)
         }.getOrDefault(ProgressStyle.THIN)
+        progressPlugin.value = prefs.getString(KEY_PROGRESS_PLUGIN, null)
+        backdropPlugin.value = prefs.getString(KEY_BACKDROP_PLUGIN, null)
         tabLabels.value = prefs.getBoolean(KEY_TAB_LABELS, true)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
@@ -1331,6 +1391,9 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
+        lyricsStyle.value = runCatching {
+            LyricsStyle.valueOf(prefs.getString(KEY_LYRICS_STYLE, null) ?: LyricsStyle.PLAIN.name)
+        }.getOrDefault(LyricsStyle.PLAIN)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
@@ -1349,12 +1412,6 @@ object AppSettings {
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
-        // The old legacy mesh switch answers until a theme has been picked.
-        playerTheme.value = runCatching {
-            PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
-        }.getOrElse {
-            if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.DEFAULT
-        }
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -1767,6 +1824,9 @@ object AppSettings {
 
     fun setAppTheme(value: AppTheme) {
         appTheme.value = value
+        // The backdrop is part of the theme now, so it moves with it. The player
+        // still reads PlayerTheme; nothing else has to know where it came from.
+        playerTheme.value = value.playerTheme
         prefs.edit().putString(KEY_APP_THEME, value.name).apply()
     }
 
@@ -1833,6 +1893,16 @@ object AppSettings {
     fun setProgressStyle(value: ProgressStyle) {
         progressStyle.value = value
         prefs.edit().putString(KEY_PROGRESS_STYLE, value.name).apply()
+    }
+
+    fun setProgressPlugin(value: String?) {
+        progressPlugin.value = value
+        prefs.edit().putString(KEY_PROGRESS_PLUGIN, value).apply()
+    }
+
+    fun setBackdropPlugin(value: String?) {
+        backdropPlugin.value = value
+        prefs.edit().putString(KEY_BACKDROP_PLUGIN, value).apply()
     }
 
     fun setTabLabels(value: Boolean) {
@@ -2017,11 +2087,34 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
+    fun setLyricsStyle(value: LyricsStyle) {
+        lyricsStyle.value = value
+        prefs.edit().putString(KEY_LYRICS_STYLE, value.name).apply()
+    }
+
     fun setLyricsOffsetMs(value: Int) {
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
         prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+    }
+
+    /**
+     * The section loop remembered for one track, as `start:end` in milliseconds,
+     * or null. Per track rather than one setting: a loop belongs to the song he
+     * was practising, so playing something else must not inherit it, and coming
+     * back to that song should find it again.
+     */
+    fun sectionLoop(trackKey: String): String? {
+        if (!this::prefs.isInitialized) return null
+        return prefs.getString(KEY_SECTION_LOOP + trackKey, null)
+    }
+
+    fun setSectionLoop(trackKey: String, value: String?) {
+        if (!this::prefs.isInitialized) return
+        prefs.edit().apply {
+            if (value == null) remove(KEY_SECTION_LOOP + trackKey) else putString(KEY_SECTION_LOOP + trackKey, value)
+        }.apply()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2831,6 +2924,8 @@ object AppSettings {
     private const val KEY_MINI_PLAYER_TAP = "mini_player_tap"
     private const val KEY_ART_SHAPE = "art_shape"
     private const val KEY_PROGRESS_STYLE = "progress_style"
+    private const val KEY_PROGRESS_PLUGIN = "progress_plugin"
+    private const val KEY_BACKDROP_PLUGIN = "backdrop_plugin"
     private const val KEY_TAB_LABELS = "tab_labels"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
@@ -2868,7 +2963,9 @@ object AppSettings {
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
+    private const val KEY_LYRICS_STYLE = "lyrics_style"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_SECTION_LOOP = "section_loop_"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"

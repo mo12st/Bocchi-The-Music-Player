@@ -32,6 +32,10 @@ val TRANSLATION_LANGUAGES = listOf(
     // Not a Google code: [LyricsTranslation.MASRI_CODE] is routed to a language
     // model instead, and the label says it is approximate because it is.
     TranslationLanguage(LyricsTranslation.MASRI_CODE, "مصري (تقريبي)"),
+    // Also not a Google code: pre-Islamic verse is a style the model writes, so
+    // the label names the style rather than a language. It sits beside Arabic
+    // and Egyptian because those are the three ways he reads a song in Arabic.
+    TranslationLanguage(LyricsTranslation.JAHILI_CODE, "شعر جاهلي"),
     TranslationLanguage("hy", "Armenian"),
     TranslationLanguage("as", "Assamese"),
     TranslationLanguage("ay", "Aymara"),

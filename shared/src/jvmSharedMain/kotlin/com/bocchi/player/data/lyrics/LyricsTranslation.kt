@@ -224,8 +224,12 @@ object LyricsTranslation {
         if (slots.isEmpty()) return Result.Unavailable
         val egyptian = requested.equals(MASRI_CODE, ignoreCase = true)
         // An Arabic song asked for in Egyptian is already there; no request, and
-        // no reason to make him wait for an answer he already has.
+        // no reason to make him wait for an answer he already has. Jahili is not
+        // the same question: an Arabic song can still be recast as verse, so it
+        // is asked for below and the original stands in meanwhile.
         if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
+        val jahili = requested.equals(JAHILI_CODE, ignoreCase = true)
+        val styled = egyptian || jahili
 
         // The model is always asked for Egyptian, and for any other language
         // once the user has brought a key. It is never the only answer: the
@@ -235,7 +239,7 @@ object LyricsTranslation {
         // model takes seconds, its provider allows one request per 45 seconds,
         // and neither may hold the lyrics hostage.
         var arriving = false
-        if (egyptian || geminiKey()?.isNotBlank() == true) {
+        if (styled || geminiKey()?.isNotBlank() == true) {
             val keyed = geminiKey()?.isNotBlank() == true
             val model = work.async { modelTranslation(trackId, lines, slots, requested) }
             val early = withTimeoutOrNull(if (keyed) MODEL_GRACE_KEYED_MS else MODEL_GRACE_MS) { model.await() }
@@ -254,8 +258,21 @@ object LyricsTranslation {
                 )
             }
         }
-        // Egyptian Arabic is plain Arabic to the endpoint: it is the model that
-        // knows the dialect, and the fast answer is the same either way.
+        // A song that is already Arabic asked for as jahili: the model can recast
+        // it, but the fast path has nothing to offer that the original is not, so
+        // the original stands in and the status line says what it is until the
+        // qasida lands. Prose is never shown under the verse label.
+        if (jahili && mostlyArabic(slots)) {
+            return Result.Translated(
+                lines = lines,
+                sourceLanguage = "ar",
+                fromCache = false,
+                arriving = arriving,
+            )
+        }
+        // Both styled destinations are plain Arabic to the endpoint: it is the
+        // model that knows the dialect and the verse, and the fast answer is the
+        // same either way.
         val target = wireTarget(requested)
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = memory.get(cacheKey) ?: readCache(cacheKey)?.also {
@@ -347,9 +364,23 @@ object LyricsTranslation {
     // Google translation.
     const val MASRI_CODE = "ar-EG"
 
-    /** What the endpoint is asked for: Egyptian Arabic is Arabic to Google. */
-    private fun wireTarget(tag: String): String =
-        if (tag.equals(MASRI_CODE, ignoreCase = true)) "ar" else tag
+    /**
+     * Pre-Islamic verse: the third destination beside Arabic and Egyptian.
+     *
+     * Not a Google code, and not a language either — it is a *style* the model
+     * writes in, so the fast endpoint can never produce it. What the fast
+     * endpoint can produce is plain Arabic, which stands in on screen while the
+     * qasida is being written and says so; see the status line in the player.
+     * An answer has to pass [PoemRhyme] before it may be called verse at all.
+     */
+    const val JAHILI_CODE = "ar-JH"
+
+    /** A destination the fast endpoint cannot write: only the model can. */
+    private fun isStyled(tag: String): Boolean =
+        tag.equals(MASRI_CODE, ignoreCase = true) || tag.equals(JAHILI_CODE, ignoreCase = true)
+
+    /** What the endpoint is asked for: both styled destinations are Arabic to Google. */
+    private fun wireTarget(tag: String): String = if (isStyled(tag)) "ar" else tag
 
     /**
      * Which cache a model answer belongs in. Keyed by the path that produced it:
@@ -358,6 +389,8 @@ object LyricsTranslation {
      * the old one.
      */
     private fun modelVariant(target: String): String = when {
+        target.equals(JAHILI_CODE, ignoreCase = true) ->
+            if (geminiKey()?.isNotBlank() == true) "jahili-gemini-v1" else "jahili-llm-v1"
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
         geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
         else -> "masri-llm-v2"
@@ -457,16 +490,36 @@ object LyricsTranslation {
     internal fun stripGloss(line: String): String =
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
-    /** One request for these lines, retried once after a refusal or the rate limit. */
+    /**
+     * The model's answer for these lines.
+     *
+     * A styled destination has to earn its label: [PoemRhyme] is asked whether
+     * the answer is verse at all, and one that is still a paragraph of prose is
+     * asked for once more. An answer that is still prose after that is no
+     * answer — [Result.Translated] never goes out wearing a label it has not
+     * passed, and the plain Arabic already on screen keeps its own honest one.
+     */
     private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): List<String>? {
+        if (!isStyled(target)) return askModel(texts, target)
+        repeat(2) {
+            val answer = askModel(texts, target) ?: return null
+            if (!target.equals(JAHILI_CODE, ignoreCase = true)) return answer
+            val clean = answer.map(::stripGloss)
+            if (PoemRhyme.rhymes(clean)) return clean
+        }
+        return null
+    }
+
+    /** One answer from whichever model is there: the user's key first, the free endpoint second. */
+    private suspend fun askModel(texts: List<String>, target: String): List<String>? {
         // With the user's own key the model is Gemini; if it fails (bad key, quota),
         // the free endpoint answers instead rather than the song staying untranslated.
         askGemini(texts, target)?.let { return it }
-        // The free endpoint only speaks Egyptian; another language is the free
-        // path's own job, so it is not attempted here.
-        if (!target.equals(MASRI_CODE, ignoreCase = true)) return null
+        // The free endpoint writes both styled destinations; another language is
+        // the free path's own job, so it is not attempted here.
+        if (!isStyled(target)) return null
         repeat(2) {
-            when (val reply = masriRequest(texts)) {
+            when (val reply = masriRequest(texts, target)) {
                 is MasriReply.Lines -> return reply.lines
                 MasriReply.Retry -> Unit
                 MasriReply.Failed -> return null
@@ -500,8 +553,11 @@ object LyricsTranslation {
 
     private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
 
-    private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String =
-        if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts) else songPrompt(texts, target)
+    private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String = when {
+        target.equals(MASRI_CODE, ignoreCase = true) -> masriPrompt(texts)
+        target.equals(JAHILI_CODE, ignoreCase = true) -> jahiliPrompt(texts)
+        else -> songPrompt(texts, target)
+    }
 
     /** What to call [tag] in a prompt: its English name and the tag itself. */
     private fun languageLabel(tag: String): String {
@@ -549,6 +605,34 @@ object LyricsTranslation {
             append("Line i of your answer must match line i of the song: exactly ").append(n)
             append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
             append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
+            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+        }
+    }
+
+    /**
+     * The song as a qasida: the shape is pre-Islamic, and the rhyme is asked for
+     * but not forced — a bayt that cannot carry it stands without one rather
+     * than being bent until it does. Every answer line is one bayt, its two
+     * hemistiches on the line and the rhyme on the second, which is also the
+     * letter [PoemRhyme] reads.
+     */
+    private fun jahiliPrompt(texts: List<String>): String {
+        val n = texts.size
+        return buildString {
+            append("You are a pre-Islamic Arab poet, a شاعر جاهلي of the sixth century, composing for a singer of that age. Below are ").append(n)
+            append(" numbered lines of ONE modern song, in any language. ")
+            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the hurt underneath. ")
+            append("Then compose the same song again as a qasida in classical Arabic, in the world and the images of pre-Islamic poetry: ")
+            append("the camp abandoned and its traces, the beloved setting out at dawn, the desert, the night and its stars, the gazelle, the horse, the camel, ")
+            append("the rain cloud, fate and time turning on a man. ")
+            append("Each of your lines is one bayt: its two hemistiches, صدر and عجز, on the one line, separated by a single space. ")
+            append("The qasida rhymes on the second hemistich: the last word of each عجز carries the rhyme letter, and the rhyme runs through the poem. ")
+            append("The rhyme may be loose and a bayt that cannot carry it may stand without one; never bend the meaning to force it. ")
+            append("Keep to the Arabic of that age: no modern coinages, no loanwords, no dialect. Only words a sixth-century poet would have known. ")
+            append("Convey the MEANING and the EMOTION, never the words one by one: the song must still say what the song says, in the images of that world. ")
+            append("Line i of your answer must match line i of the song: exactly ").append(n)
+            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
+            append(" strings, no other text. NEVER add square brackets, parentheses, glosses, explanations, translations or notes of any kind.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
         }
     }
@@ -639,7 +723,7 @@ object LyricsTranslation {
         return null
     }
 
-    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
+    private suspend fun masriRequest(texts: List<String>, target: String = MASRI_CODE): MasriReply = masriGate.withLock {
         // The queue: a second song waits here, rather than erroring, until the
         // window has passed since the last request. The window is the service's
         // own "Retry after Ns" when it named one, and [MASRI_SPACING_MS] when it
@@ -649,7 +733,7 @@ object LyricsTranslation {
         val wait = opensAt - now
         if (wait > 0) kotlinx.coroutines.delay(wait)
         masriLastRequestAt = System.currentTimeMillis()
-        val prompt = masriPrompt(texts)
+        val prompt = modelPrompt(texts, target)
         val body = kotlinx.serialization.json.buildJsonObject {
             put("model", kotlinx.serialization.json.JsonPrimitive(MASRI_MODEL))
             put(

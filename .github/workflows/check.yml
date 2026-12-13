@@ -42,8 +42,20 @@ jobs:
 
       - run: chmod +x gradlew
 
+      # testDevDebugUnitTest covers every Android module that has unit tests
+      # (app, tv; wearos has none). The two KMP modules are not Android modules,
+      # so their JVM test tasks have to be named, or their tests compile nowhere
+      # and run never.
+      #
+      # :sharedUi:jvmTest is deliberately not here. On 2026-12-13 that module's
+      # JVM target does not compile at all: unresolved Transformation /
+      # transformations in ArtworkPixels.jvm.kt, ArtworkPixels.kt and
+      # HomeScreen.kt, and an artworkBarTrim expect/actual mismatch. No workflow
+      # in this repo has ever built that target. The sources and its tests stay
+      # where they are; only the gate is honest about what it can actually run.
+      # Repairing or deleting that target is tracked as its own piece of work.
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest
+        run: ./gradlew testDevDebugUnitTest :shared:jvmTest
 
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
@@ -54,9 +66,16 @@ jobs:
           name: bocchi-dev-debug
           path: app/build/outputs/apk/dev/debug/*.apk
 
+      # Always, not only on failure: a suite's count that appears only when
+      # something breaks is a number carried from memory, and a suite that
+      # quietly stops running looks identical to one that passes. All three
+      # test tasks report here, so the artifact is the step's real numbers.
       - name: Upload test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            tv/build/reports/tests/
+            shared/build/reports/tests/

@@ -331,4 +331,8 @@
     <string name="search_spotify_artists">Artists</string>
     <string name="search_spotify_albums">Albums</string>
     <string name="search_spotify_playlists">Playlists</string>
+    <string name="section_loop">Repeat a section</string>
+    <string name="section_loop_clear">Stop repeating this section</string>
+    <string name="lyrics_egyptian_still_coming">Egyptian is still coming — this is plain Arabic for now</string>
+    <string name="lyrics_jahili_still_coming">The jahili verse is still coming, so what is on screen is plain Arabic for now</string>
 </resources>

@@ -47,6 +47,25 @@ for m in MODS:
         elif ar[k] == v and k not in ALLOW_SAME: left.append((m, k, v, "same-as-english"))
 for path, n, v in code_hits:
     left.append(("code:" + path, str(n), v, "english-literal-in-code"))
+# --- Part 3: Arabic plural forms ----------------------------------------------------
+# Arabic has six plural categories - zero, one, two, a few (3-10), many (11-99),
+# other - against English's two. A catalogue that "simplifies" them to two reads
+# wrong in a way no other check here would see, so the count is enforced: this is
+# a fact about the language, not a judgement about wording.
+for m in MODS:
+    try:
+        en_root = ET.parse(f"{m}/values/strings.xml").getroot()
+        ar_root = ET.parse(f"{m}/values-ar/strings.xml").getroot()
+    except Exception:
+        continue
+    ar_forms = {e.get("name"): len(list(e)) for e in ar_root if e.tag == "plurals"}
+    for e in en_root:
+        if e.tag != "plurals":
+            continue
+        forms = ar_forms.get(e.get("name"))
+        if forms is not None and forms != 6:
+            left.append((m, e.get("name"), f"{forms} of 6", "plural-forms"))
+
 if "--json" in sys.argv:
     import json; print(json.dumps(left, ensure_ascii=False))
 else:

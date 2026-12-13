@@ -8,10 +8,12 @@ import androidx.compose.ui.unit.IntSize
 import com.bocchi.player.data.canvas.CanvasArtwork
 import com.bocchi.player.data.listentogether.PartyMember
 import com.bocchi.player.data.lyrics.LyricLine
+import com.bocchi.player.playback.LoopSection
 import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.LastPlayerScreen
+import com.bocchi.player.data.settings.LyricsStyle
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.settings.SmartAnalysis
 import com.bocchi.player.data.settings.MixBlend
@@ -125,6 +127,15 @@ interface PlayerHost {
 
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
+
+    /**
+     * The section loop remembered for [trackKey], or null. The screen restores
+     * it and arms it; see [com.bocchi.player.playback.SectionLoop].
+     */
+    fun rememberedLoop(trackKey: String): LoopSection? = null
+
+    /** Remembers [section] for [trackKey], or forgets it when null. */
+    fun rememberLoop(trackKey: String, section: LoopSection?) {}
 
     suspend fun translateLyrics(
         trackId: String,
@@ -322,6 +333,8 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
+    /** How the lyrics panel sets the words: plain, the cover's colours, or the timed look. */
+    val lyricsStyle: StateFlow<LyricsStyle>
     val versionAlignmentInProgress: StateFlow<Boolean>
     /** The 8D mode in force: 0..4 are the modes, -1 is off. */
     val eightDMode: StateFlow<Int>

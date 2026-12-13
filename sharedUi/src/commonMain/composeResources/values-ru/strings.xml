@@ -209,4 +209,8 @@
     <string name="queue_add_all_to_playlist">Добавить все в плейлист</string>
     <string name="mixes_yours">Ваши миксы</string>
     <string name="mixes_none">Миксов пока нет. Продолжайте слушать, и YouTube Music создаст их для вас.</string>
+    <string name="section_loop">Повторять фрагмент</string>
+    <string name="section_loop_clear">Остановить повтор фрагмента</string>
+    <string name="lyrics_egyptian_still_coming">Египетский вариант ещё в пути — пока это стандартный арабский</string>
+    <string name="lyrics_jahili_still_coming">Джахилийский стих ещё в пути, пока это стандартный арабский</string>
 </resources>

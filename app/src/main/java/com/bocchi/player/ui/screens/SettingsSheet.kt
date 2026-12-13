@@ -6,6 +6,9 @@ import com.bocchi.player.wear.WatchInstaller
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.media.AudioFormat
 import android.media.audiofx.AudioEffect
 import android.net.Uri
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -125,9 +129,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.colorResource
@@ -162,6 +169,7 @@ import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.ui.plugin.PluginRegistry
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
@@ -191,12 +199,13 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
-import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
+import com.bocchi.player.ui.theme.lookFor
+import com.bocchi.player.data.settings.LyricsStyle
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -229,6 +238,8 @@ fun SettingsScreen(
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
+    /** Opens [PluginsScreen]: everything this build can put on the progress bar. */
+    onPlugins: () -> Unit,
     /**
      * Asks before [mode] is turned on: it hands volume to the DAC at full
      * scale. Shown in the app's frosted alert, which needs the app's blur.
@@ -279,6 +290,7 @@ fun SettingsScreen(
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
+    val lyricsStyle by AppSettings.lyricsStyle.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
@@ -286,7 +298,6 @@ fun SettingsScreen(
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -306,6 +317,7 @@ fun SettingsScreen(
     val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
     val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
     val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+    val progressPlugin by AppSettings.progressPlugin.collectAsStateWithLifecycle()
     val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1300,6 +1312,19 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            // First in Appearance, because it is the one row here that leads to
+            // something rather than setting something: the plugins used to live
+            // as a single row further down, and a feature nobody finds is not
+            // one the app has.
+            val pluginsTitle = stringResource(R.string.plugins_page_title)
+            row(pluginsTitle, "plugin", "plugins", "addon", "nyan", "cat", "spectrum", "tape", "progress", "bar") {
+                SettingsRow(
+                    icon = Icons.Rounded.Extension,
+                    title = pluginsTitle,
+                    subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
+                    onClick = onPlugins,
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1317,14 +1342,21 @@ fun SettingsScreen(
             // The look sits beside the colours rather than replacing them: a
             // theme says how the app is drawn, a colour says what it is drawn in.
             val appThemeTitle = stringResource(R.string.app_theme)
-            row(appThemeTitle, "theme", "look", "classic", "paper", "surfaces", "corners", "type") {
-                SettingsRow(icon = SfIcons.Appearance, title = appThemeTitle)
-                SegmentedControl(
-                    options = SHIPPED_THEMES.map { it.localizedLabel() },
-                    selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
-                    onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
+            row(
+                appThemeTitle, "theme", "look", "classic", "paper", "glass", "poster",
+                "orb", "block", "round", "square", "surfaces", "corners", "type",
+            ) {
+                AppThemePicker(title = appThemeTitle, selected = appTheme)
+            }
+            // A separate axis from the look above: the look says how the app is
+            // drawn, this says how the song's words are set. Same idiom, its own
+            // row, and its own setting.
+            val lyricsStyleTitle = stringResource(R.string.lyrics_style)
+            row(
+                lyricsStyleTitle, "lyrics", "words", "karaoke", "sing", "along",
+                "colour", "color", "artwork", "cover", "timed", "style",
+            ) {
+                LyricsStylePicker(title = lyricsStyleTitle, selected = lyricsStyle)
             }
             // Three settings on top of the look. Each starts on "Theme", which
             // is whatever the look asks for, so nothing moves until one is
@@ -1339,26 +1371,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val labelsTitle = stringResource(R.string.look_labels)
-            row(labelsTitle, "labels", "caps", "capitals", "section", "case") {
-                SettingsRow(icon = SfIcons.Font, title = labelsTitle)
-                SegmentedControl(
-                    options = LookLabels.entries.map { it.localizedLabel() },
-                    selectedIndex = LookLabels.entries.indexOf(lookLabels),
-                    onSelect = { AppSettings.setLookLabels(LookLabels.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
-            val headingTitle = stringResource(R.string.look_heading)
-            row(headingTitle, "heading", "headings", "size", "text") {
-                SettingsRow(icon = SfIcons.Font, title = headingTitle)
-                SegmentedControl(
-                    options = LookTypeScale.entries.map { it.localizedLabel() },
-                    selectedIndex = LookTypeScale.entries.indexOf(lookTypeScale),
-                    onSelect = { AppSettings.setLookTypeScale(LookTypeScale.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
+            // Section labels' capitals and heading sizes used to be rows here.
+            // The look already sets both, and a second control over the same
+            // pixels is how the two end up disagreeing.
             val artShapeTitle = stringResource(R.string.art_shape)
             row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
                 SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
@@ -1369,16 +1384,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val progressTitle = stringResource(R.string.progress_style)
-            row(progressTitle, "progress", "bar", "scrubber", "thick", "thin") {
-                SettingsRow(icon = SfIcons.Tune, title = progressTitle)
-                SegmentedControl(
-                    options = ProgressStyle.entries.map { it.localizedLabel() },
-                    selectedIndex = ProgressStyle.entries.indexOf(progressStyle),
-                    onSelect = { AppSettings.setProgressStyle(ProgressStyle.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
+            // The bar's thickness used to be a row here. It is the plugins'
+            // slot now: one place decides what the progress row looks like, and
+            // a second control over the same thing is how the two disagree.
             val tabLabelsTitle = stringResource(R.string.tab_labels)
             row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
                 SettingsRow(
@@ -1574,20 +1582,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
-                )
-            }
-            val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = playerThemeTitle,
-                    subtitle = playerTheme.description(),
-                )
-                SegmentedControl(
-                    options = PlayerTheme.entries.map { it.localizedLabel() },
-                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
-                    onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
@@ -2511,15 +2505,131 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.NIGHT, AppTheme.EMBER)
+
+/**
+ * The lyric style picker: one card per style, in the same idiom as the look
+ * picker above it.
+ *
+ * Each card is three lines of a song rather than a name: what changes between
+ * these styles is how the words are lit, and a row of three words cannot show
+ * that any more than a row of six could show a corner radius. The card shows a
+ * line already sung, the line being sung, and the line still to come.
+ */
+@Composable
+private fun LyricsStylePicker(title: String, selected: LyricsStyle) {
+    SettingsRow(icon = SfIcons.Appearance, title = title, subtitle = selected.localizedLabel())
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LyricsStyle.entries.forEach { style ->
+            LyricsStylePreview(
+                style = style,
+                selected = style == selected,
+                onClick = { AppSettings.setLyricsStyle(style) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsStylePreview(style: LyricsStyle, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    // A cover's colour cannot be known before a song is playing, so the card
+    // that borrows one shows the colour the player would fall back to anyway.
+    val sung = when (style) {
+        LyricsStyle.PLAIN -> Color.White
+        LyricsStyle.ARTWORK -> scheme.primary
+        LyricsStyle.TIMED -> scheme.primary
+    }
+    val unsung = Color.White.copy(alpha = if (style == LyricsStyle.TIMED) 0.22f else 0.45f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(LOOK_PREVIEW_WIDTH)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
+                .clip(RoundedCornerShape(12.dp))
+                .background(scheme.surface)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                .padding(11.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column {
+                LyricPreviewBar(widthFraction = 0.9f, colour = unsung)
+                Spacer(Modifier.height(7.dp))
+                Box {
+                    if (style == LyricsStyle.TIMED) {
+                        // The bloom the timed style puts on the words it is
+                        // carrying, at the size it really is.
+                        Box(
+                            Modifier
+                                .height(12.dp)
+                                .fillMaxWidth(0.78f)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(sung.copy(alpha = 0.35f)),
+                        )
+                    }
+                    LyricPreviewBar(widthFraction = 0.78f, colour = sung, height = 7.dp)
+                }
+                Spacer(Modifier.height(7.dp))
+                LyricPreviewBar(widthFraction = 0.62f, colour = unsung)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = style.localizedLabel(),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W600),
+            color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+    }
+}
+
+@Composable
+private fun LyricPreviewBar(widthFraction: Float, colour: Color, height: Dp = 6.dp) {
+    Box(
+        Modifier
+            .height(height)
+            .fillMaxWidth(widthFraction)
+            .clip(RoundedCornerShape(4.dp))
+            .background(colour),
+    )
+}
+
+@Composable
+private fun LyricsStyle.localizedLabel(): String = stringResource(
+    when (this) {
+        LyricsStyle.PLAIN -> R.string.lyrics_style_plain
+        LyricsStyle.ARTWORK -> R.string.lyrics_style_artwork
+        LyricsStyle.TIMED -> R.string.lyrics_style_timed
+    },
+)
+
+/** How big one look's preview is. Wide enough that a 38dp corner and a 0dp corner read as different shapes at a glance. */
+private val LOOK_PREVIEW_WIDTH = 108.dp
+private val LOOK_PREVIEW_HEIGHT = 78.dp
 
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
     when (this) {
         AppTheme.CLASSIC -> R.string.app_theme_classic
-        AppTheme.PAPER -> R.string.app_theme_paper
-        AppTheme.GLASS -> R.string.app_theme_glass
-        AppTheme.POSTER -> R.string.app_theme_poster
+        AppTheme.NIGHT -> R.string.app_theme_night
+        AppTheme.EMBER -> R.string.app_theme_ember
     },
 )
 
@@ -2618,24 +2728,6 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.SYSTEM -> R.string.system
         ThemeMode.LIGHT -> R.string.light
         ThemeMode.DARK -> R.string.dark
-    },
-)
-
-@Composable
-private fun PlayerTheme.localizedLabel(): String = stringResource(
-    when (this) {
-        PlayerTheme.DEFAULT -> R.string.player_theme_default
-        PlayerTheme.LEGACY -> R.string.player_theme_legacy
-        PlayerTheme.SIMPLE -> R.string.player_theme_simple
-    },
-)
-
-@Composable
-private fun PlayerTheme.description(): String = stringResource(
-    when (this) {
-        PlayerTheme.DEFAULT -> R.string.player_theme_default_subtitle
-        PlayerTheme.LEGACY -> R.string.player_theme_legacy_subtitle
-        PlayerTheme.SIMPLE -> R.string.player_theme_simple_subtitle
     },
 )
 
@@ -3800,6 +3892,128 @@ private fun ColorTheme.labelRes(): Int = when (this) {
 }
 
 /**
+ * The look picker: one preview per look, scrolled sideways, each drawn in that
+ * look's own geometry.
+ *
+ * A segmented control was here before and could not do this job. A row of six
+ * words shows no shape, and the shape is the whole choice, so what sits under
+ * the row is a small card with a heading line, two text lines and a bar, at the
+ * look's own corner radius and heading weight. Orb and Block are visibly
+ * different before the app changes at all, which is the only test of a preview
+ * that matters.
+ *
+ * The previews use the *current* colour scheme on purpose. A look says how the
+ * app is drawn and the colour row above says what it is drawn in; a preview
+ * that brought its own palette would be answering a question nobody asked.
+ */
+@Composable
+private fun AppThemePicker(title: String, selected: AppTheme) {
+    SettingsRow(icon = SfIcons.Appearance, title = title, subtitle = selected.localizedLabel())
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SHIPPED_THEMES.forEach { theme ->
+            AppThemePreview(
+                theme = theme,
+                selected = theme == selected,
+                onClick = { AppSettings.setAppTheme(theme) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val look = remember(theme) { lookFor(theme) }
+    val scheme = MaterialTheme.colorScheme
+    val cardRadius = look.cardRadius
+    // The bars inside follow the card's own corners rather than carrying their
+    // own, so a square look has nothing round inside it and a round one has
+    // nothing square. That is what makes the two poles readable side by side.
+    val innerRadius = (cardRadius.value / 3f).dp
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(LOOK_PREVIEW_WIDTH)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
+                .clip(RoundedCornerShape(cardRadius))
+                // The card shows the theme's own page and card colour, its own
+                // accent and its own corners: three of the four things a theme
+                // changes, all visible before it is chosen. The fourth, the
+                // player's backdrop, needs a song and cannot be shown here.
+                .background(look.surface ?: scheme.surface)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) (look.accent ?: scheme.primary) else scheme.outline.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(cardRadius),
+                )
+                .padding(11.dp),
+        ) {
+            Column {
+                Box(
+                    Modifier
+                        .height(9.dp)
+                        .fillMaxWidth(0.66f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.75f)),
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .height(6.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.20f)),
+                )
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier
+                        .height(6.dp)
+                        .fillMaxWidth(0.8f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background(scheme.onSurface.copy(alpha = 0.20f)),
+                )
+                Spacer(Modifier.height(9.dp))
+                Box(
+                    Modifier
+                        .height(10.dp)
+                        .fillMaxWidth(0.55f)
+                        .clip(RoundedCornerShape(innerRadius))
+                        .background((look.accent ?: scheme.primary).copy(alpha = 0.85f)),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = theme.localizedLabel(),
+            style = MaterialTheme.typography.labelMedium.copy(
+                // The app's own label size times the look's own heading scale, so
+                // the difference between two labels is exactly the difference the
+                // look makes to headings. An invented number here would show a
+                // size the look does not actually use.
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * look.headingScale,
+                fontWeight = look.headingWeight,
+            ),
+            color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
+            maxLines = 1,
+            // A long label ellipsises rather than being cut mid-word: a preview
+            // card with half a word on it is worse than a shorter word.
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+    }
+}
+
+/**
  * The colour theme row: a swatch per theme and, for Custom, a hue slider.
  * The swatch shows the accent the theme paints in dark mode; AMOLED shows
  * black with an outline so it still reads on a black card.
@@ -3881,6 +4095,7 @@ private fun ColorThemePicker(title: String) {
 @Composable
 private fun AppIconPicker(title: String) {
     val context = LocalContext.current
+    val tilePx = with(LocalDensity.current) { 48.dp.roundToPx() }
     val selected by AppSettings.appIcon.collectAsStateWithLifecycle()
     SettingsRow(
         icon = SfIcons.Appearance,
@@ -3889,14 +4104,23 @@ private fun AppIconPicker(title: String) {
     )
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AppIcon.entries.forEach { icon ->
             val label = stringResource(icon.labelRes)
+            // The alias's real icon, inflated by the platform: an adaptive icon
+            // is XML and cannot be handed to an image loader, which is what took
+            // this screen down. Resolving the alias rather than a resource means
+            // every variant is covered, including one added after this.
+            val preview = remember(context, icon, tilePx) {
+                (icon.launcherIcon(context) ?: context.getDrawable(icon.markRes))
+                    ?.toIconBitmap(tilePx)
+            }
             val shape = RoundedCornerShape(13.dp)
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .weight(1f)
+                    .aspectRatio(1f)
                     .clip(shape)
                     .background(colorResource(icon.tileRes))
                     .border(
@@ -3908,11 +4132,13 @@ private fun AppIconPicker(title: String) {
                     .clickable { AppSettings.setAppIcon(context, icon) },
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(icon.markRes),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (preview != null) {
+                    Image(
+                        bitmap = preview,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -3924,6 +4150,21 @@ private fun AppIconPicker(title: String) {
     )
 }
 
+
+/**
+ * An alias's icon as a square bitmap of exactly [sizePx] pixels.
+ *
+ * Bounds first: a Drawable has no size of its own until something gives it one,
+ * and an adaptive icon draws its own background over everything behind it, so
+ * the tile colour underneath only shows through if the drawable could not be had
+ * at all.
+ */
+private fun Drawable.toIconBitmap(sizePx: Int): ImageBitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    setBounds(0, 0, sizePx, sizePx)
+    draw(Canvas(bitmap))
+    return bitmap.asImageBitmap()
+}
 
 /**
  * About: check GitHub Releases for a newer build, then download (with

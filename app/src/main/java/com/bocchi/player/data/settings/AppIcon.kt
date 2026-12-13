@@ -3,6 +3,7 @@ package com.bocchi.player.data.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -31,10 +32,43 @@ enum class AppIcon(
     CYAN("LauncherCyan", R.drawable.ic_bocchi_mark_ink, R.color.ic_launcher_cyan, R.string.app_icon_cyan),
     GREEN("LauncherGreen", R.drawable.ic_bocchi_mark_ink, R.color.ic_launcher_green, R.string.app_icon_green),
     INK("LauncherInk", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_ink, R.string.app_icon_ink),
-    LIGHT("LauncherLight", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_light, R.string.app_icon_light);
+    LIGHT("LauncherLight", R.drawable.ic_bocchi_mark_coral, R.color.ic_launcher_light, R.string.app_icon_light),
+
+    /**
+     * The seasonal one: the same mark wearing a santa hat, on a night-green tile.
+     * Its own variant, so the normal icon is one line away when the season ends.
+     * Restored from v1.0.23, where the art and the alias both existed and the
+     * port carried the art over without the alias that makes it reachable.
+     */
+    CHRISTMAS("LauncherChristmas", R.drawable.ic_bocchi_mark_christmas, R.color.ic_launcher_christmas, R.string.app_icon_christmas),
+
+    /**
+     * Somebody else's picture, kept as a choice: the Nyan Cat sprite on its own
+     * starry sky. [tileRes] is that sky, so the preview tile and the art have no
+     * seam. Also restored from v1.0.23.
+     */
+    NYAN("LauncherNyan", R.mipmap.ic_launcher_nyan, R.color.ic_launcher_nyan_sky, R.string.app_icon_nyan);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")
+
+    /**
+     * The icon the launcher draws for this alias, straight from the package
+     * manager.
+     *
+     * Every one of these is an adaptive icon, which is XML rather than a picture:
+     * an image loader handed one refuses it, and that refusal is what took the
+     * Settings screen down on a real device. The package manager inflates it the
+     * way the launcher does and hands back a Drawable with its layers resolved,
+     * so the preview is the alias's own icon for every variant, including any
+     * variant added after this one.
+     *
+     * Null if the component cannot be resolved, which the caller covers by
+     * drawing the mark over the tile colour instead.
+     */
+    fun launcherIcon(context: Context): Drawable? = runCatching {
+        context.packageManager.getActivityIcon(component(context))
+    }.getOrNull()
 
     companion object {
         /**

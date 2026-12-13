@@ -209,4 +209,8 @@
     <string name="queue_add_all_to_playlist">Alle zur Playlist hinzufügen</string>
     <string name="mixes_yours">Deine Mixe</string>
     <string name="mixes_none">Noch keine Mixe. Hör weiter Musik, dann erstellt YouTube Music welche für dich.</string>
+    <string name="section_loop">Abschnitt wiederholen</string>
+    <string name="section_loop_clear">Abschnittswiederholung beenden</string>
+    <string name="lyrics_egyptian_still_coming">Ägyptisch kommt noch – das hier ist vorerst Hocharabisch</string>
+    <string name="lyrics_jahili_still_coming">Dschahili-Verse kommen noch, vorerst ist das Hocharabisch</string>
 </resources>

@@ -19,6 +19,7 @@ import com.bocchi.player.data.canvas.CanvasArtwork
 import com.bocchi.player.data.canvas.CanvasRepository
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.lyrics.LyricLine
+import com.bocchi.player.playback.LoopSection
 import com.bocchi.player.data.lyrics.LyricsTranslation
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AppSettings
@@ -116,6 +117,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val translationLanguage get() = AppSettings.translationLanguage
+        override val lyricsStyle get() = AppSettings.lyricsStyle
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
         override val eightDMode get() = AppSettings.eightDMode
 
@@ -211,6 +213,21 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         ListenTogether.state
             .map { it.toPartyUi() }
             .stateIn(scope, SharingStarted.Eagerly, ListenTogether.state.value.toPartyUi())
+    }
+
+    override fun rememberedLoop(trackKey: String): LoopSection? {
+        val stored = AppSettings.sectionLoop(trackKey) ?: return null
+        val start = stored.substringBefore(':').toLongOrNull() ?: return null
+        val end = stored.substringAfter(':', "").toLongOrNull() ?: return null
+        if (end <= start) return null
+        return LoopSection(trackKey, start, end)
+    }
+
+    override fun rememberLoop(trackKey: String, section: LoopSection?) {
+        AppSettings.setSectionLoop(
+            trackKey,
+            section?.let { "${it.startMs}:${it.endMs}" },
+        )
     }
 
     override suspend fun translateLyrics(

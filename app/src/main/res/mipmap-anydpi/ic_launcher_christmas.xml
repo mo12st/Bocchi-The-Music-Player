@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Christmas icon: the mark with a santa hat on its top wave and a little
+  snow, on a night-green tile. Its own variant rather than a filter over the
+  others, so the normal icon is one enum entry away when the season ends.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_christmas" />
+    <foreground android:drawable="@drawable/ic_bocchi_mark_christmas" />
+    <monochrome android:drawable="@drawable/ic_bocchi_mark_christmas" />
+</adaptive-icon>

@@ -210,7 +210,11 @@ import com.bocchi.player.ui.screens.ListenTogetherScreen
 import com.bocchi.player.ui.screens.PartyServerEditor
 import com.bocchi.player.ui.screens.SignatureApiEditor
 import com.bocchi.player.ui.screens.SettingsCategory
+import com.bocchi.player.ui.screens.PluginsScreen
 import com.bocchi.player.ui.screens.SettingsScreen
+import com.bocchi.player.ui.plugin.LocalBackdropPlugin
+import com.bocchi.player.ui.plugin.LocalProgressPlugin
+import com.bocchi.player.ui.plugin.PluginRegistry
 import com.bocchi.player.ui.screens.SourceEditorAlert
 import com.bocchi.player.ui.screens.SourcesScreen
 import com.bocchi.player.data.sources.TrackMatcher
@@ -535,6 +539,14 @@ class MainActivity : AppCompatActivity() {
             val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
             val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
             val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+            // The chosen plugin, resolved once per change: null is the app's own
+            // bar, which is what everything below assumes when the id is stale.
+            val progressPluginId by AppSettings.progressPlugin.collectAsStateWithLifecycle()
+            val progressPlugin = remember(progressPluginId) { PluginRegistry.progressById(progressPluginId) }
+            // The chosen backdrop plugin, resolved the same way: null is the
+            // app's own backdrop, which is what a stale id falls back to.
+            val backdropPluginId by AppSettings.backdropPlugin.collectAsStateWithLifecycle()
+            val backdropPlugin = remember(backdropPluginId) { PluginRegistry.backdropById(backdropPluginId) }
             val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -586,6 +598,8 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
+                    LocalProgressPlugin provides progressPlugin,
+                    LocalBackdropPlugin provides backdropPlugin,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
@@ -3435,12 +3449,15 @@ private fun BocchiApp(
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Plugins) {
+                            PluginsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the
                             // one screen, each showing its own share of the rows.
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onPlugins = { navigator.push(AppRoute.Plugins) },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
@@ -4415,6 +4432,7 @@ private fun BocchiApp(
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
+                        AppRoute.Plugins -> stringResource(R.string.plugins_page_title)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)

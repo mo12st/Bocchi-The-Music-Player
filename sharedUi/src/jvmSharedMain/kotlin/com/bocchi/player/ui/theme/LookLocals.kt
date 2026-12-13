@@ -24,6 +24,15 @@ val LocalHeadingScale = staticCompositionLocalOf { 1f }
 
 val LocalHeadingWeight = staticCompositionLocalOf { FontWeight.SemiBold }
 
+/**
+ * Letter spacing on a section heading, in sp. Zero is the app's own type;
+ * a positive value opens a dark, crisp look up and a negative one tightens a
+ * warm one. Never applied to Arabic: tracking breaks the joins between its
+ * letters, so the theme sets it to zero wherever the words are Arabic and the
+ * heading composable reads that as "leave it alone".
+ */
+val LocalHeadingTracking = staticCompositionLocalOf { 0f }
+
 /** The value [LocalBarCorner] holds when the bar should be a full pill. */
 val BarPill = 999.dp
 

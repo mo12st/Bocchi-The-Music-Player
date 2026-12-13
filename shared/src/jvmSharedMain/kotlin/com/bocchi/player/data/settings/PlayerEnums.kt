@@ -27,6 +27,31 @@ enum class AudioQuality(
     ;
 }
 
+/**
+ * How the words in the lyrics panel are set.
+ *
+ * A separate axis from the app theme, which is how the app is drawn: this is
+ * how the song's words are set, and the two are chosen in two different rows.
+ * Three styles rather than one style and a slider, because the point of them is
+ * that they read differently at a glance.
+ */
+enum class LyricsStyle {
+    /** White words, the sung part lit, the rest held back. What the panel always did. */
+    PLAIN,
+
+    /** The words take their colour from the cover of the song being sung. */
+    ARTWORK,
+
+    /**
+     * The sung words carry the theme's accent and a heavier bloom, so the eye
+     * follows the singing. Where a file has line timings but no word timings the
+     * whole line lights at its start, and where it has no timings at all the
+     * text simply stays lit: the style follows the words to the resolution the
+     * file actually has, and never pretends to a timing it was not given.
+     */
+    TIMED,
+}
+
 /** What the phone's main player stands on, below the artwork. */
 enum class PlayerTheme {
     /** The artwork's own colours hung off its bottom edge, as a mesh. */

@@ -12,6 +12,7 @@ import com.bocchi.player.ui.player.PlayerSettings
 import com.bocchi.player.ui.theme.LocalArtShape
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
+import com.bocchi.player.ui.theme.LocalHeadingTracking
 import com.bocchi.player.ui.theme.LocalHeadingWeight
 import com.bocchi.player.ui.theme.LocalSectionLabelCaps
 import kotlin.math.exp
@@ -977,6 +978,7 @@ fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)?
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     val headingScale = LocalHeadingScale.current
     val headingWeight = LocalHeadingWeight.current
+    val tracking = LocalHeadingTracking.current
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
@@ -991,7 +993,11 @@ fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)?
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = (22f * headingScale).sp,
                     fontWeight = headingWeight,
-                    letterSpacing = 0.sp,
+                    // A theme can open the heading up or tighten it, which is
+                    // half of what makes one look unlike another. Arabic drops
+                    // it: tracking breaks the joins between its letters, and a
+                    // heading that cannot be read is not a heading.
+                    letterSpacing = if (usesArabicScript(displayTitle)) 0.sp else tracking.sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
@@ -1635,3 +1641,13 @@ private fun CircleShelf(
         }
     }
 }
+
+/**
+ * Whether [text] is written in Arabic letters.
+ *
+ * Section headings take the theme's letter spacing, and Arabic cannot: tracking
+ * separates the letters of a word from each other, so a heading set with it is
+ * a heading nobody can read. The check is on the text rather than on the app
+ * language, because the letters are what matter, not the locale.
+ */
+private fun usesArabicScript(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' }

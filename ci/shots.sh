@@ -600,7 +600,293 @@ fi
 tap_text "Home" || true
 sleep 2
 
+# ---------------------------------------------------------------------------
+# The section loop, and the same screen in both languages.
+#
+# Two things this has to prove before it taps anything, because the second run
+# photographed a player with no track loaded and reported four identical
+# pictures:
+#   1. the app is in the foreground (the steps above end with taps and a `back`,
+#      and a back on a root tab closes the app);
+#   2. a LOCAL track is genuinely playing - the playhead has to advance, not the
+#      screen merely be open, and not a fixed sleep. The previous run was left
+#      on the Spotify source with no network, so the track it "opened" had no
+#      duration and no playhead, and A and B had nothing to be set against.
+# A failure at either is written down by name, and both fail the run: a loop
+# step that never had a song to loop proves nothing about the loop.
+# ---------------------------------------------------------------------------
+loop_fail() {  # $1 = reason, recorded where the states go
+  echo "loop_step=$1" >> shots/loop_check.txt
+  echo "LOOP STEPS: $1"
+}
+
+loop_shot() {  # $1 = file, $2 = node that must be on screen, $3 = what it proves
+  local out="$1" want="$2" why="$3"
+  if shot_expect "$out" "$want"; then
+    echo "$(basename "$out")=ok ($why)" >> shots/loop_check.txt
+  else
+    echo "$(basename "$out")=missing ($why)" >> shots/loop_check.txt
+  fi
+}
+
+# The playhead, or nothing. A session that is not playing reports no position,
+# and reading that as 0 is how "before=0 after=0" looked like a measurement.
+loop_playhead() {
+  adb shell dumpsys media_session 2>/dev/null \
+    | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2 | tr -d '\r'
+}
+
+# Playing, proven by the playhead moving - not by a state flag, which stays
+# PLAYING while a track with no source sits at zero.
+loop_playing() {
+  local a b
+  a=$(loop_playhead)
+  sleep 3
+  b=$(loop_playhead)
+  [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ]
+}
+
+loop_foreground() {
+  local attempt
+  for attempt in 1 2 3; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$P"; then
+      return 0
+    fi
+    adb shell am force-stop "$P" >/dev/null 2>&1
+    sleep 2
+    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+    wait_for_app && return 0
+    sleep 5
+  done
+  return 1
+}
+
+# The Home source picker is a dropdown on the row that carries the active
+# source's name: tapping that name opens it, tapping Local inside it selects it.
+loop_ensure_local() {  # $1 = Local's label in this language
+  local local_label="$1" attempt
+  for attempt in 1 2 3; do
+    tap_text "YouTube Music" >/dev/null 2>&1 \
+      || tap_text "Spotify" >/dev/null 2>&1 \
+      || tap_text "$local_label" >/dev/null 2>&1
+    sleep 2
+    tap_text "$local_label" >/dev/null 2>&1
+    sleep 4
+    # The picker closes on selection; if it is still open, one more tap on the
+    # same item is the same command.
+    tap_text "$local_label" >/dev/null 2>&1
+    sleep 2
+    return 0
+  done
+  return 1
+}
+
+# A local track actually running. The shelf first, then the library's own list,
+# and after each attempt the playhead has to move before this believes it.
+loop_start_track() {  # $1 = title, $2 = library label
+  local title="$1" library="$2" attempt
+  for attempt in 1 2 3; do
+    tap_text "$title" >/dev/null 2>&1 || tap_mini_player "$title" >/dev/null 2>&1 || true
+    sleep 4
+    loop_playing && return 0
+    # Selected but paused: ask for play directly.
+    adb shell input keyevent 85
+    sleep 5
+    loop_playing && return 0
+    # The shelf may be a network track from history; the library is Local's own.
+    tap_text "$library" >/dev/null 2>&1
+    sleep 4
+    tap_text "$title" >/dev/null 2>&1
+    sleep 5
+    loop_playing && return 0
+    adb shell input keyevent 4
+    sleep 2
+  done
+  return 1
+}
+
+loop_open_player() {  # $1 = loop control, $2 = home tab, $3 = local source, $4 = library tab
+  local control="$1" home="$2" local="$3" library="$4" attempt
+  loop_foreground || return 1
+  sleep 6
+  tap_text "$home" || true
+  sleep 3
+  loop_ensure_local "$local"
+  sleep 2
+  loop_start_track "Afterglow" "$library" || return 2
+  for attempt in 1 2 3; do
+    tap_mini_player "Afterglow" || true
+    sleep 5
+    tap_node "$control" >/dev/null 2>&1 && return 0
+    adb shell input keyevent 4
+    sleep 2
+  done
+  return 3
+}
+
+loop_run() {  # $1 = tag, $2 = loop control, $3 = clear label, $4 = prefix, $5 = home, $6 = local, $7 = library
+  local tag="$1" control="$2" clear="$3" prefix="$4" home="$5" local="$6" library="$7" before after opened
+  loop_open_player "$control" "$home" "$local" "$library"
+  opened=$?
+  if [ "$opened" -eq 2 ]; then
+    loop_fail "${tag}_never_played"
+    adb exec-out screencap -p > "shots/${prefix}_never_played.png"
+    return 1
+  elif [ "$opened" -ne 0 ]; then
+    loop_fail "${tag}_never_reached_player"
+    adb exec-out screencap -p > "shots/${prefix}_never_reached_player.png"
+    return 1
+  fi
+  # 1. Nothing set: the control is there, dim.
+  loop_shot "shots/${prefix}_loop_idle.png" "$control" "control visible before any loop"
+  # 2. First tap sets A where the song is now.
+  tap_text "$control" || true
+  sleep 2
+  adb exec-out screencap -p > "shots/${prefix}_loop_a_set.png"
+  # 3. Second tap, a few seconds later, arms it.
+  tap_text "$control" || true
+  sleep 2
+  # Three states, because "the close label is absent" is true both of a chip
+  # that was dismissed and of a chip that never appeared.
+  if ! tap_node "$clear" >/dev/null 2>&1; then
+    echo "${tag}_clear=never_armed" >> shots/loop_wrap.txt
+    adb exec-out screencap -p > "shots/${prefix}_loop_never_armed.png"
+    loop_fail "${tag}_never_armed"
+    return 1
+  fi
+  loop_shot "shots/${prefix}_loop_armed.png" "$clear" "armed: the chip and its close button"
+  # 4. It has to actually wrap: the playhead is read twice, a section apart, and
+  #    going backwards is the proof. A picture of a chip only proves the chip.
+  before=$(loop_playhead)
+  sleep 14
+  after=$(loop_playhead)
+  if [ -z "$before" ] || [ -z "$after" ]; then
+    echo "${tag}_wrapped=position_unavailable before=${before:-none} after=${after:-none}" >> shots/loop_wrap.txt
+  elif [ "$after" -lt "$before" ]; then
+    echo "${tag}_wrapped=1 before=$before after=$after" >> shots/loop_wrap.txt
+  else
+    echo "${tag}_wrapped=0 before=$before after=$after" >> shots/loop_wrap.txt
+  fi
+  # 5. One gesture out. Only "cleared" when the label was there and is now gone.
+  tap_text "$clear" || true
+  sleep 2
+  adb exec-out screencap -p > "shots/${prefix}_loop_cleared.png"
+  if tap_node "$clear" >/dev/null 2>&1; then
+    echo "${tag}_clear=present" >> shots/loop_wrap.txt
+  else
+    echo "${tag}_clear=cleared" >> shots/loop_wrap.txt
+  fi
+}
+
+: > shots/loop_check.txt
+: > shots/loop_wrap.txt
+adb shell am force-stop "$P" >/dev/null 2>&1
+adb shell cmd locale set-app-locales "$P" --locales en >/dev/null 2>&1 || true
+loop_run en "Repeat a section" "Stop repeating this section" 05_en "Home" "Local" "Library"
+# The same screen in Arabic, so the two can be put side by side.
+adb shell am force-stop "$P" >/dev/null 2>&1
+adb shell cmd locale set-app-locales "$P" --locales ar >/dev/null 2>&1 || true
+loop_run ar "كرّر مقطع من الأغنية" "بطّل تكرار المقطع" 05_ar "الرئيسية" "المحلي" "المكتبة"
+# Back to following the system, so nothing after this inherits Arabic.
+adb shell am force-stop "$P" >/dev/null 2>&1
+adb shell cmd locale set-app-locales "$P" --locales "" >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------------------
+# The progress plugins, which are the thing he named.
+#
+# The picture is not the proof here and cannot be: a plugin draws into a Canvas,
+# and a Canvas has no node in a UI dump. What is checked is the setting that
+# drives it - the Plugins screen is opened, Nyan Cat is turned on, the app is
+# killed and started again, and the Appearance row has to come back reading
+# "Nyan Cat". A setting that survives a relaunch is the part that can be wrong
+# silently; the screenshot is taken for a person to look at.
+# ---------------------------------------------------------------------------
+plugin_fail() {  # $1 = reason
+  echo "plugin_step=$1" >> shots/plugin_check.txt
+  echo "PLUGIN STEPS: $1"
+}
+
+plugin_open_store() {  # $1 = settings label, $2 = appearance label
+  back_to_tabs >/dev/null 2>&1 || true
+  tap_text "$1" >/dev/null 2>&1 || true
+  sleep 3
+  tap_text "$2" >/dev/null 2>&1 || true
+  sleep 3
+  tap_text "Plugins" >/dev/null 2>&1 || tap_text "الإضافات" >/dev/null 2>&1 || true
+  sleep 3
+}
+
+plugin_row_says() {  # $1 = text the Appearance row must read; 0 when it is there
+  dump_ui /tmp/plugin_row.xml
+  grep -q "text=\"$1\"" /tmp/plugin_row.xml
+}
+
+: > shots/plugin_check.txt
+adb shell am force-stop "$P" >/dev/null 2>&1
+adb shell cmd locale set-app-locales "$P" --locales en >/dev/null 2>&1 || true
+adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+sleep 8
+plugin_open_store "Settings" "Appearance"
+if ! shot_expect shots/10_plugins_store.png "Plugins"; then
+  plugin_fail "never_reached_plugins"
+  adb exec-out screencap -p > shots/10_plugins_never_reached.png
+else
+  # On, then off, then on again after a relaunch: the second read is the one
+  # that proves the choice was stored rather than held in memory.
+  tap_text "Nyan Cat" >/dev/null 2>&1 || true
+  sleep 3
+  adb exec-out screencap -p > shots/11_plugins_nyan_on.png
+  adb shell am force-stop "$P" >/dev/null 2>&1
+  sleep 2
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  sleep 10
+  plugin_open_store "Settings" "Appearance"
+  if plugin_row_says "Nyan Cat"; then
+    echo "plugin_setting=persisted" >> shots/plugin_check.txt
+  else
+    echo "plugin_setting=lost_on_restart" >> shots/plugin_check.txt
+    plugin_fail "never_persisted"
+    adb exec-out screencap -p > shots/12_plugins_not_persisted.png
+  fi
+  # The player, with the plugin on, for a person to look at.
+  back_to_tabs >/dev/null 2>&1 || true
+  tap_mini_player "Afterglow" >/dev/null 2>&1 || true
+  sleep 4
+  adb exec-out screencap -p > shots/13_plugins_nyan_player.png
+  # Put the bar back, so nothing after this is drawn by a plugin.
+  plugin_open_store "Settings" "Appearance"
+  tap_text "Default bar" >/dev/null 2>&1 || true
+  sleep 2
+  if plugin_row_says "Default bar"; then
+    echo "plugin_restore=ok" >> shots/plugin_check.txt
+  else
+    echo "plugin_restore=stuck" >> shots/plugin_check.txt
+  fi
+fi
+adb shell am force-stop "$P" >/dev/null 2>&1
+adb shell cmd locale set-app-locales "$P" --locales "" >/dev/null 2>&1 || true
+
 ls -la shots
+
+# The loop steps are allowed to fail as a feature; they are not allowed to fail
+# because the app was never opened. That distinction is the whole reason this
+# gate exists.
+if grep -q 'never_reached_player' shots/loop_check.txt 2>/dev/null; then
+  echo "LOOP STEPS NEVER REACHED THE PLAYER"
+  exit 1
+fi
+if grep -q 'never_played' shots/loop_check.txt 2>/dev/null; then
+  echo "LOOP STEPS HAD NO PLAYING TRACK"
+  exit 1
+fi
+if grep -q 'never_reached_plugins' shots/plugin_check.txt 2>/dev/null; then
+  echo "PLUGIN STEPS NEVER REACHED THE PLUGINS SCREEN"
+  exit 1
+fi
+if grep -q 'never_persisted' shots/plugin_check.txt 2>/dev/null; then
+  echo "PLUGIN CHOICE DID NOT SURVIVE A RESTART"
+  exit 1
+fi
 
 # Fail the run if the real first launch died, after every artifact is written.
 grep -qx "alive=1" shots/real_first_launch.txt || { echo "REAL FIRST LAUNCH DIED"; exit 1; }

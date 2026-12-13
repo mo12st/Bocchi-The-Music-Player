@@ -209,4 +209,8 @@
     <string name="queue_add_all_to_playlist">全部添加到播放列表</string>
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暂无混音。继续收听，YouTube Music 会为你生成混音。</string>
+    <string name="section_loop">重复片段</string>
+    <string name="section_loop_clear">停止重复片段</string>
+    <string name="lyrics_egyptian_still_coming">埃及方言还在路上 — 目前显示的是标准阿拉伯语</string>
+    <string name="lyrics_jahili_still_coming">贾希利叶诗歌还在路上，目前显示的是标准阿拉伯语</string>
 </resources>

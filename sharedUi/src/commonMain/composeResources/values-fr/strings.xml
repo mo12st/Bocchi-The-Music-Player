@@ -209,4 +209,8 @@
     <string name="queue_add_all_to_playlist">Tout ajouter à la playlist</string>
     <string name="mixes_yours">Vos mix</string>
     <string name="mixes_none">Pas encore de mix. Continuez à écouter et YouTube Music en créera pour vous.</string>
+    <string name="section_loop">Répéter un passage</string>
+    <string name="section_loop_clear">Arrêter de répéter le passage</string>
+    <string name="lyrics_egyptian_still_coming">L'égyptien arrive encore : ceci est de l'arabe standard pour l'instant</string>
+    <string name="lyrics_jahili_still_coming">Le vers jahili arrive encore : c'est de l'arabe standard pour l'instant</string>
 </resources>

@@ -181,6 +181,7 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import com.bocchi.player.ui.components.optimizedHazeEffect
+import com.bocchi.player.ui.plugin.LocalBackdropPlugin
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -1173,6 +1174,16 @@ fun NowPlayingScreen(
     val meshRefreshMs = MESH_REFRESH_MS.takeIf { tintsOffClip }
 
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
+    // The section loop: two taps on the control beside the bar, remembered per
+    // track and armed again on the way back into it. Arming seeks to A, so the
+    // loop starts where he set it rather than wherever the song had got to.
+    val sectionLoop = rememberSectionLoop(
+        trackKey = song.videoId,
+        playhead = { position.positionMs },
+        onArm = { loop ->
+            if (durationMs > 0L) onSeekFraction(loop.startMs.toFloat() / durationMs)
+        },
+    )
     // Read by the scrubber itself — see [PlayerScrubber.shown].
     val shown: () -> Float = { scrub.shown(position.positionMs, durationMs) }
     // Back restarts the track rather than stepping back once it is a few
@@ -2312,6 +2323,7 @@ fun NowPlayingScreen(
                         PlayerScrubber(
                             shown = shown,
                             durationMs = durationMs,
+                            playing = isPlaying,
                             loading = versionAligning || audioVersionSwitching,
                             mixing = mixing && !scrub.scrubbing,
                             transitionWindow = transitionWindow
@@ -2319,6 +2331,14 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+
+                            loop = sectionLoop.section,
+
+                            loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                            onLoopButton = sectionLoop.onButton,
+
+                            onLoopClear = sectionLoop.onClear,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2576,6 +2596,7 @@ fun NowPlayingScreen(
                                     CurrentLyricStrip(
                                         lines = lyricsTranslation.displayedLyrics,
                                         trackKey = song.videoId,
+                                        artworkUrl = remoteArt,
                                         playhead = lyricsPlayhead,
                                         isPlaying = isPlaying && position.advancing,
                                         durationMs = durationMs,
@@ -2591,6 +2612,7 @@ fun NowPlayingScreen(
                                 PlayerScrubber(
                                     shown = shown,
                                     durationMs = durationMs,
+                                    playing = isPlaying,
                                     loading = versionAligning || audioVersionSwitching,
                                     mixing = mixing && !scrub.scrubbing,
                                     transitionWindow = transitionWindow
@@ -2598,6 +2620,14 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+
+                                    loop = sectionLoop.section,
+
+                                    loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                                    onLoopButton = sectionLoop.onButton,
+
+                                    onLoopClear = sectionLoop.onClear,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -2687,6 +2717,7 @@ fun NowPlayingScreen(
                                     lines = lyrics.orEmpty(),
                                     subLines = lyricsTranslation.subLines,
                                     trackKey = song.videoId,
+                                    artworkUrl = remoteArt,
                                     playhead = lyricsPlayhead,
                                     looking = !lyricsUnavailable,
                                     isPlaying = isPlaying && position.advancing,
@@ -2774,13 +2805,26 @@ fun NowPlayingScreen(
                 // clip: the banner dissolves into this towards its bottom edge,
                 // and glass over that stretch (the Best Part button, a menu)
                 // found nothing behind it but the frost's flat charcoal.
+                val backdropPlugin = LocalBackdropPlugin.current
                 Box(
                     Modifier
                         .fillMaxSize()
                         .recordBackdrop(backdropLayer)
                         .hazeSource(playerHaze, zIndex = -1f),
                 ) {
-                    if (legacyMeshBackdrop) {
+                    // A backdrop plugin replaces the player's own backdrop rather
+                    // than drawing over it: the mesh, the blurred cover and the
+                    // glass are the app's backdrop, and only one thing can be the
+                    // backdrop. With none chosen, every layer below is exactly as
+                    // it was.
+                    if (backdropPlugin != null) {
+                        backdropPlugin.Draw(
+                            trackKey = song.videoId,
+                            imageUrl = remoteArt,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (backdropPlugin == null && legacyMeshBackdrop) {
                         // v1.5's backdrop, restored verbatim: no seam, because the blobs
                         // are not anchored to anything on screen — they fill the player and
                         // the artwork simply sits on top of them. Keyed on the track, so
@@ -2797,7 +2841,7 @@ fun NowPlayingScreen(
                                 .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                         )
                     }
-                    if (artworkMeshBackdrop) {
+                    if (backdropPlugin == null && artworkMeshBackdrop) {
                         // Hung from where the picture stops, so the screen carries on in
                         // the colours the artwork ended in: the banner's bottom edge, or
                         // a portrait clip's or its still's. Left there as the player
@@ -2832,11 +2876,13 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-                    fullArtworkBlurContent(
-                        Modifier
-                            .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
-                            .graphicsLayer { alpha = fullArtworkBackdropAlpha },
-                    )
+                    if (backdropPlugin == null) {
+                        fullArtworkBlurContent(
+                            Modifier
+                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                .graphicsLayer { alpha = fullArtworkBackdropAlpha },
+                        )
+                    }
                 }
 
                 // Mount once, behind the controls. A known portrait aspect changes the
@@ -4404,6 +4450,7 @@ fun NowPlayingScreen(
                                         lines = lyrics.orEmpty(),
                                         subLines = lyricsTranslation.subLines,
                                         trackKey = song.videoId,
+                                        artworkUrl = remoteArt,
                                         playhead = lyricsPlayhead,
                                         looking = !lyricsUnavailable,
                                         isPlaying = isPlaying && position.advancing,
@@ -4677,6 +4724,7 @@ fun NowPlayingScreen(
                     PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
+                        playing = isPlaying,
                         loading = versionSwitching,
                         mixing = mixing && !scrub.scrubbing,
                         // Hidden while scrubbing: the planner is still describing
@@ -4688,6 +4736,14 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+
+                        loop = sectionLoop.section,
+
+                        loopPendingStartMs = sectionLoop.pendingStartMs,
+
+                        onLoopButton = sectionLoop.onButton,
+
+                        onLoopClear = sectionLoop.onClear,
                     ) {
                         PlaybackQualityLabel(
                             song = song,

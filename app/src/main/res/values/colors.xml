@@ -14,4 +14,9 @@
     <color name="ic_launcher_green">#FF44AE57</color>
     <color name="ic_launcher_ink">#FF171522</color>
     <color name="ic_launcher_light">#FFFFFFFF</color>
+    <!-- Christmas: the green of his own artboard, not a red wash; the red lives
+         in the mark and on the hat. -->
+    <color name="ic_launcher_christmas">#FF115133</color>
+    <!-- The Nyan Cat icon's sky, so the icon and its settings preview share one colour. -->
+    <color name="ic_launcher_nyan_sky">#FF014493</color>
 </resources>

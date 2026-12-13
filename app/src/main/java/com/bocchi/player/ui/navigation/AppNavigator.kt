@@ -28,6 +28,9 @@ sealed interface AppRoute {
     data object Spotify : AppRoute
     data object Downloads : AppRoute
 
+    /** Settings → Plugins: every progress and backdrop plugin this build ships. */
+    data object Plugins : AppRoute
+
     /** Settings → Backup and Restore → Google Drive backup. */
     data object DriveBackup : AppRoute
 

@@ -610,6 +610,8 @@ internal fun adjustedLyricsSeekTarget(lineTimeMs: Long, offsetMs: Int): Long =
 internal fun CurrentLyricStrip(
     lines: List<LyricLine>,
     trackKey: String,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
     durationMs: Long,
@@ -658,6 +660,7 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
+                    artworkUrl = artworkUrl,
                     playhead = playhead,
                     isPlaying = isPlaying,
                     durationMs = durationMs,
@@ -1808,6 +1811,8 @@ internal fun LyricsPanel(
      */
     subLines: List<LyricLine>? = null,
     trackKey: String,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     /** Whether a lookup for this track is still in flight. */
     looking: Boolean,
@@ -1843,6 +1848,11 @@ internal fun LyricsPanel(
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
+    // How the words are set. Read once for the panel rather than per row: a
+    // hundred rows each collecting one setting would be a hundred collectors
+    // for a value that changes once in a while.
+    val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
+    val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // Only a song that actually names a second voice is laid out as one. A
@@ -2475,6 +2485,7 @@ internal fun LyricsPanel(
                         picking = picking,
                         glowAlpha = glow,
                         room = GLOW_ROOM,
+                        ink = ink,
                         alignEnd = alignEnd,
                         laneLocked = duet,
                         modifier = Modifier.fillMaxWidth(),
@@ -2615,6 +2626,8 @@ private fun PanelVoice(
      * movement competes with the line being read and makes the row look busy.
      */
     rise: Boolean = true,
+    /** How this row's words are painted; see [LyricsInk]. */
+    ink: LyricsInk = LyricsInk.Plain,
     modifier: Modifier = Modifier,
 ) {
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
@@ -2634,7 +2647,7 @@ private fun PanelVoice(
         // popped up to meet the rest of it in a single frame. Animating the
         // tail instead lets a finished line close up as it dims away.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else ink.unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2643,14 +2656,14 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
             feather = isActive,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = ink.ink,
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2658,7 +2671,7 @@ private fun PanelVoice(
         // browsing or picking; only the unfocused-row blur is removed there.
         // Non-active lines get the same dim tail as when not browsing.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else ink.unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2667,14 +2680,14 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = glowAlpha * ink.glowScale,
             glowRoom = room,
             feather = isActive,
             rise = rise,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = ink.ink,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -2687,14 +2700,14 @@ private fun PanelVoice(
         // yet" looks like, or changing provider changes the panel rather than
         // the words. Lyrics with no timing at all are all "now", and stay lit.
         val lit by animateFloatAsState(
-            targetValue = if (!synced || sung || isActive) 1f else UNSUNG_ALPHA,
+            targetValue = if (!synced || sung || isActive) 1f else ink.unsungAlpha,
             label = "lyricLit",
         )
         var layout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
         Text(
             text = line.text,
             style = lyricStyle,
-            color = Color.White.copy(alpha = lit),
+            color = ink.ink.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )
@@ -2835,6 +2848,8 @@ private const val LYRIC_FADE_MAX_MS = 700f
 private fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
+    /** The cover of the song being sung, for the lyric style that colours itself from it. */
+    artworkUrl: String? = null,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
     durationMs: Long,
@@ -2842,6 +2857,11 @@ private fun CurrentLyricLine(
     modifier: Modifier = Modifier,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+    // The strip above the scrubber wears the same style as the panel: it is the
+    // line he reads most often, so a style that only reached the panel would
+    // look like a setting that half works.
+    val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
+    val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
@@ -3006,10 +3026,11 @@ private fun CurrentLyricLine(
                     dimAlpha = UNSUNG_ALPHA_STRIP,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    glowAlpha = if (itemIndex == index) glow else 0f,
+                    glowAlpha = if (itemIndex == index) glow * ink.glowScale else 0f,
                     glowLayerOutset = GLOW_ROOM,
                     feather = itemIndex == index,
                     rise = false,
+                    color = ink.ink,
                     modifier = fading,
                 )
             } else {
@@ -3018,7 +3039,7 @@ private fun CurrentLyricLine(
                     text = lineText,
                     style = voiceStyle(
                         stripStyle.copy(
-                            color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White
+                            color = if (itemInstrumental) ink.ink.copy(alpha = 0.5f) else ink.ink
                         ),
                         lineText,
                         alignEnd = false,
@@ -3161,6 +3182,14 @@ internal fun rememberLyricsTranslation(
     var translationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
+    // Whether the text on screen is the *styled* answer or the plain one standing
+    // in for it. For Egyptian the fast answer is Modern Standard Arabic, and a
+    // label that calls that Egyptian is worse than no label at all: he trusts it.
+    // True once the model's reading has actually landed, false until then and
+    // false again if it never lands.
+    var styledOnScreen by remember(trackId, translationLanguage, lyrics) {
+        mutableStateOf(false)
+    }
     var romanizationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
@@ -3197,10 +3226,13 @@ internal fun rememberLyricsTranslation(
                 val current = translationState as? LyricsTranslationUiState.Ready ?: return@collect
                 when (val answer = upgrade.answer) {
                     is LyricsTranslation.LateAnswer.Arrived -> {
+                        styledOnScreen = true
                         translationState = LyricsTranslationUiState.Ready(answer.lines)
                         if (lyricsDisplayMode == LyricsDisplayMode.Translated) translationTransition++
                     }
                     LyricsTranslation.LateAnswer.Failed -> {
+                        // Nothing better is coming. The plain answer stays, and
+                        // it keeps saying it is plain.
                         translationState = current.copy(arriving = false)
                     }
                 }
@@ -3258,6 +3290,7 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsTranslationResult.Translated -> {
+                            styledOnScreen = !result.arriving
                             translationState = LyricsTranslationUiState.Ready(result.lines, result.arriving)
                             lyricsDisplayMode = LyricsDisplayMode.Translated
                             translationTransition++
@@ -3338,17 +3371,42 @@ internal fun rememberLyricsTranslation(
     // Worked out once for both layouts — the portrait player puts it over its
     // half-player, the landscape one under its lyric column — so the two can
     // never disagree about what it says.
+    // What the text on screen is, named honestly. A styled destination whose
+    // styled answer has not arrived is showing the plain one, and says so.
+    val standInIsJahili = translationLanguage.equals(LyricsTranslation.JAHILI_CODE, ignoreCase = true)
+    val plainStandIn = (
+        translationLanguage.equals(LyricsTranslation.MASRI_CODE, ignoreCase = true) ||
+            standInIsJahili
+        ) &&
+        translationState is LyricsTranslationUiState.Ready &&
+        !styledOnScreen
+    val shownLanguageName = if (plainStandIn) {
+        translationLanguageName("ar", Locale.forLanguageTag(configuredLocale))
+    } else {
+        translationLanguageName
+    }
     val status = when {
         translationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
         // The fast answer is up and the better one is still coming: the lyrics
-        // are readable now, and the line says what is still in flight.
+        // are readable now, and the line says what is still in flight — and in
+        // which register the text in front of him actually is.
         (translationState as? LyricsTranslationUiState.Ready)?.arriving == true ->
-            stringResource(Res.string.translating_lyrics_to, translationLanguageName)
+            if (plainStandIn) {
+                stringResource(
+                    if (standInIsJahili) {
+                        Res.string.lyrics_jahili_still_coming
+                    } else {
+                        Res.string.lyrics_egyptian_still_coming
+                    },
+                )
+            } else {
+                stringResource(Res.string.translating_lyrics_to, translationLanguageName)
+            }
         romanizationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.romanizing_lyrics)
         showingTranslation ->
-            stringResource(Res.string.lyrics_translated_to, translationLanguageName)
+            stringResource(Res.string.lyrics_translated_to, shownLanguageName)
         showingRomanization ->
             stringResource(Res.string.lyrics_romanized)
         translationState is LyricsTranslationUiState.SameLanguage ->
