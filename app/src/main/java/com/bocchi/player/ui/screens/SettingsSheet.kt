@@ -2511,6 +2511,10 @@ private val SHIPPED_THEMES = listOf(
     AppTheme.BLOCK,
 )
 
+/** How big one look's preview is. Wide enough that a 38dp corner and a 0dp corner read as different shapes at a glance. */
+private val LOOK_PREVIEW_WIDTH = 108.dp
+private val LOOK_PREVIEW_HEIGHT = 78.dp
+
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
     when (this) {
@@ -3800,16 +3804,6 @@ private fun ColorTheme.labelRes(): Int = when (this) {
 }
 
 /**
- * The colour theme row: a swatch per theme and, for Custom, a hue slider.
- * The swatch shows the accent the theme paints in dark mode; AMOLED shows
- * black with an outline so it still reads on a black card.
- */
-@Composable
-/** How big one look's preview is. Wide enough that a 30dp corner and a 0dp corner read as different shapes at a glance. */
-private val LOOK_PREVIEW_WIDTH = 108.dp
-private val LOOK_PREVIEW_HEIGHT = 78.dp
-
-/**
  * The look picker: one preview per look, scrolled sideways, each drawn in that
  * look's own geometry.
  *
@@ -3910,16 +3904,29 @@ private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> U
         Text(
             text = theme.localizedLabel(),
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = (11.5f * look.headingScale).sp,
+                // The app's own label size times the look's own heading scale, so
+                // the difference between two labels is exactly the difference the
+                // look makes to headings. An invented number here would show a
+                // size the look does not actually use.
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * look.headingScale,
                 fontWeight = look.headingWeight,
             ),
             color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
             maxLines = 1,
+            // A long label ellipsises rather than being cut mid-word: a preview
+            // card with half a word on it is worse than a shorter word.
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
     }
 }
 
+/**
+ * The colour theme row: a swatch per theme and, for Custom, a hue slider.
+ * The swatch shows the accent the theme paints in dark mode; AMOLED shows
+ * black with an outline so it still reads on a black card.
+ */
+@Composable
 private fun ColorThemePicker(title: String) {
     val selected by AppSettings.colorTheme.collectAsStateWithLifecycle()
     val hue by AppSettings.customHue.collectAsStateWithLifecycle()
