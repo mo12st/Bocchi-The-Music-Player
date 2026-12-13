@@ -342,11 +342,25 @@ XML
 
 # Pauses at a chosen offset inside the line and photographs it there.
 shoot_at() {  # $1 out, $2 line period ms, $3 offset ms, $4 tolerance ms
-  local i p m lo hi
+  local i p m lo hi last same
   lo=$(( $3 - $4 ))
   hi=$(( $3 + $4 ))
+  last=""
+  same=0
   for i in $(seq 1 60); do
     p=$(position)
+    # A track that has run out stops reporting a moving position, and a check
+    # that waits for it to move waits forever. Press play and let it move.
+    if [ -n "${p:-}" ] && [ "$p" = "$last" ]; then
+      same=$(( same + 1 ))
+      if [ "$same" -ge 3 ]; then
+        adb shell input keyevent 126 >/dev/null 2>&1
+        same=0
+      fi
+    else
+      same=0
+    fi
+    last="${p:-}"
     if [ -n "${p:-}" ]; then
       m=$(( p % $2 ))
       if [ "$m" -ge "$lo" ] && [ "$m" -le "$hi" ]; then
@@ -393,9 +407,9 @@ for theme in CLASSIC NEON EMBER INK AURORA; do
     adb exec-out screencap -p > "shots/${lower}_unreached.png"
     continue
   fi
-  shoot_at "shots/${lower}_2s.png" 12000 2000 500
-  shoot_at "shots/${lower}_5s.png" 12000 5000 500
-  shoot_at "shots/${lower}_8s.png" 12000 8000 500
+  shoot_at "shots/${lower}_2s.png" 24000 2000 500
+  shoot_at "shots/${lower}_5s.png" 24000 5000 500
+  shoot_at "shots/${lower}_8s.png" 24000 8000 500
 done
 
 # The Arabic line, one frame inside it, so the direction is in the picture.
@@ -404,7 +418,7 @@ if set_theme NEON; then
   wait_for_app || true
   sleep 8
   if lyrics_of "Arabic Line"; then
-    shoot_at shots/arabic_neon_4s.png 12000 4000 500
+    shoot_at shots/arabic_neon_4s.png 24000 4000 500
   else
     log "  could not reach the lyrics panel for the Arabic frame"
   fi

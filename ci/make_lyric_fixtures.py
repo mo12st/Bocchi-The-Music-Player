@@ -22,45 +22,70 @@ it a rendering failure.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
-WORD_LYRICS = "\n".join(
-    [
-        # Ten words a second apart: the long line the wipe frames are taken in.
-        # Two, five and eight seconds after the line starts are a fifth, a half
-        # and four fifths of the way across it.
-        "[00:00.00]<00:00.00>The <00:01.00>city <00:02.00>hums <00:03.00>beneath "
-        "<00:04.00>my <00:05.00>feet <00:06.00>and <00:07.00>the <00:08.00>night "
-        "<00:09.00>falls<00:10.00>",
-        "[00:12.00]<00:12.00>Every <00:13.00>street <00:14.00>remembers "
-        "<00:15.00>me<00:16.00>",
-        "[00:18.00]<00:18.00>The <00:19.00>city <00:20.00>hums <00:21.00>again<00:22.00>",
-    ]
-)
+# The fixture audio is three minutes long, so a shot taken a minute after the
+# track started is still inside the song. The lines repeat in blocks: the long
+# word-timed line opens each block, so "two seconds into the long line" comes
+# round every BLOCK_MS and the capture does not have to win a race with a
+# forty-second file running out.
+BLOCK_MS = 24_000
+DURATION_S = 180
 
-# `<R>` is the marker toEnhancedLrc writes for an end-aligned (right to left)
-# line; LrcLib strips it and sets the alignment from it.
-ARABIC_LYRICS = (
-    # One long line, a word a second, marked `<R>` for right to left. A frame at
-    # four seconds is inside it, so the direction of the wipe is in the picture.
-    "[00:00.00]<R><00:00.00>الشارع <00:01.00>بينده <00:02.00>اسمك "
-    "<00:03.00>وانا <00:04.00>سامع <00:05.00>الليل <00:06.00>بينده "
-    "<00:07.00>تاني <00:08.00>وانا <00:09.00>سامع<00:10.00>\n"
-    "[00:12.00]<R><00:12.00>و <00:13.00>الصبح <00:14.00>بيبان<00:15.00>"
-)
+WORD_BLOCK = [
+    "[{t}]<{t}>The <{t1}>city <{t2}>hums <{t3}>beneath <{t4}>my <{t5}>feet <{t6}>and <{t7}>the <{t8}>night <{t9}>falls<{t10}>",
+    "[{t12}]<{t12}>Every <{t13}>street <{t14}>remembers <{t15}>me<{t16}>",
+    "[{t18}]<{t18}>The <{t19}>city <{t20}>hums <{t21}>again<{t22}>",
+]
 
-LINE_LYRICS = "\n".join(
-    [
-        "[00:00.00]The city hums beneath my feet",
-        "[00:08.00]I keep the headlights in my eyes",
-        "[00:16.00]Every street remembers me",
-        "[00:24.00]And every window holds the night",
-        "[00:32.00]And the words go by the line",
-    ]
-)
+# One long line a word a second, marked `<R>` for right to left, so a frame four
+# seconds in shows which way the wipe runs.
+ARABIC_BLOCK = [
+    "[{t}]<R><{t}>الشارع <{t1}>بينده <{t2}>اسمك <{t3}>وانا <{t4}>سامع <{t5}>الليل <{t6}>بينده <{t7}>تاني <{t8}>وانا <{t9}>سامع<{t10}>",
+    "[{t12}]<R><{t12}>و <{t13}>الصبح <{t14}>بيبان<{t15}>",
+]
+
+LINE_BLOCK = [
+    "[{t}]The city hums beneath my feet",
+    "[{t8}]I keep the headlights in my eyes",
+    "[{t16}]Every street remembers me",
+]
+
+
+def stamp(ms):
+    return "%02d:%02d.%02d" % (ms // 60000, (ms // 1000) % 60, (ms % 1000) // 10)
+
+
+def block_text(block):
+    times = {"t": stamp(0)}
+    for i in range(1, 23):
+        times["t%d" % i] = stamp(i * 1000)
+    return [line.format(**times) for line in block]
+
+
+def repeat(block, block_ms=BLOCK_MS, duration_s=DURATION_S):
+    lines = []
+    for start in range(0, duration_s * 1000, block_ms):
+        for line in block_text(block):
+            def shift(match, start=start):
+                minutes, seconds, hundredths = re.split(r"[:.]", match.group(1))
+                ms = int(minutes) * 60000 + int(seconds) * 1000 + int(hundredths) * 10
+                return "[" + stamp(ms + start) + "]"
+            # Both kinds of stamp move: the line's own `[..]` and every word's
+            # `<..>`, or the second block would be sung against the first
+            # block's timings.
+            shifted = re.sub(r"\[(\d\d:\d\d\.\d\d)\]", shift, line)
+            lines.append(re.sub(r"<(\d\d:\d\d\.\d\d)>", lambda m: "<" + shift(m)[1:-1] + ">", shifted))
+    return "\n".join(lines)
+
+
+WORD_LYRICS = repeat(WORD_BLOCK)
+ARABIC_LYRICS = repeat(ARABIC_BLOCK)
+LINE_LYRICS = repeat(LINE_BLOCK, block_ms=8000)
 
 TRACKS = [
     ("word.mp3", "Word Timing", WORD_LYRICS),
@@ -136,7 +161,7 @@ def build(ffmpeg, out_dir, work, jpeg, index):
     subprocess.run(
         [
             ffmpeg, "-y", "-loglevel", "error",
-            "-f", "lavfi", "-i", f"sine=frequency={220 + index * 60}:duration=40",
+            "-f", "lavfi", "-i", f"sine=frequency={220 + index * 60}:duration={DURATION_S}",
             "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k",
             audio,
         ],
