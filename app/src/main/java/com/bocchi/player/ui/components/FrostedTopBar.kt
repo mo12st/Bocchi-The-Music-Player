@@ -179,6 +179,12 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /**
+     * Whether [accessory] is a control that wants [AccessoryPill] under it, the
+     * Search tab's field, or something drawn on the bar itself, like the
+     * wordmark, which is neither the height of a control nor a box.
+     */
+    accessoryOnPill: Boolean = true,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -328,8 +334,23 @@ fun FrostedTopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (accessory != null) {
-                    Box(Modifier.weight(1f)) {
-                        AccessoryPill(content = accessory)
+                    // Bound to a name before the lambda: a null-checked
+                    // parameter is not a name the lambda can rely on.
+                    val content = accessory
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            // A control spans wider than the page's gutter and
+                            // carries a pill; something drawn on the bar itself
+                            // has no fill behind it and lines up with the page.
+                            .padding(start = if (accessoryOnPill) 0.dp else PAGE_GUTTER - edge),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (accessoryOnPill) {
+                            AccessoryPill(content = content)
+                        } else {
+                            content()
+                        }
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }

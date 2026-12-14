@@ -247,7 +247,15 @@ fun FloatingBottomBar(
     // travel the other way with them: unmirrored it walks off the right edge for
     // the first tab, which is Home.
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val rtlSign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
+    val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val rtlSign = if (isRtl) -1f else 1f
+
+    // A fixed-size child of a Box is placed at the box's start edge, and in a
+    // right-to-left layout that edge is the right one. The measured positions
+    // are physical, from the row's left, so the indicator's own base has to come
+    // off them. Without that the first tab's offset adds a whole tab's width
+    // that is already there, and the pill lands off the screen.
+    val pillBasePx = if (isRtl && rowSize.width > 0) rowSize.width - tabWidthPx else 0f
 
     val animatedPillOffset by animateFloatAsState(
         targetValue = measuredStart ?: pillTargetPx,
@@ -304,10 +312,12 @@ fun FloatingBottomBar(
                         // Never further than the row it belongs to: an indicator
                         // that can overshoot its own bar is drawn over the edge
                         // of the screen instead of over the tab it marks.
-                        // Measured positions are physical, so no sign applies to
-                        // them; only the arithmetic fallback is mirrored.
+                        // A measured position is physical, so it is the base
+                        // that comes off it, not a sign. The arithmetic
+                        // fallback is computed from the index instead, so it is
+                        // the one that gets mirrored.
                         translationX = if (measuredStart != null) {
-                            animatedPillOffset
+                            animatedPillOffset - pillBasePx
                         } else {
                             animatedPillOffset * rtlSign
                         }

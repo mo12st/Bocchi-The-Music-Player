@@ -442,6 +442,15 @@ private const val TOP_FADE_START = 0.55f
 /** How much of the header's height the fade takes to reach full strength. */
 private const val TOP_FADE_RAMP = 0.3f
 
+/**
+ * How far Home scrolls before its band is fully closed over the heading.
+ *
+ * Short on purpose: the heading is lifted into the band, so any distance the
+ * heading can travel while the band is still clear is a distance it can be seen
+ * above the bar. Long enough not to flicker on a one-pixel nudge.
+ */
+private val HOME_FADE_RAMP = 28.dp
+
 private const val INITIAL_RADIO_TRACKS = 24
 
 /** Duration of the smooth scroll-to-top animation in milliseconds. */
@@ -4033,10 +4042,21 @@ private fun BocchiApp(
                 val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
                 val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
                 val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
+                // Home's heading is lifted into the band, so it starts in it.
+                // Ramping the fade over the whole heading let the heading climb
+                // out above the bar while the band was still mostly clear. A
+                // short fixed ramp closes the band on it as soon as it moves and
+                // leaves the band at rest exactly as it was.
+                val homeFadeRampPx = with(LocalDensity.current) { HOME_FADE_RAMP.toPx() }
+                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp, homeFadeRampPx) {
                     derivedStateOf {
                         val list = headerListState ?: return@derivedStateOf 1f
                         if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
+                        if (homeHeadingVisible) {
+                            val closed = (list.firstVisibleItemScrollOffset / homeFadeRampPx)
+                                .coerceIn(0f, 1f)
+                            return@derivedStateOf closed
+                        }
                         val header = list.layoutInfo.visibleItemsInfo
                             .firstOrNull { it.index == 0 }?.size?.toFloat()
                             ?: return@derivedStateOf 0f
@@ -4173,6 +4193,10 @@ private fun BocchiApp(
                             )
                         }
                     } else null,
+                    // The field is a control on its pill; the wordmark is drawn
+                    // on the bar itself, so it is not given one.
+                    accessoryOnPill = selectedTab == TAB_SEARCH &&
+                        route == null && detail == null && selectedMoodGenre == null,
                     actions = {
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a

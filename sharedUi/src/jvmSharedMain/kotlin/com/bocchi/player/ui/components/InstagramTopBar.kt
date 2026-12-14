@@ -48,9 +48,10 @@ fun InstagramTopBar(
     showAvatar: Boolean = true,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        // No insets of its own: the bar it sits in already starts at the page's
+        // gutter and is as tall as its controls, and a wordmark that brought
+        // its own padding would make that bar taller than the tabs beside it.
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
