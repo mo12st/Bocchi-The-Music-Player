@@ -619,16 +619,24 @@ record home_deep_scroll_dark_ar
 # largest font scale, where every line around the pill is taller.
 
 prep INSTAGRAM yes en
-adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 60)) 200
+# A 60px swipe is under the touch slop and scrolled nothing last time, so this one
+# goes well past it and then proves the list actually moved before it shoots.
+dump_ui /tmp/ui_38_before.xml || true
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
 sleep 4
-shot shots/38_home_band_short_scroll_dark_en.png "Bocchi Fixtures" "Home barely scrolled: does any sliver of the pill's lettering sit under the strip"
+if dump_ui /tmp/ui_38_after.xml && python3 ci/moved.py /tmp/ui_38_before.xml /tmp/ui_38_after.xml "Continue listening" 40; then
+  log "  38: the swipe moved the list"
+else
+  log "  GATE 38: the swipe did not move the list; this frame is a rest frame and proves nothing about scroll"
+fi
+shot shots/38_home_band_short_scroll_dark_en.png "Continue listening" "Home 200px in: does any sliver of the pill's lettering sit under the strip"
 record home_band_short_scroll_dark_en
 
 adb shell settings put system font_scale 1.3
 prep INSTAGRAM yes en
-adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 60)) 200
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
 sleep 4
-shot shots/39_home_band_largefont_dark_en.png "Bocchi Fixtures" "Home barely scrolled at the largest font scale: does any sliver of lettering show under the strip"
+shot shots/39_home_band_largefont_dark_en.png "Continue listening" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
 record home_band_largefont_dark_en
 
 adb shell settings put system font_scale 1.0
