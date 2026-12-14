@@ -3992,6 +3992,7 @@ private fun BocchiApp(
                                             null
                                         },
                                         mixes = mixesItems,
+                                        mixesTitle = radioLabel,
                                         onMixClick = { mix ->
                                             mix.browseId?.let { browseId ->
                                                 viewModel.openDetail(

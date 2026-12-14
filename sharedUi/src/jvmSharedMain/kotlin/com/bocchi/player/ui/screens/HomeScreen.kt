@@ -221,6 +221,10 @@ fun HomeScreen(
     /** A tapped circle. Null means the row is not drawn at all. */
     onStoryClick: ((ShelfItem) -> Unit)? = null,
 ) {
+    // Read here, in the composable, and passed down as a plain Boolean: the
+    // LazyColumn's content lambda is a LazyListScope, not a composable scope, and
+    // a composition local read inside it does not compile.
+    val storiesRow = LocalStoriesRow.current
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
@@ -272,7 +276,7 @@ fun HomeScreen(
                     ContinueListeningBanner(item = continueItem, onClick = onContinueClick)
                 }
             }
-            if (stories.isNotEmpty() && onStoryClick != null && LocalStoriesRow.current) {
+            if (stories.isNotEmpty() && onStoryClick != null && storiesRow) {
                 item(key = "stories") {
                     StoriesRow(stories = stories, onStoryClick = onStoryClick)
                 }

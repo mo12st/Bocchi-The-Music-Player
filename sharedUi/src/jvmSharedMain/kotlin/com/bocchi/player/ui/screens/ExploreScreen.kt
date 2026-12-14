@@ -85,6 +85,12 @@ fun ExploreScreen(
      * puts its own card in [header] instead.
      */
     mixes: List<ShelfItem> = emptyList(),
+    /**
+     * The section's heading, from the caller: sharedUi's own string catalogues do
+     * not carry the word Radio, and a page that invents its own copy of it would
+     * be a second place to keep in step with the tab.
+     */
+    mixesTitle: String? = null,
     onMixClick: ((ShelfItem) -> Unit)? = null,
     /** The section's Show all, which is Radio's own page. */
     onMixesSeeAll: (() -> Unit)? = null,
@@ -95,6 +101,9 @@ fun ExploreScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        // Read in the composable, not inside the LazyColumn: its content lambda is
+        // a LazyListScope and a composition local read there does not compile.
+        val editorial = LocalEditorialGrid.current
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = moodColumns(maxWidth)
             LazyColumn(
@@ -123,9 +132,14 @@ fun ExploreScreen(
                 if (headerContent != null) {
                     item { headerContent() }
                 }
-                if (mixes.isNotEmpty() && onMixClick != null) {
+                if (mixes.isNotEmpty() && onMixClick != null && mixesTitle != null) {
                     item(key = "mixes-section") {
-                        MixesSection(mixes = mixes, onMixClick = onMixClick, onSeeAll = onMixesSeeAll)
+                        MixesSection(
+                            title = mixesTitle,
+                            mixes = mixes,
+                            onMixClick = onMixClick,
+                            onSeeAll = onMixesSeeAll,
+                        )
                     }
                 }
                 when (state) {
@@ -141,7 +155,7 @@ fun ExploreScreen(
                         // A feed look opens the page with one full-width tile
                         // over the grid, so the page has a shape rather than a
                         // field of equal cards. Nothing else about the grid moves.
-                        val feature = all.firstOrNull().takeIf { LocalEditorialGrid.current }
+                        val feature = all.firstOrNull().takeIf { editorial }
                         if (feature != null) {
                             item(key = "feature") {
                                 MoodGenreCard(
@@ -176,6 +190,7 @@ fun ExploreScreen(
  */
 @Composable
 private fun MixesSection(
+    title: String,
     mixes: List<ShelfItem>,
     onMixClick: (ShelfItem) -> Unit,
     onSeeAll: (() -> Unit)?,
@@ -189,7 +204,7 @@ private fun MixesSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.radio),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
