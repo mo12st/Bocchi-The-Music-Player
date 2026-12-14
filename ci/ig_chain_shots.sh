@@ -615,7 +615,7 @@ record discover_mixes
 prep INSTAGRAM yes en
 tap_until "Your device" 2 && tap_text "Search" && sleep 2 \
   && adb shell input text "bocchi" && sleep 5 \
- ; shot shots/34_search_results_dark_en.png "bocchi" "Search with a query: the Recent searches heading and the results rhythm"
+ ; shot shots/34_search_results_dark_en.png "Clear search" "Search with a query typed: the results and their rhythm"
 record search_results
 
 # ---- the record -----------------------------------------------------------
