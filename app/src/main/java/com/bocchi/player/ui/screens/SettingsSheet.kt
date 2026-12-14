@@ -23,11 +23,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -3062,6 +3062,10 @@ internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
 
+/** How many app-icon tiles share a row in Settings, and the space between them. */
+private const val ICON_COLUMNS = 5
+private val ICON_TILE_GAP = 6.dp
+
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
 
@@ -4178,49 +4182,66 @@ private fun ColorThemePicker(title: String) {
 @Composable
 private fun AppIconPicker(title: String) {
     val context = LocalContext.current
-    val tilePx = with(LocalDensity.current) { 48.dp.roundToPx() }
     val selected by AppSettings.appIcon.collectAsStateWithLifecycle()
     SettingsRow(
         icon = SfIcons.Appearance,
         title = title,
         subtitle = stringResource(selected.labelRes),
     )
-    Row(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AppIcon.entries.forEach { icon ->
-            val label = stringResource(icon.labelRes)
-            // The alias's real icon, inflated by the platform: an adaptive icon
-            // is XML and cannot be handed to an image loader, which is what took
-            // this screen down. Resolving the alias rather than a resource means
-            // every variant is covered, including one added after this.
-            val preview = remember(context, icon, tilePx) {
-                (icon.launcherIcon(context) ?: context.getDrawable(icon.markRes))
-                    ?.toIconBitmap(tilePx)
-            }
-            val shape = RoundedCornerShape(13.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .clip(shape)
-                    .background(colorResource(icon.tileRes))
-                    .border(
-                        width = if (icon == selected) 3.dp else 1.dp,
-                        color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                        shape = shape,
-                    )
-                    .semantics { contentDescription = label }
-                    .clickable { AppSettings.setAppIcon(context, icon) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (preview != null) {
-                    Image(
-                        bitmap = preview,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+        // Five to a row, the rest under it. Nine choices do not fit across a phone
+        // at a size worth looking at: one row took each tile down to 31 dp, which
+        // is a smaller picture of the thing being chosen and a smaller target for
+        // the finger. The tile is sized from the row instead, so adding a choice
+        // costs a line rather than a share of every tile.
+        val tile = ((maxWidth - ICON_TILE_GAP * (ICON_COLUMNS - 1)) / ICON_COLUMNS)
+            // A tablet would otherwise draw swatches the size of a folder.
+            .coerceAtMost(72.dp)
+        val tilePx = with(LocalDensity.current) { tile.roundToPx() }
+        Column(verticalArrangement = Arrangement.spacedBy(ICON_TILE_GAP)) {
+            AppIcon.entries.chunked(ICON_COLUMNS).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    // A short last row sits in the middle rather than leaving a
+                    // hole at the end of it that reads as a missing icon.
+                    horizontalArrangement = Arrangement.spacedBy(ICON_TILE_GAP, Alignment.CenterHorizontally),
+                ) {
+                    row.forEach { icon ->
+                        val label = stringResource(icon.labelRes)
+                        // The alias's real icon, inflated by the platform: an adaptive icon
+                        // is XML and cannot be handed to an image loader, which is what took
+                        // this screen down. Resolving the alias rather than a resource means
+                        // every variant is covered, including one added after this.
+                        val preview = remember(context, icon, tilePx) {
+                            (icon.launcherIcon(context) ?: context.getDrawable(icon.markRes))
+                                ?.toIconBitmap(tilePx)
+                        }
+                        val shape = RoundedCornerShape(13.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(tile)
+                                .clip(shape)
+                                .background(colorResource(icon.tileRes))
+                                .border(
+                                    width = if (icon == selected) 3.dp else 1.dp,
+                                    color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    shape = shape,
+                                )
+                                .semantics { contentDescription = label }
+                                .clickable { AppSettings.setAppIcon(context, icon) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (preview != null) {
+                                Image(
+                                    bitmap = preview,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

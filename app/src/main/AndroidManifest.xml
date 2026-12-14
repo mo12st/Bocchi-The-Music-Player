@@ -589,6 +589,21 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherInstagram"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_instagram"
+            android:roundIcon="@mipmap/ic_launcher_instagram"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <!-- warm gradient tile, white waves -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
     </application>
 
 </manifest>
