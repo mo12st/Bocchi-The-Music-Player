@@ -306,6 +306,7 @@ import com.bocchi.player.ui.rememberMixItems
 import com.bocchi.player.ui.rememberLibraryHeaderEntries
 import com.bocchi.player.ui.HomePage
 import com.bocchi.player.ui.LibraryPage
+import com.bocchi.player.ui.SearchPage
 import com.bocchi.player.ui.components.LibraryHeaderEntry
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
