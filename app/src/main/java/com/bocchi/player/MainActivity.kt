@@ -442,15 +442,6 @@ private const val TOP_FADE_START = 0.55f
 /** How much of the header's height the fade takes to reach full strength. */
 private const val TOP_FADE_RAMP = 0.3f
 
-/**
- * How far Home scrolls before its band is fully closed over the heading.
- *
- * Short on purpose: the heading is lifted into the band, so any distance the
- * heading can travel while the band is still clear is a distance it can be seen
- * above the bar. Long enough not to flicker on a one-pixel nudge.
- */
-private val HOME_FADE_RAMP = 28.dp
-
 private const val INITIAL_RADIO_TRACKS = 24
 
 /** Duration of the smooth scroll-to-top animation in milliseconds. */
@@ -4031,32 +4022,21 @@ private fun BocchiApp(
                 // the page scrolls past that header, when content starts passing
                 // under the bar and needs the cover.
                 //
-                // Home's wordmark sits up there too, lifted under the bar by
-                // HOME_TITLE_LIFT, and at rest the fade washed it out. It is held
-                // off the same way, from the first pixel of scroll rather than
-                // partway through, since the wordmark is the top of its heading.
+                // Home used to hold the fade off, because its heading was lifted
+                // into the band and the fade washed it out. The heading starts
+                // under the bar now, so Home takes the same fade as every other
+                // tab and there is nothing of the page left in the band to close
+                // over.
                 val artistListState = detail
                     ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
                     ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
-                val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
-                val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
+                val headerListState = artistListState
                 val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
                 val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
-                // Home's heading is lifted into the band, so it starts in it.
-                // Ramping the fade over the whole heading let the heading climb
-                // out above the bar while the band was still mostly clear. A
-                // short fixed ramp closes the band on it as soon as it moves and
-                // leaves the band at rest exactly as it was.
-                val homeFadeRampPx = with(LocalDensity.current) { HOME_FADE_RAMP.toPx() }
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp, homeFadeRampPx) {
+                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
                     derivedStateOf {
                         val list = headerListState ?: return@derivedStateOf 1f
                         if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
-                        if (homeHeadingVisible) {
-                            val closed = (list.firstVisibleItemScrollOffset / homeFadeRampPx)
-                                .coerceIn(0f, 1f)
-                            return@derivedStateOf closed
-                        }
                         val header = list.layoutInfo.visibleItemsInfo
                             .firstOrNull { it.index == 0 }?.size?.toFloat()
                             ?: return@derivedStateOf 0f

@@ -118,17 +118,6 @@ import com.bocchi.player.ui.components.trackColumnWidth
 import com.bocchi.player.ui.player.MeshGradientBackground
 import com.bocchi.player.ui.player.MeshPalette
 
-/**
- * How far the Listen now heading and feed sit above the shared top inset.
- *
- * Deep enough that the heading's first row lands on the same band as the top
- * bar's floating account circle, so the two read as one header and the feed
- * starts that much higher. It was tuned to the row, not to the wordmark that
- * used to sit in it, so it is unchanged now that the row holds only the Replay
- * pill.
- */
-private val HOME_TITLE_LIFT = 52.dp
-
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
 
@@ -233,16 +222,12 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // The heading sits higher than the other tabs' first row: pull the
-            // whole feed up by [HOME_TITLE_LIFT] with it.
-            contentPadding = if (title != null) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-            } else {
-                contentPadding
-            },
+            // The heading starts under the bar like every other page's. It used
+            // to be lifted into the band, back when the band held nothing but the
+            // page's own wordmark; the bar carries the name now, so a heading up
+            // there would sit on top of it and could only be seen above the bar
+            // on the way out.
+            contentPadding = contentPadding,
         ) {
             if (title != null) {
                 item { HomeTitle(title, homeSource, onHomeSourceChange, replayYear) }
