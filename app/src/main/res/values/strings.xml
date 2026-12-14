@@ -1713,6 +1713,16 @@
     <string name="app_theme_night">Night</string>
     <string name="app_theme_ember">Ember</string>
     <string name="app_theme_instagram">Instagram</string>
+    <string name="profile">Profile</string>
+    <string name="discover">Discover</string>
+    <string name="listening_since">Listening since %1$s</string>
+    <string name="profile_guest">Listener</string>
+    <string name="profile_sign_in">Sign in to sync your library</string>
+    <string name="profile_no_listening">Nothing played yet. Your listening shows up here once you play something.</string>
+    <string name="profile_replay_subtitle">Your month, year and all-time numbers</string>
+    <string name="profile_history_subtitle">Everything you have played</string>
+    <string name="profile_account_subtitle">Accounts, scrobbling and sync</string>
+    <string name="mixes_entry_subtitle">Stations and mixes made for you</string>
     <string name="plugin_progress">Progress plugin</string>
     <string name="plugin_progress_default">Default bar</string>
     <string name="plugin_nyan">Nyan Cat</string>

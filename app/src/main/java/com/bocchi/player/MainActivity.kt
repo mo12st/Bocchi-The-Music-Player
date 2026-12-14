@@ -296,6 +296,8 @@ import com.bocchi.player.ui.components.BottomTab
 import com.bocchi.player.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.bocchi.player.ui.components.FloatingBottomBar
 import com.bocchi.player.ui.components.GlassNavBar
+import com.bocchi.player.ui.components.MixesEntryCard
+import com.bocchi.player.ui.icons.SfIcons
 import com.bocchi.player.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.bocchi.player.ui.components.FrostedTopBar
 import com.bocchi.player.ui.components.LastfmLoginAlert
@@ -395,6 +397,7 @@ import com.bocchi.player.ui.screens.LibraryScreen
 import com.bocchi.player.ui.screens.LibraryLink
 import com.bocchi.player.ui.screens.MoodGenrePlaylistsScreen
 import com.bocchi.player.ui.screens.SearchScreen
+import com.bocchi.player.ui.screens.ProfileScreen
 import com.bocchi.player.data.settings.SongSort
 import com.bocchi.player.ui.onboarding.OnboardingScreen
 import com.bocchi.player.ui.replay.ReplayScreen
@@ -1403,11 +1406,13 @@ private fun BocchiApp(
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
+    val profileListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
         TAB_RADIO -> mixesListState
         TAB_LIBRARY -> libraryListState
+        TAB_PROFILE -> profileListState
         else -> searchListState
     }
 
@@ -1522,23 +1527,35 @@ private fun BocchiApp(
     // a fold. Keyed on the labels so a locale change still rebuilds it.
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
-    val exploreLabel = stringResource(R.string.explore)
     val libraryLabel = stringResource(R.string.library)
     val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
+    val discoverLabel = stringResource(R.string.discover)
+    val profileLabel = stringResource(R.string.profile)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    // One entry per tab index, in index order: the pages read their own title
+    // from here, so this list is not the bar's order.
+    val tabTitles = remember(
+        homeLabel, discoverLabel, radioLabel, libraryLabel, searchLabel, profileLabel,
+    ) {
         listOf(
-            BottomTab(homeLabel, BocchiIcons.Home),
-            BottomTab(exploreLabel, BocchiIcons.TabExplore),
-            BottomTab(radioLabel, BocchiIcons.TabRadio),
-            BottomTab(libraryLabel, BocchiIcons.TabLibrary),
+            BottomTab(homeLabel, BocchiIcons.Home),             // TAB_HOME
+            BottomTab(discoverLabel, BocchiIcons.TabExplore),   // TAB_EXPLORE
+            BottomTab(radioLabel, BocchiIcons.TabRadio),        // TAB_RADIO, a page off Discover now
+            BottomTab(libraryLabel, BocchiIcons.TabLibrary),    // TAB_LIBRARY
+            BottomTab(searchLabel, BocchiIcons.TabSearch),      // TAB_SEARCH
+            BottomTab(profileLabel, SfIcons.Person),            // TAB_PROFILE
         )
     }
+    // The bar's own order, which is the list he wrote: Home, Search, Discover,
+    // Library, Profile. A position in the bar is therefore no longer a tab index,
+    // and the two places that translate between them go through these two lists.
+    val barOrder = remember { listOf(TAB_HOME, TAB_SEARCH, TAB_EXPLORE, TAB_LIBRARY, TAB_PROFILE) }
+    val tabs = remember(tabTitles) { barOrder.map { tabTitles[it] } }
 
     val scope = rememberCoroutineScope()
 
@@ -2712,7 +2729,7 @@ private fun BocchiApp(
     // which includes the Library tab, since the cards live at the top of it.
     // See [rememberReplayState].
     val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
-        (selectedTab == TAB_LIBRARY && detail == null && route == null)
+        ((selectedTab == TAB_LIBRARY || selectedTab == TAB_PROFILE) && detail == null && route == null)
     val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
     // The year the Home button offers. Read only while Home or the story is up.
@@ -3154,7 +3171,7 @@ private fun BocchiApp(
         BackHandler(enabled = replayDrawable && replayStory != null && !showReplayShare) { replayStory = null }
         BackHandler(enabled = replayDrawable && showReplayShare) { showReplayShare = false }
         BackHandler(enabled = showUpdateDialog) { showUpdateDialog = false }
-        BackHandler(enabled = selectedTab == TAB_SEARCH && route == null && detail == null) { selectedTab = TAB_EXPLORE }
+        BackHandler(enabled = selectedTab == TAB_SEARCH && route == null && detail == null) { selectedTab = TAB_HOME }
         BackHandler(enabled = showListenBrainzLogin) { showListenBrainzLogin = false }
         BackHandler(enabled = showLastfmLogin) { showLastfmLogin = false }
         BackHandler(enabled = discordDialog != null) { discordDialog = null }
@@ -3289,6 +3306,35 @@ private fun BocchiApp(
                                 },
                                 onSongSwipe = onSongSwipe,
                                 onRetry = viewModel::loadHistory,
+                                contentPadding = listPadding,
+                            )
+                        } else if (pageRoute == AppRoute.Mixes) {
+                            // Radio's own page, unchanged, opened from the card at
+                            // the top of Discover rather than from a tab of its own.
+                            // The tab used to fetch these on selection; a route has
+                            // to ask for itself, or the page opens empty.
+                            LaunchedEffect(Unit) { viewModel.onMixesShown() }
+                            MixesScreen(
+                                title = radioLabel,
+                                state = mixesState,
+                                signedIn = signedIn,
+                                listState = mixesListState,
+                                onItemClick = { item ->
+                                    item.browseId?.let { browseId ->
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
+                                    }
+                                },
+                                onItemLongPress = onShelfLongPress,
+                                onRetry = viewModel::loadMixes,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                refreshing = MainViewModel.Feed.MIXES in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
+                                pullState = mixesPull,
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute is AppRoute.LibraryShowAll) {
@@ -3901,6 +3947,11 @@ private fun BocchiApp(
                                         contentPadding = PaddingValues(
                                             bottom = listPadding.calculateBottomPadding(),
                                         ),
+                                        header = {
+                                            MixesEntryCard(
+                                                onClick = { navigator.push(AppRoute.Mixes) },
+                                            )
+                                        },
                                     )
                                 }
                             }
@@ -4124,6 +4175,37 @@ private fun BocchiApp(
                                         },
                                     )
                                 },
+                            )
+                            // Profile: the listener's own page. Every number on it
+                            // is read from the stored months through the same
+                            // summary Replay draws, so a listener who has played
+                            // nothing gets the empty line and not a dashboard of
+                            // zeros.
+                            TAB_PROFILE -> ProfileScreen(
+                                signedIn = signedIn,
+                                displayName = account?.name,
+                                memberSince = replay.memberSince,
+                                summary = replay.summary,
+                                loading = replay.loading,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onOpenReplay = { navigator.push(AppRoute.Replay) },
+                                onOpenHistory = { navigator.push(AppRoute.History) },
+                                onOpenAccount = { navigator.push(AppRoute.AccountScrobbling) },
+                                onOpenArtistAlbum = { entry ->
+                                    entry.browseId?.let { browseId ->
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = entry.title,
+                                            subtitle = entry.subtitle.orEmpty(),
+                                            thumbnailUrl = entry.artworkUrl,
+                                        )
+                                    }
+                                },
+                                listState = profileListState,
+                                contentPadding = PaddingValues(
+                                    top = listPadding.calculateTopPadding(),
+                                    bottom = listPadding.calculateBottomPadding(),
+                                ),
                             )
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
@@ -4421,6 +4503,7 @@ private fun BocchiApp(
                         AppRoute.Downloads -> stringResource(R.string.downloads)
                         AppRoute.Discord -> "Discord"
                         AppRoute.History -> stringResource(R.string.history)
+                        AppRoute.Mixes -> stringResource(R.string.radio)
                         is AppRoute.LibraryShowAll -> route.shelf.title
                         is AppRoute.ArtistShelf -> route.shelf.title
                         AppRoute.Moods -> stringResource(R.string.find_your_mood)
@@ -4441,9 +4524,9 @@ private fun BocchiApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            // Search is a fifth page with no bottom tab, so the
-                            // index can run past the tab list.
-                            else -> tabs.getOrNull(selectedTab)?.let {
+                            // The tab's own title, read from the list indexed by
+                            // tab rather than from the bar, whose order differs.
+                            else -> tabTitles.getOrNull(selectedTab)?.let {
                                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
                             } ?: searchLabel
                         }
@@ -4801,6 +4884,12 @@ private fun BocchiApp(
                         searchFocusRequested = true
                     }
                 }
+                // The bar reports the position of the tab it drew, not the index
+                // of the page behind it: the two stopped being the same number
+                // when Search and Profile joined the row.
+                val onBarTabSelected: (Int) -> Unit = { position ->
+                    onTabSelected(barOrder.getOrElse(position) { selectedTab })
+                }
 
                 val haptics = rememberHaptics()
                 val scrollScope = rememberCoroutineScope()
@@ -4832,8 +4921,8 @@ private fun BocchiApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
-                        onTabSelected = onTabSelected,
+                        selectedIndex = barOrder.indexOf(selectedTab).coerceAtLeast(0),
+                        onTabSelected = onBarTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
                         isPlaying = player.isPlaying,
@@ -4902,9 +4991,9 @@ private fun BocchiApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
+                        selectedIndex = barOrder.indexOf(selectedTab).coerceAtLeast(0),
                         hazeState = hazeState,
-                        onTabSelected = onTabSelected,
+                        onTabSelected = onBarTabSelected,
                         onActiveTabTap = onActiveTabTap,
                     )
                 }
@@ -7056,6 +7145,7 @@ private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
 private const val TAB_SEARCH = 4
+private const val TAB_PROFILE = 5
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

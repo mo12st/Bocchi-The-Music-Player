@@ -50,6 +50,15 @@ sealed interface AppRoute {
     /** Find Your Mood's Show all: every mood and activity, as a grid. */
     data object Moods : AppRoute
 
+    /**
+     * Radio's page, opened from the card at the top of Discover.
+     *
+     * It was a tab of its own until Search and Profile took the five slots, and
+     * nothing about the page changed with the move: it is still the account's
+     * mixes, still one tap from Discover, and it still comes back to Discover.
+     */
+    data object Mixes : AppRoute
+
     /** One category of Settings, opened from its row on the main Settings page. */
     data class SettingsSection(val category: SettingsCategory) : AppRoute
 

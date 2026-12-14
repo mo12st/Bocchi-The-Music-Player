@@ -1740,6 +1740,16 @@
     <string name="app_theme_night">ليلي</string>
     <string name="app_theme_ember">جمر</string>
     <string name="app_theme_instagram">إنستجرام</string>
+    <string name="profile">الملف الشخصي</string>
+    <string name="discover">اكتشف</string>
+    <string name="listening_since">بتسمع من %1$s</string>
+    <string name="profile_guest">مستمع</string>
+    <string name="profile_sign_in">سجّل الدخول لمزامنة مكتبتك</string>
+    <string name="profile_no_listening">لسه مفيش حاجة اتشغلت. استماعك هيظهر هنا أول ما تشغّل حاجة.</string>
+    <string name="profile_replay_subtitle">أرقامك في الشهر والسنة وطول الوقت</string>
+    <string name="profile_history_subtitle">كل اللي شغّلته</string>
+    <string name="profile_account_subtitle">الحسابات والسكرابلنغ والمزامنة</string>
+    <string name="mixes_entry_subtitle">محطات وميكسات معمولة لك</string>
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>
     <string name="plugin_nyan">نيان كات</string>

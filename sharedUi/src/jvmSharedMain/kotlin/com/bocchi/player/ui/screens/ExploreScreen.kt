@@ -68,6 +68,12 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /**
+     * Drawn under the heading and above the mood grid: the page's own first row,
+     * for a destination that has something to put there and does not want a
+     * screen of its own for it. Null leaves the page exactly as it was.
+     */
+    header: (@Composable () -> Unit)? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -98,6 +104,10 @@ fun ExploreScreen(
                             ),
                         )
                     }
+                }
+                val headerContent = header
+                if (headerContent != null) {
+                    item { headerContent() }
                 }
                 when (state) {
                     UiState.Loading -> item { ExploreSkeletonRows(columns) }
