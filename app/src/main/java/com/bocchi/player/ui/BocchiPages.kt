@@ -1,6 +1,6 @@
 package com.bocchi.player.ui
 
-import com.bocchi.player.data.model.SearchSource
+import com.bocchi.player.ui.MainViewModel.SearchSource
 import android.widget.Toast
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
@@ -16,7 +16,7 @@ import com.bocchi.player.data.model.PlaybackSourceType
 import com.bocchi.player.data.model.SearchHistoryEntity
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.sources.SourceRegistry
-import com.bocchi.player.data.spotify.SpotifyLibrary.SPOTIFY_PAGE_PREFIX
+import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.bocchi.player.data.stats.RankedEntry
 import com.bocchi.player.playback.PlayerState
 import com.bocchi.player.playback.QueueSource
