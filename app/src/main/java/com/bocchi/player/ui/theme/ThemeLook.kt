@@ -85,6 +85,8 @@ class ThemeLook(
     val accentGradient: List<Color>? = null,
     /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
     val tabLabels: Boolean? = null,
+    /** Whether Home leads with a row of circular artwork above its shelves. */
+    val storiesRow: Boolean = false,
 )
 
 /** The surfaces this look lays down in [dark], or null when it does not answer for that mode. */
@@ -195,6 +197,7 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         playerTheme = PlayerTheme.DEFAULT,
         shapes = InstagramShapes,
         tabLabels = false,
+        storiesRow = true,
     )
 }
 

@@ -34,6 +34,7 @@ import com.bocchi.player.ui.theme.LocalBarCorner
 import com.bocchi.player.ui.theme.BarPill
 import com.bocchi.player.ui.theme.LocalArtShape
 import com.bocchi.player.ui.theme.LocalTabLabels
+import com.bocchi.player.ui.theme.LocalStoriesRow
 import com.bocchi.player.ui.theme.LocalThickProgress
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -454,6 +455,7 @@ fun BocchiTheme(
         // A look may ask for a bar of glyphs with no labels under them - Instagram
         // does - and a look that says nothing leaves the setting in charge.
         LocalTabLabels provides (look.tabLabels ?: tabLabels),
+        LocalStoriesRow provides look.storiesRow,
         LocalThickProgress provides (progressStyle == ProgressStyle.THICK),
         LocalCardRadius provides cardRadius,
         LocalBarCorner provides barCorner,

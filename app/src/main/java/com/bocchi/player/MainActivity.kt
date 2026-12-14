@@ -2729,7 +2729,8 @@ private fun BocchiApp(
     // which includes the Library tab, since the cards live at the top of it.
     // See [rememberReplayState].
     val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
-        ((selectedTab == TAB_LIBRARY || selectedTab == TAB_PROFILE) && detail == null && route == null)
+        ((selectedTab == TAB_LIBRARY || selectedTab == TAB_PROFILE || selectedTab == TAB_HOME) &&
+            detail == null && route == null)
     val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
     // The year the Home button offers. Read only while Home or the story is up.
@@ -2752,6 +2753,20 @@ private fun BocchiApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
+    // Home'''s stories row: this device'''s own top artists, from the same summary
+    // Replay and Profile read. Empty until that read lands, which is why the row
+    // is simply absent on a first run rather than a row of grey circles.
+    val homeStories = remember(replay.summary) {
+        replay.summary?.artists.orEmpty().take(12).map { artist ->
+            ShelfItem(
+                title = artist.title,
+                subtitle = artist.subtitle.orEmpty(),
+                thumbnailUrl = artist.artworkUrl,
+                videoId = null,
+                browseId = artist.browseId,
+            )
+        }
+    }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -3845,6 +3860,17 @@ private fun BocchiApp(
                                 onTopPickClick = openTopPick.takeUnless { hideTopPicks },
                                 onMoodClick = playMood.takeUnless { hideHomeMoods || (homeSource != HOME_SOURCE_YOUTUBE && homeSource != HOME_SOURCE_MIXED) },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
+                                stories = homeStories,
+                                onStoryClick = { story ->
+                                    story.browseId?.let { browseId ->
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = story.title,
+                                            subtitle = story.subtitle,
+                                            thumbnailUrl = story.thumbnailUrl,
+                                        )
+                                    }
+                                },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,

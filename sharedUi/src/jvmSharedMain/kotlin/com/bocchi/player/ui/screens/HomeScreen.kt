@@ -15,6 +15,7 @@ import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingTracking
 import com.bocchi.player.ui.theme.LocalHeadingWeight
 import com.bocchi.player.ui.theme.LocalSectionLabelCaps
+import com.bocchi.player.ui.theme.LocalStoriesRow
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import com.bocchi.player.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -77,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -209,6 +212,14 @@ fun HomeScreen(
      */
     continueItem: ShelfItem? = null,
     onContinueClick: ((ShelfItem) -> Unit)? = null,
+    /**
+     * Home's stories row: circular artwork drawn above the shelves, the way a
+     * social feed opens. Empty draws nothing, and a look that does not ask for
+     * the row never sees it - see [LocalStoriesRow].
+     */
+    stories: List<ShelfItem> = emptyList(),
+    /** A tapped circle. Null means the row is not drawn at all. */
+    onStoryClick: ((ShelfItem) -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -259,6 +270,11 @@ fun HomeScreen(
             if (continueItem != null && onContinueClick != null) {
                 item(key = "continue-listening") {
                     ContinueListeningBanner(item = continueItem, onClick = onContinueClick)
+                }
+            }
+            if (stories.isNotEmpty() && onStoryClick != null && LocalStoriesRow.current) {
+                item(key = "stories") {
+                    StoriesRow(stories = stories, onStoryClick = onStoryClick)
                 }
             }
             if (onTopPickClick != null) {
@@ -1651,3 +1667,58 @@ private fun CircleShelf(
  * language, because the letters are what matter, not the locale.
  */
 private fun usesArabicScript(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' }
+
+/**
+ * Home's stories row.
+ *
+ * The circles are the listener's own top artists, handed in by the phone from
+ * the same summary the Replay and Profile pages read - so the row is a picture
+ * of what this device has actually played, and it is absent until that read has
+ * landed rather than filled with placeholders.
+ */
+@Composable
+private fun StoriesRow(stories: List<ShelfItem>, onStoryClick: (ShelfItem) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.padding(bottom = 12.dp),
+    ) {
+        items(stories) { story ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(STORIES_WIDTH)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onStoryClick(story) },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(STORIES_ART)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    AsyncImage(
+                        model = story.thumbnailUrl.artworkAt(STORIES_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = story.title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/** How big one circle in Home's stories row is, and how wide its column is. */
+private val STORIES_ART = 64.dp
+private val STORIES_WIDTH = 72.dp
+private const val STORIES_ART_PX = 160

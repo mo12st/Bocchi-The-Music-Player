@@ -50,3 +50,12 @@ val LocalTabLabels = staticCompositionLocalOf { true }
 
 /** A thicker progress bar, for the scrubber and the mini player's line. */
 val LocalThickProgress = staticCompositionLocalOf { false }
+
+/**
+ * Whether Home opens with a row of circular artwork - the listener's own top
+ * artists, drawn the way a social feed opens - above its shelves.
+ *
+ * False is the app's own order and draws nothing new, so a look that does not
+ * ask for the row leaves Home exactly as it was.
+ */
+val LocalStoriesRow = staticCompositionLocalOf { false }
