@@ -655,6 +655,64 @@ tap_until "Your device" "Search" && tap_text "Search" && sleep 2 \
  ; shot shots/34_search_results_dark_en.png "Clear search" "Search with a query typed: the results and their rhythm"
 record search_results
 
+# ---- 40 to 51: the twelve looks ------------------------------------------
+# His eight arrive as real themes in the Appearance picker. Two picker frames say
+# whether all twelve fit on one screen or the row scrolls; the rest photograph
+# Home under each of his eight so they can be compared side by side.
+# Dreamy Pastel and Editorial pin light through isDark, so they are shot with the
+# device in dark on purpose: what they draw is their own choice, not the device's.
+
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance picker at its top: the four shipped looks and what fits of his" "@BAR@" Home
+record theme_picker_top_dark_en
+
+scroll_until "Liquid Glass" 14 Home; shot shots/41_theme_picker_end_dark_en.png "Liquid Glass" "the picker scrolled to its end: his eight looks, the last one labelled" "@BAR@" Home
+record theme_picker_end_dark_en
+
+prep_screen INSTAGRAM yes ar-EG appearance
+scroll_until "ليكويد جلاس" 14 الرئيسية; shot shots/42_theme_picker_dark_ar.png "ليكويد جلاس" "the same picker in Arabic, scrolled to its end" "@BAR@" الرئيسية
+record theme_picker_dark_ar
+
+adb shell settings put system font_scale 1.3
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Liquid Glass" 16 Home; shot shots/43_theme_picker_largefont_dark_en.png "Liquid Glass" "the picker at the largest font scale: nothing clipped, the last look reachable" "@BAR@" Home
+record theme_picker_largefont_dark_en
+adb shell settings put system font_scale 1.0
+
+prep CYBERPUNK yes en
+shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent and card colours, not his page gradient"
+record home_cyberpunk
+
+prep MONOCHROME yes en
+shot shots/45_home_monochrome_dark_en.png "Continue listening" "Home under Monochrome"
+record home_monochrome
+
+prep AURORA yes en
+shot shots/46_home_aurora_dark_en.png "Continue listening" "Home under Aurora"
+record home_aurora
+
+prep RETRO_ANALOG yes en
+shot shots/47_home_retro_analog_dark_en.png "Continue listening" "Home under Retro Analog"
+record home_retro_analog
+
+prep AMOLED_NEON yes en
+shot shots/48_home_amoled_neon_dark_en.png "Continue listening" "Home under AMOLED Neon"
+record home_amoled_neon
+
+prep DREAMY_PASTEL yes en
+shot shots/49_home_dreamy_pastel_en.png "Continue listening" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
+record home_dreamy_pastel
+
+prep EDITORIAL yes en
+shot shots/50_home_editorial_en.png "Continue listening" "Home under Editorial with the device in dark: the theme pins light itself"
+record home_editorial
+
+prep LIQUID_GLASS yes en
+shot shots/51_home_liquid_glass_dark_en.png "Continue listening" "Home under Liquid Glass"
+record home_liquid_glass
+
+prep INSTAGRAM yes en
+
 # ---- the record -----------------------------------------------------------
 
 adb logcat -d > shots/logcat.txt
