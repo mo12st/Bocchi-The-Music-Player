@@ -474,6 +474,7 @@ fun LibraryPage(
                             artistsLabel = stringResource(R.string.artists),
                             onOpenShelf = onShowAll,
                         ),
+                        title = stringResource(R.string.library),
                     )
                 },
                 replay = {
@@ -555,6 +556,7 @@ fun LibraryPage(
                         artistsLabel = stringResource(R.string.artists),
                         onOpenShelf = onShowAll,
                     ),
+                    title = stringResource(R.string.library),
                 )
             },
             replay = {

@@ -347,9 +347,14 @@ fun MoodGenreSleeve(
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            // Constrained to the card and pinned to its foot: a two-line name
+            // like "Feel-Good / Hip Hop and R&B" used to run past the right edge
+            // and off the bottom, because the label was laid out from the top
+            // corner with nothing bounding its width.
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         )
     }
 }

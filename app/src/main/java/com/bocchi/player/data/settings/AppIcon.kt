@@ -47,7 +47,20 @@ enum class AppIcon(
      * starry sky. [tileRes] is that sky, so the preview tile and the art have no
      * seam. Also restored from v1.0.23.
      */
-    NYAN("LauncherNyan", R.mipmap.ic_launcher_nyan, R.color.ic_launcher_nyan_sky, R.string.app_icon_nyan);
+    NYAN("LauncherNyan", R.mipmap.ic_launcher_nyan, R.color.ic_launcher_nyan_sky, R.string.app_icon_nyan),
+
+    /**
+     * The mark in white on the warm gradient tile: the same waves as every other
+     * entry, only the tile changes, so it reads as this app in another skin rather
+     * than as a second app. The tile is a drawable, not a colour, because the look
+     * it borrows is a gradient; [tileRes] is the flat middle of it, which the
+     * picker paints under the preview and the icon covers.
+     *
+     * The mark is [R.drawable.ic_bocchi_mark_white] - the same file the coral,
+     * ink, cyan, green, violet and light tiles draw - so its weight cannot drift
+     * away from theirs.
+     */
+    INSTAGRAM("LauncherInstagram", R.drawable.ic_bocchi_mark_white, R.color.ic_launcher_instagram, R.string.app_icon_instagram);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "${context.packageName}.$alias")

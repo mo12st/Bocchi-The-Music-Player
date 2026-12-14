@@ -2580,7 +2580,7 @@ private fun BocchiApp(
         // Nav bar, mini player, the gesture inset and a margin: at the end of
         // the scroll the last row has to sit clear of all of them, at any
         // system font size, which makes the glass taller.
-        bottom = (if (player.song != null) 224.dp else 152.dp) +
+        bottom = (if (player.song != null) 264.dp else 176.dp) +
             androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
 

@@ -94,7 +94,10 @@ fun LocalLibraryScreen(
                 .fillMaxWidth()
                 .padding(
                     start = PAGE_GUTTER,
-                    end = PAGE_GUTTER - 4.dp,
+                    // The chevron sits at the end of the row, so the row has to
+                    // end where the gutter does: four pixels short of it cut the
+                    // chevron in half.
+                    end = PAGE_GUTTER,
                     top = contentPadding.calculateTopPadding() + 2.dp,
                     bottom = 2.dp,
                 ),
@@ -121,6 +124,7 @@ fun LocalLibraryScreen(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = sort.compactLabel(),
+                        modifier = Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
