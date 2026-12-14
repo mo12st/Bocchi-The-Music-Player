@@ -298,6 +298,11 @@ import com.bocchi.player.ui.components.FloatingBottomBar
 import com.bocchi.player.ui.components.GlassNavBar
 import com.bocchi.player.ui.components.MixesEntryCard
 import com.bocchi.player.ui.components.LibraryHeader
+import com.bocchi.player.ui.ProfilePage
+import com.bocchi.player.ui.MixesPage
+import com.bocchi.player.ui.DiscoverPage
+import com.bocchi.player.ui.rememberHomeStories
+import com.bocchi.player.ui.rememberMixItems
 import com.bocchi.player.ui.components.LibraryHeaderEntry
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
@@ -2759,30 +2764,10 @@ private fun BocchiApp(
     // Home'''s stories row: this device'''s own top artists, from the same summary
     // Replay and Profile read. Empty until that read lands, which is why the row
     // is simply absent on a first run rather than a row of grey circles.
-    val homeStories = remember(replay.summary) {
-        replay.summary?.artists.orEmpty().take(12).map { artist ->
-            ShelfItem(
-                title = artist.title,
-                subtitle = artist.subtitle.orEmpty(),
-                thumbnailUrl = artist.artworkUrl,
-                videoId = null,
-                browseId = artist.browseId,
-            )
-        }
-    }
-    // The Library header's numbers: one per shelf that says what it holds. A
-    // shelf built by the service, or by anything that does not know, adds nothing,
-    // so no number here is a guess.
-    val libraryHeaderShelves = remember(libraryState) {
-        (libraryState as? UiState.Success)?.data?.shelves.orEmpty()
-            .filter { it.kind != null }
-            .distinctBy { it.kind }
-    }
-    // Radio's mixes, for Discover's first section. The same state Radio's own
-    // page draws, so the section and the page cannot disagree.
-    val mixesItems = remember(mixesState) {
-        (mixesState as? UiState.Success)?.data.orEmpty().map { it.item }
-    }
+    // Home's stories row, and Radio's mixes for Discover: both lifted out of this
+    // composable with the pages below, so it stays under the JVM's method limit.
+    val homeStories = rememberHomeStories(replay.summary)
+    val mixesItems = rememberMixItems(mixesState)
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -3340,12 +3325,7 @@ private fun BocchiApp(
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Mixes) {
-                            // Radio's own page, unchanged, opened from the card at
-                            // the top of Discover rather than from a tab of its own.
-                            // The tab used to fetch these on selection; a route has
-                            // to ask for itself, or the page opens empty.
-                            LaunchedEffect(Unit) { viewModel.onMixesShown() }
-                            MixesScreen(
+                            MixesPage(
                                 title = radioLabel,
                                 state = mixesState,
                                 signedIn = signedIn,
@@ -3367,6 +3347,7 @@ private fun BocchiApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
                                 pullState = mixesPull,
                                 contentPadding = listPadding,
+                                onShown = viewModel::onMixesShown,
                             )
                         } else if (pageRoute is AppRoute.LibraryShowAll) {
                             pageRoute.shelf.let { shelf ->
@@ -3978,7 +3959,7 @@ private fun BocchiApp(
                                     }
                                 }
                                 Box(Modifier.weight(1f)) {
-                                    ExploreScreen(
+                                    DiscoverPage(
                                         state = exploreState,
                                         listState = exploreListState,
                                         onCategoryClick = viewModel::openMoodGenre,
@@ -3989,19 +3970,6 @@ private fun BocchiApp(
                                         contentPadding = PaddingValues(
                                             bottom = listPadding.calculateBottomPadding(),
                                         ),
-                                        // Radio is a section of this page now. The
-                                        // card is only the way in when there is
-                                        // nothing to put in the section, which is
-                                        // the signed-out case.
-                                        header = if (mixesItems.isEmpty()) {
-                                            {
-                                                MixesEntryCard(
-                                                    onClick = { navigator.push(AppRoute.Mixes) },
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
                                         mixes = mixesItems,
                                         mixesTitle = radioLabel,
                                         onMixClick = { mix ->
@@ -4015,6 +3983,7 @@ private fun BocchiApp(
                                             }
                                         },
                                         onMixesSeeAll = { navigator.push(AppRoute.Mixes) },
+                                        onOpenMixesPage = { navigator.push(AppRoute.Mixes) },
                                     )
                                 }
                             }
@@ -4244,7 +4213,7 @@ private fun BocchiApp(
                             // summary Replay draws, so a listener who has played
                             // nothing gets the empty line and not a dashboard of
                             // zeros.
-                            TAB_PROFILE -> ProfileScreen(
+                            TAB_PROFILE -> ProfilePage(
                                 signedIn = signedIn,
                                 displayName = account?.name,
                                 memberSince = replay.memberSince,
