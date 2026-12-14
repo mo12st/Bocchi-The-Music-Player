@@ -757,7 +757,6 @@ private fun BocchiApp(
     // Who moves the player sheet when the app does rather than M3: a tap's
     // open, the pull up from the mini player, and every close — see
     // [PlayerSheetMotion].
-    val playerSheetScope = rememberCoroutineScope()
     val playerSheetMotion = remember {
         PlayerSheetMotion(
             scope = playerSheetScope,
@@ -1295,16 +1294,6 @@ private fun BocchiApp(
         }
     }
 
-    val homeListState = rememberLazyListState()
-    val exploreListState = rememberLazyListState()
-    val moodGenreListState = rememberLazyListState()
-    val libraryListState = rememberLazyListState()
-    val historyListState = rememberLazyListState()
-    val libraryShowAllGridState = rememberLazyGridState()
-    val moodsGridState = rememberLazyGridState()
-    val searchListState = rememberLazyListState()
-    val mixesListState = rememberLazyListState()
-    val profileListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
@@ -1316,10 +1305,6 @@ private fun BocchiApp(
 
     // Pull-to-refresh: the drag lives with the feed, but the indicator is the
     // line under the top bar, so the state has to be visible to both.
-    val homePull = rememberPullToRefreshState()
-    val explorePull = rememberPullToRefreshState()
-    val libraryPull = rememberPullToRefreshState()
-    val mixesPull = rememberPullToRefreshState()
     val currentFeed = when {
         route != null || detail != null -> null
         selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
@@ -1398,7 +1383,6 @@ private fun BocchiApp(
     // Each pushed page's saved state (see the page switcher below), held while
     // the page is on the stack and dropped as it leaves it, so the next visit
     // to the same route starts fresh.
-    val pageStates = rememberSaveableStateHolder()
     val pageKeysSeen = remember { mutableSetOf<String>() }
     val livePageKeys = navigator.entries.map { AppDestination.Route(it).key } +
         detailStack.map { AppDestination.Release(it.browseId).key }
@@ -1454,7 +1438,6 @@ private fun BocchiApp(
     val barOrder = remember { listOf(TAB_HOME, TAB_SEARCH, TAB_EXPLORE, TAB_LIBRARY, TAB_PROFILE) }
     val tabs = remember(tabTitles) { barOrder.map { tabTitles[it] } }
 
-    val scope = rememberCoroutineScope()
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
     // A clash suspends the batch on WebDavUploads.conflict until the dialog

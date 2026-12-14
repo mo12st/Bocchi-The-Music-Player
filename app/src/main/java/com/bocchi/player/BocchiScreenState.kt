@@ -221,6 +221,23 @@ class BocchiScreenState {
     val refreshing: Set<MainViewModel.Feed> get() = refreshingState.value
     lateinit var linkRequestState: State<LinkRequest?>
     val linkRequest: LinkRequest? get() = linkRequestState.value
+    lateinit var playerSheetScope: CoroutineScope
+    lateinit var homeListState: LazyListState
+    lateinit var exploreListState: LazyListState
+    lateinit var moodGenreListState: LazyListState
+    lateinit var libraryListState: LazyListState
+    lateinit var historyListState: LazyListState
+    lateinit var libraryShowAllGridState: LazyGridState
+    lateinit var moodsGridState: LazyGridState
+    lateinit var searchListState: LazyListState
+    lateinit var mixesListState: LazyListState
+    lateinit var profileListState: LazyListState
+    lateinit var homePull: PullToRefreshState
+    lateinit var explorePull: PullToRefreshState
+    lateinit var libraryPull: PullToRefreshState
+    lateinit var mixesPull: PullToRefreshState
+    lateinit var pageStates: SaveableStateHolder
+    lateinit var scope: CoroutineScope
 }
 
 @Composable
@@ -305,5 +322,22 @@ fun rememberBocchiScreenState(viewModel: MainViewModel): BocchiScreenState {
     s.prioritizeSyllableSyncState = AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     s.refreshingState = viewModel.refreshing.collectAsStateWithLifecycle()
     s.linkRequestState = MusicLink.pending.collectAsStateWithLifecycle()
+    s.playerSheetScope = rememberCoroutineScope()
+    s.homeListState = rememberLazyListState()
+    s.exploreListState = rememberLazyListState()
+    s.moodGenreListState = rememberLazyListState()
+    s.libraryListState = rememberLazyListState()
+    s.historyListState = rememberLazyListState()
+    s.libraryShowAllGridState = rememberLazyGridState()
+    s.moodsGridState = rememberLazyGridState()
+    s.searchListState = rememberLazyListState()
+    s.mixesListState = rememberLazyListState()
+    s.profileListState = rememberLazyListState()
+    s.homePull = rememberPullToRefreshState()
+    s.explorePull = rememberPullToRefreshState()
+    s.libraryPull = rememberPullToRefreshState()
+    s.mixesPull = rememberPullToRefreshState()
+    s.pageStates = rememberSaveableStateHolder()
+    s.scope = rememberCoroutineScope()
     return s
 }
