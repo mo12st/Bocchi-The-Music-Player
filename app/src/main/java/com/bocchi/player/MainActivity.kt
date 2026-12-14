@@ -114,6 +114,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -4059,6 +4060,32 @@ private fun BocchiApp(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .graphicsLayer { alpha = topFadeAlpha },
+                    )
+                }
+
+                // The bar draws no pane of its own, so the page's gradient runs
+                // under it, which is right while the page is at rest. It is not
+                // right once the page scrolls: the fade above is a blur, and a
+                // blurred word still reads, so whatever passed under the bar
+                // could be read through the wordmark. On a root tab, the tab the
+                // bar draws a wordmark on, the band gets an opaque strip of the
+                // page's own colour that runs out just under the bar.
+                val rootTab = route == null && detail == null && selectedMoodGenre == null
+                if (rootTab && (scrolled || selectedTab == TAB_SEARCH)) {
+                    val band = topBarHeight()
+                    val run = 16.dp
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(band + run)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to chromePageColor,
+                                    (band / (band + run)) to chromePageColor,
+                                    1f to chromePageColor.copy(alpha = 0f),
+                                ),
+                            ),
                     )
                 }
 
