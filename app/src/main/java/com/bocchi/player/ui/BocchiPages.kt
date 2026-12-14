@@ -1,5 +1,15 @@
 package com.bocchi.player.ui
 
+import com.bocchi.player.ui.screens.SearchScreen
+import com.bocchi.player.ui.components.BrowseItem
+import com.bocchi.player.ui.components.BrowseTarget
+import com.bocchi.player.data.model.EntityType
+import com.bocchi.player.data.model.SearchHistoryEntity
+import com.bocchi.player.playback.PlaybackSourceType
+import com.bocchi.player.playback.QueueSource
+import com.bocchi.player.playback.PlayerState
+import com.bocchi.player.data.settings.AppSettings
+import androidx.compose.ui.platform.LocalContext
 import com.bocchi.player.data.stats.RankedEntry
 import com.bocchi.player.ui.navigation.AppRoute
 import com.bocchi.player.ui.replay.ReplayState
@@ -566,3 +576,251 @@ private fun replayCards(
     context: android.content.Context,
 ): List<com.bocchi.player.ui.replay.ReplayHeroCard> =
     summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
+
+/**
+ * Search, wired to the view model here rather than at the call site.
+ *
+ * The screen itself lives in sharedUi, which cannot see the view model, so the
+ * reading and the callbacks that compose it live in this module instead. What
+ * travels is only what this wrapper cannot know: the player's own state, the
+ * activity's callbacks and the remembered list state.
+ */
+@Composable
+fun SearchPage(
+    viewModel: MainViewModel,
+    player: PlayerState,
+    playRadio: (Song, QueueSource) -> Unit,
+    playFrom: (List<Song>, Int, QueueSource, Boolean, String?) -> Unit,
+    play: (List<Song>, Int) -> Unit,
+    openSongMenu: (Song) -> Unit,
+    openBrowseMenu: (BrowseTarget) -> Unit,
+    onBrowseLongPress: ((BrowseItem) -> Unit)?,
+    onSongSwipe: (Song) -> Unit,
+    searchListState: LazyListState,
+    searchFocusRequested: Boolean,
+    onFocusHandled: () -> Unit,
+    searchLabel: String,
+    playlistTarget: Song?,
+    blockedAddonSong: Song?,
+    downloadIdFor: (String?) -> String?,
+) {
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val spotifySearchHits by viewModel.spotifyHits.collectAsStateWithLifecycle()
+    val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
+    val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
+    val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
+    val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
+    val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val addonCeiling = AppSettings.ceilingFor(
+        wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
+        cellular = AppSettings.audioQualityCellular.collectAsStateWithLifecycle().value,
+        metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
+        override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
+    )
+
+    // The one place a search hit is played and recorded. It used to be written
+    // out three times inside BocchiApp, once per entry point.
+    fun playSearchHit(song: Song) {
+        viewModel.recordEntity(SearchHistoryEntity(
+            id = song.videoId,
+            title = song.title,
+            subtitle = song.artist.ifEmpty { "" },
+            artworkUrl = song.thumbnailUrl,
+            entityType = EntityType.TRACK,
+        ))
+        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+    }
+    SearchScreen(
+                                query = query,
+                                onQueryChange = viewModel::onQueryChange,
+                                filter = filter,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                onFilterChange = viewModel::onFilterChange,
+                                results = results,
+                                loadingMore = searchLoadingMore,
+                                onLoadMore = viewModel::loadMoreSearchResults,
+                                listState = searchListState,
+                                scrollResetTrigger = searchScrollReset,
+                                focusRequested = searchFocusRequested,
+                                onFocusHandled = onFocusHandled,
+                                // Search hits are alternatives to each other, not a running
+                                // order — play the one tapped and build a station from it.
+                                onSongClick = { songs, index -> songs.getOrNull(index)?.let { playSearchHit(it) } }, onSongLongPress = openSongMenu,
+                                onSongSwipe = onSongSwipe,
+                                onTopResultPlay = { playSearchHit(it) }, onTopResultPlaylist = { playSearchHit(it) }, onBrowseClick = { item ->
+                                    viewModel.recordEntity(SearchHistoryEntity(
+                                        id = item.browseId ?: "",
+                                        title = item.title,
+                                        subtitle = item.subtitle.ifBlank { "" },
+                                        artworkUrl = item.thumbnailUrl,
+                                        entityType = when (item.type) {
+                                            BrowseType.ALBUM -> EntityType.ALBUM
+                                            BrowseType.ARTIST -> EntityType.ARTIST
+                                            BrowseType.PLAYLIST -> EntityType.PLAYLIST
+                                            BrowseType.OTHER -> EntityType.OTHER
+                                        },
+                                    ))
+                                    viewModel.openDetail(
+                                        browseId = item.browseId,
+                                        title = item.title,
+                                        subtitle = item.subtitle,
+                                        thumbnailUrl = item.thumbnailUrl,
+                                        type = item.type,
+                                    )
+                                },
+                                onBrowseLongPress = { item ->
+                                    // A search row does say what it is, so its own type is
+                                    // better than what the browse id can be read to mean.
+                                    if (item.type != BrowseType.ARTIST) {
+                                        openBrowseMenu(
+                                            BrowseTarget(
+                                                browseId = item.browseId,
+                                                title = item.title,
+                                                subtitle = item.subtitle,
+                                                thumbnailUrl = item.thumbnailUrl,
+                                                type = item.type,
+                                                downloadId = downloadIdFor(item.browseId),
+                                            ),
+                                        )
+                                    }
+                                },
+                                history = searchHistory,
+                                suggestions = searchSuggestions,
+                                typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
+                                onSubmit = viewModel::submitSearch,
+                                // Suggestions land in search history via searchFor → recordSearch.
+                                // History items (onHistoryClick) navigate/play without re-logging.
+                                onSuggestionClick = viewModel::searchFor,
+                                onHistoryClick = { entity ->
+                                    // Tap a history entity: navigate to it or play it directly.
+                                    // Do NOT recordEntity here — tapping an existing history item
+                                    // must not update its timestamp and push it to the top.
+                                    when (entity.entityType) {
+                                        EntityType.TRACK -> {
+                                            // Play the track by its video id
+                                            playRadio(
+                                                com.bocchi.player.data.model.Song(
+                                                    videoId = entity.id,
+                                                    title = entity.title,
+                                                    artist = entity.subtitle,
+                                                    thumbnailUrl = entity.artworkUrl,
+                                                ),
+                                                QueueSource(entity.title, PlaybackSourceType.SEARCH),
+                                            )
+                                        }
+                                        EntityType.ALBUM, EntityType.ARTIST, EntityType.PLAYLIST, EntityType.OTHER -> {
+                                            viewModel.openDetail(
+                                                browseId = entity.id,
+                                                title = entity.title,
+                                                subtitle = entity.subtitle,
+                                                thumbnailUrl = entity.artworkUrl,
+                                            )
+                                        }
+                                    }
+                                },
+                                onHistoryRemove = viewModel::removeSearch,
+                                onHistoryClear = viewModel::clearSearchHistory,
+                                onTypeaheadLongPress = openSongMenu,
+                                contentPadding = listPadding,
+                                // Snug under the bar rather than a page's breathing
+                                // gap below it: the field is in the bar (see the bar's
+                                // accessory), so what comes next is the field's own
+                                // suggestions and filters, and a gap reads as a break.
+                                topPadding = topBarHeight() + 4.dp,
+                                showField = false,
+                                // The settings page's own two-state selector, so the
+                                // app has one look for "pick one of these".
+                                sourceSwitcher = {
+                                    SegmentedControl(
+                                        options = listOf(
+                                            stringResource(R.string.search_source_youtube),
+                                            stringResource(R.string.search_source_device),
+                                            stringResource(R.string.search_source_spotify),
+                                            stringResource(R.string.search_source_addons),
+                                        ),
+                                        selectedIndex = searchSource.ordinal,
+                                        onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
+                                    )
+                                },
+                                searchingLibrary = searchSource == SearchSource.DEVICE,
+                                libraryResults = libraryResults,
+                                searchingSpotify = searchSource == SearchSource.SPOTIFY,
+                                spotifyResults = spotifySearchHits,
+                                onSpotifyPlaylistClick = { playlist ->
+                                    viewModel.openDetail(
+                                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                        title = playlist.name,
+                                        subtitle = playlist.owner.orEmpty(),
+                                        thumbnailUrl = playlist.imageUrl,
+                                    )
+                                },
+                                onSpotifyTrackClick = { track ->
+                                    viewModel.playSpotifyTrack(track) { song ->
+                                        if (song == null) {
+                                            Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            playFrom(
+                                                listOf(song),
+                                                0,
+                                                QueueSource(
+                                                    context.getString(R.string.search_source_spotify),
+                                                    PlaybackSourceType.BROWSE,
+                                                    "spotify:search",
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                onSpotifyArtistClick = { artist ->
+                                    viewModel.openMatchedSpotifyBrowse(artist.name, null, true, artist.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onSpotifyAlbumClick = { album ->
+                                    viewModel.openMatchedSpotifyBrowse(album.name, album.artist, false, album.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                searchingAddons = searchSource == SearchSource.ADDONS,
+                                addonResults = addonResults,
+                                isBlocked = { song ->
+                                    val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
+                                    !SourceRegistry.permitsForPlayback(configId, addonCeiling)
+                                },
+                                onBlockedSongClick = { song -> blockedAddonSong = song },
+                                addonHistory =viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
+                                onAddonHistoryClick = { term ->
+                                    viewModel.onQueryChange(term)
+                                    viewModel.submitSearch()
+                                },
+                                onAddonHistoryRemove = viewModel::removeAddonSearch,
+                                onAddonHistoryClear = viewModel::clearAddonSearchHistory,
+                                // The same queue opening the Local Music folder and
+                                // tapping the row there would give.
+                                onLibrarySongClick = { songs, index ->
+                                    playFrom(
+                                        songs,
+                                        index,
+                                        if (searchSource == SearchSource.ADDONS) {
+                                            QueueSource(
+                                                context.getString(R.string.search_source_addons),
+                                                PlaybackSourceType.BROWSE,
+                                                "addons:search",
+                                            )
+                                        } else {
+                                            QueueSource(
+                                                context.getString(R.string.local_music),
+                                                PlaybackSourceType.BROWSE,
+                                                "local:all",
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+}
