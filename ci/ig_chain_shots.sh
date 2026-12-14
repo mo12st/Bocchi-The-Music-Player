@@ -212,6 +212,57 @@ scroll_until() {  # $1 = a string to bring on screen, $2 = swipes to spend
   return 1
 }
 
+# Present in the dump is not the same as visible: a node behind the floating bar
+# is composed and dumped and cannot be seen. This answers the visible question.
+visible_above() {  # $1 dump, $2 text, $3 the pixel the node must end above
+  python3 - "$1" "$2" "$3" <<'PYEOF'
+import re, sys
+dump, want, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
+text = open(dump, encoding='utf-8', errors='ignore').read()
+for node in re.finditer(r'<node[^>]*>', text):
+    tag = node.group(0)
+    if want in tag:
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        sys.exit(0 if int(b.group(4)) <= limit else 1)
+sys.exit(1)
+PYEOF
+}
+
+scroll_until_visible() {  # $1 text, $2 the share of the height it must end above, $3 swipes
+  local i n=${3:-8} limit
+  limit=$((H * ${2:-75} / 100))
+  for i in $(seq 1 "$n"); do
+    if dump_ui /tmp/ui_vis.xml && grep -qF "$1" /tmp/ui_vis.xml && visible_above /tmp/ui_vis.xml "$1" "$limit"; then
+      return 0
+    fi
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 300
+    sleep 3
+  done
+  return 1
+}
+
+# The padding question is a question about the end of a list, so this walks to
+# the end: when a swipe no longer changes what is on screen, that is the bottom.
+to_bottom() {  # $1 = swipes to spend
+  local i n=${1:-10} before after
+  dump_ui /tmp/ui_b1.xml || return 1
+  before=$(python3 ci/ui_texts.py /tmp/ui_b1.xml 2>/dev/null | md5sum)
+  for i in $(seq 1 "$n"); do
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
+    sleep 3
+    if dump_ui /tmp/ui_b2.xml; then
+      after=$(python3 ci/ui_texts.py /tmp/ui_b2.xml 2>/dev/null | md5sum)
+      if [ "$after" = "$before" ]; then
+        return 0
+      fi
+      before=$after
+    fi
+  done
+  return 1
+}
+
 tap_text() {  # $1 = text or description (highest match on screen)
   local xy
   dump_ui /tmp/ui_tap.xml || return 1
@@ -359,7 +410,7 @@ adb shell wm size 720x1280 >/dev/null 2>&1
 adb shell wm density 320 >/dev/null 2>&1
 sleep 3
 prep INSTAGRAM yes en
-tap_until "Top artists" 5 && shot shots/15_small_profile_dark_en.png "Top artists" "three numbers not clipped, album grid still three across"
+tap_until "Top artists" 5 && shot shots/15_small_profile_dark_en.png "Minutes" "three numbers not clipped, album grid still three across"
 record small_profile
 adb shell wm size reset >/dev/null 2>&1
 adb shell wm density reset >/dev/null 2>&1
@@ -375,12 +426,26 @@ tap_until "الألبومات" 4 rtl && shot shots/17_library_dark_ar.png "ال�
 record library_dark_ar
 
 prep INSTAGRAM yes en
-tap_bar 4 && tap_text "Playlists" && shot shots/18_library_tap_dark_en.png "Albums" "one tile opened its shelf's full grid"
+tap_bar 4 && tap_text "Playlists" && shot shots/18_library_tap_dark_en.png "Bocchi Fixtures" "one tile opened its shelf's full grid"
 record library_tap_dark_en
 
 prep CLASSIC yes en
 tap_until "Bocchi Fixtures" 4 && shot shots/19_library_classic_en.png "Bocchi Fixtures" "the same tiles in Classic's colours and corners"
 record library_classic_en
+
+# ---- 24 to 26: the end of each list, where the padding has to clear the bar -
+
+prep INSTAGRAM yes en
+tap_until "Albums" 4 && to_bottom 12 && shot shots/24_library_bottom_dark_en.png "Albums" "Library scrolled to its end: does the last row clear the bar and the player"
+record library_bottom
+
+prep INSTAGRAM yes en
+tap_until "Explore" 3 && to_bottom 12 && shot shots/25_discover_bottom_dark_en.png "Explore" "Discover scrolled to its end: does the last row clear the bar and the player"
+record discover_bottom
+
+prep INSTAGRAM yes en
+to_bottom 12 && shot shots/26_home_bottom_dark_en.png "Continue listening" "Home scrolled to its end: does the last row clear the bar and the player"
+record home_bottom
 
 # ---- 20 and 21: Search ----------------------------------------------------
 
@@ -389,7 +454,7 @@ tap_until "Your device" 2 && shot shots/20_search_dark_en.png "Your device" "the
 record search_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "فنانين، أغاني، كلمات وأكتر" 2 rtl && shot shots/21_search_dark_ar.png "فنانين، أغاني، كلمات وأكتر" "the same right to left, the hint in Arabic"
+tap_until "فنانين، أغاني، كلمات وأكتر" 2 rtl && shot shots/21_search_dark_ar.png "جهازك" "the same right to left, the source tabs in Arabic"
 record search_dark_ar
 
 # ---- 22 and 23: the icon picker, nine tiles -------------------------------
@@ -398,7 +463,7 @@ record search_dark_ar
 # (Nyan Cat) being labelled in the dump is what proves all nine were composed.
 
 prep_screen INSTAGRAM yes en appearance
-scroll_until "Nyan Cat" 6 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles"
+scroll_until_visible "Nyan Cat" 74 8 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar"
 adb logcat -d > shots/logcat_picker_en.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
   log "  PICKER CRASHED (en):"
@@ -406,7 +471,7 @@ if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
 fi
 
 prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until "نيان كات" 6 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles"
+scroll_until_visible "نيان كات" 74 8 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar"
 adb logcat -d > shots/logcat_picker_ar.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
   log "  PICKER CRASHED (ar):"
