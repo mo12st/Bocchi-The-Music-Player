@@ -24,7 +24,9 @@ import coil3.compose.AsyncImage
 
 /**
  * The bar every tab wears: the wordmark at the page's start, the listener's
- * avatar at its end, and nothing between them.
+ * avatar at its end, and nothing between them. The wordmark is the app's name
+ * closed by the coral full stop, the one part of his mark that survives at this
+ * size.
  *
  * This is Instagram's own arrangement, and it is the one thing the tabs were
  * each doing differently. Because it is a [Row] with both ends expressed as
@@ -55,12 +57,26 @@ fun InstagramTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = wordmark,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        // The name and its coral full stop, in the theme's accent and nothing
+        // else: no mark beside it, no motion, no contrast correction. At this
+        // size the stop is the one piece of his wordmark that still reads, and
+        // it is what makes the name look like his app rather than plain text.
+        Row {
+            Text(
+                text = wordmark,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Text(
+                text = ".",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
         if (showAvatar) {
             Avatar(url = avatarUrl, onClick = onAvatarClick)
         } else {
