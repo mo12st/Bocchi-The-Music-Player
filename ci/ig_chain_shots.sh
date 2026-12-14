@@ -230,6 +230,35 @@ sys.exit(1)
 PYEOF
 }
 
+# Clear of the bar, measured against the bar: the nav bar's own node gives the
+# top edge it occupies, and the node in question must end above it. A fraction of
+# the screen was the wrong test - it passed while the tiles sat behind the chrome,
+# because the label and the tile are different nodes.
+above_bar() {  # $1 dump, $2 the text that must be clear, $3 the bar's description
+  python3 - "$1" "$2" "${3:-Home}" <<'PYEOF'
+import re, sys
+dump, want, bar = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(dump, encoding='utf-8', errors='ignore').read()
+nodes = []
+for m in re.finditer(r'<node[^>]*>', text):
+    tag = m.group(0)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b:
+        continue
+    nodes.append((tag, int(b.group(2)), int(b.group(4))))
+bar_top = None
+for tag, top, bottom in nodes:
+    if ('content-desc="%s"' % bar) in tag and bottom > top:
+        bar_top = top if bar_top is None else min(bar_top, top)
+for tag, top, bottom in nodes:
+    if want in tag and bottom > top:
+        if bar_top is None:
+            sys.exit(2)
+        sys.exit(0 if bottom <= bar_top else 1)
+sys.exit(1)
+PYEOF
+}
+
 scroll_until_visible() {  # $1 text, $2 the share of the height it must end above, $3 swipes
   local i n=${3:-8} limit
   limit=$((H * ${2:-75} / 100))
@@ -297,7 +326,9 @@ shot() {  # $1 file, $2 a string that must be on screen, $3 the caption, $4 limi
         return 0
       elif grep -qF "$2" /tmp/ui_shot.xml; then
         ok=1
-        if [ -n "${4:-}" ]; then
+        if [ "${4:-}" = "@BAR@" ]; then
+          above_bar /tmp/ui_shot.xml "$2" "${5:-Home}" || ok=0
+        elif [ -n "${4:-}" ]; then
           visible_above /tmp/ui_shot.xml "$2" "$4" || ok=0
         fi
         if [ "$ok" = "1" ]; then
@@ -309,7 +340,9 @@ shot() {  # $1 file, $2 a string that must be on screen, $3 the caption, $4 limi
     fi
     sleep 4
   done
-  if [ -n "${4:-}" ]; then
+  if [ "${4:-}" = "@BAR@" ]; then
+    log "  MISMATCH $(basename "$1"): '$2' was not clear of the bar, so no frame was written. $3"
+  elif [ -n "${4:-}" ]; then
     log "  MISMATCH $(basename "$1"): '$2' was not on screen above ${4}px, so no frame was written. $3"
   else
     log "  MISMATCH $(basename "$1"): '$2' was not on screen, so no frame was written. $3"
@@ -473,7 +506,7 @@ tap_until "Your device" 2 && shot shots/20_search_dark_en.png "Your device" "the
 record search_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "فنانين، أغاني، كلمات وأكتر" 2 rtl && shot shots/21_search_dark_ar.png "جهازك" "the same right to left, the source tabs in Arabic"
+tap_until "جهازك" 2 rtl && shot shots/21_search_dark_ar.png "جهازك" "the same right to left, the source tabs in Arabic"
 record search_dark_ar
 
 # ---- 22 and 23: the icon picker, nine tiles -------------------------------
@@ -482,7 +515,8 @@ record search_dark_ar
 # (Nyan Cat) being labelled in the dump is what proves all nine were composed.
 
 prep_screen INSTAGRAM yes en appearance
-scroll_until_visible "Nyan Cat" 60 10 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar" $((H * 60 / 100))
+scroll_until "Nyan Cat" 10 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar" "@BAR@" Home
+record icon_picker_dark_en
 adb logcat -d > shots/logcat_picker_en.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
   log "  PICKER CRASHED (en):"
@@ -490,7 +524,8 @@ if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
 fi
 
 prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until_visible "نيان كات" 60 10 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar" $((H * 60 / 100))
+scroll_until "نيان كات" 10 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar" "@BAR@" الرئيسية
+record icon_picker_dark_ar
 adb logcat -d > shots/logcat_picker_ar.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
   log "  PICKER CRASHED (ar):"
