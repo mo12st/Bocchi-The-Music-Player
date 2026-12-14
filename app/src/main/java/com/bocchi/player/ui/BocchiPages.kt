@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -406,8 +407,8 @@ fun LibraryPage(
     isPlaying: Boolean,
     onPlayFrom: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    localSort: com.bocchi.player.data.settings.LibrarySort,
-    onLocalSortChange: (com.bocchi.player.data.settings.LibrarySort) -> Unit,
+    localSort: com.bocchi.player.data.settings.LocalMusicSort,
+    onLocalSortChange: (com.bocchi.player.data.settings.LocalMusicSort) -> Unit,
     replaySummary: ReplaySummary?,
     replayLoading: Boolean,
     replayMemberSince: String?,
@@ -552,5 +553,5 @@ fun LibraryPage(
 private fun replayCards(
     summary: ReplaySummary?,
     context: android.content.Context,
-): List<com.bocchi.player.ui.replay.ReplayCard> =
-    summary?.takeUnless { it.isEmpty }?.let { com.bocchi.player.ui.replay.cards(it, context) }.orEmpty()
+): List<com.bocchi.player.ui.replay.ReplayHeroCard> =
+    summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
