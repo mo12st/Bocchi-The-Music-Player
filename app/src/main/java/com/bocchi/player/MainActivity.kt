@@ -421,6 +421,7 @@ import com.bocchi.player.ui.replay.ReplayStories
 import com.bocchi.player.ui.replay.ReplayStoryPage
 import com.bocchi.player.ui.replay.rememberReplayState
 import com.bocchi.player.ui.theme.BocchiTheme
+import com.bocchi.player.ui.theme.LocalPageGradient
 import com.bocchi.player.ui.theme.rememberArtworkPalette
 import com.bocchi.player.data.canvas.AppleArtistArtRepository
 import com.bocchi.player.data.canvas.keyColors
@@ -3027,10 +3028,20 @@ private fun BocchiApp(
         if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
     }
 
+    // A look that paints its own page gradient does it here, once, under
+    // everything. Every other look finds null and draws the flat page colour it
+    // has always drawn, so nothing about them moves.
+    val pageGradient = LocalPageGradient.current
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .then(
+                if (pageGradient != null) {
+                    Modifier.background(Brush.horizontalGradient(pageGradient))
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.background)
+                },
+            )
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the

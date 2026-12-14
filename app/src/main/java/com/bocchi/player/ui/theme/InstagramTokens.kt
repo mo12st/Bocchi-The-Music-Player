@@ -62,6 +62,12 @@ class AppTokens(
 val LocalAppTokens = staticCompositionLocalOf<AppTokens?> { null }
 
 /**
+ * The page's gradient, when the look paints one. Null everywhere else, and a
+ * page that finds null draws the flat background it has always drawn.
+ */
+val LocalPageGradient = staticCompositionLocalOf<List<Color>?> { null }
+
+/**
  * Which mode the look resolved to, after its own preference and the phone's
  * setting have been weighed. A look that answers for both modes needs it to know
  * which set of surfaces it is drawing, and the settings preview needs it to show

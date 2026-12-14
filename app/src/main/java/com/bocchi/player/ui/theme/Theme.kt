@@ -450,6 +450,7 @@ fun BocchiTheme(
     }
     CompositionLocalProvider(
         LocalAppTokens provides tokens,
+        LocalPageGradient provides look.backgroundGradient,
         LocalLookDark provides dark,
         LocalDensity provides scaledDensity,
         LocalArtShape provides covers,

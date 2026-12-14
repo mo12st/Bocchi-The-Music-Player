@@ -86,6 +86,15 @@ class ThemeLook(
      * Null means the look has one accent and nothing to blend it with.
      */
     val accentGradient: List<Color>? = null,
+    /**
+     * The page's own gradient, when a look paints one behind everything.
+     *
+     * Null is the app as it has always been: one flat page colour. A look that
+     * sets it paints these stops edge to edge under the page, in the same
+     * direction the accent gradient above is drawn, and the flat colour stays
+     * as the fallback behind anything that is not covered.
+     */
+    val backgroundGradient: List<Color>? = null,
     /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
     val tabLabels: Boolean? = null,
     /** Whether Home leads with a row of circular artwork above its shelves. */
@@ -259,6 +268,9 @@ private fun tokenLook(theme: AppTheme): ThemeLook {
         darkSurfaces = surfaces.takeIf { dark },
         accent = palette.accent,
         accentGradient = listOf(palette.gradientStart, palette.gradientEnd),
+        // His page gradient, which is what his themes are drawn as. Same two
+        // stops as the accent gradient, because his file gives one gradient.
+        backgroundGradient = listOf(palette.gradientStart, palette.gradientEnd),
         cardRadius = BocchiTokens.cardRadius,
         sectionLabelCaps = true,
         headingWeight = FontWeight.W700,
