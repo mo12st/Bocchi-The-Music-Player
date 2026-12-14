@@ -541,7 +541,7 @@ fi
 # to tap it and shoot what opens.
 
 prep INSTAGRAM yes en
-tap_text "Switch account" && shot shots/27_avatar_tap_dark_en.png "Account & integrations" "signed out: the avatar opens Settings, which is the signed-out branch of 0030"
+tap_text "Switch account" && shot shots/27_avatar_tap_dark_en.png "Not signed in" "signed out: the avatar opens Settings, which is the signed-out branch of 0030"
 record avatar_tap_dark_en
 
 prep INSTAGRAM yes ar-EG
@@ -557,7 +557,7 @@ record profile_switcher_dark_en
 
 prep INSTAGRAM yes ar-EG
 tap_until "أكتر الفنانين" 5 rtl && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
-  && shot shots/32_profile_switcher_dark_ar.png "القنوات والبروفايلات على حسابك" "the same in Arabic: the switcher row and its Arabic subtitle"
+  && shot shots/32_profile_switcher_dark_ar.png "الحساب والـ scrobbling" "the same in Arabic: the switcher row and its Arabic subtitle"
 record profile_switcher_dark_ar
 
 # One swipe, then a frame: a fade that no longer lines up shows as a hard edge
@@ -571,6 +571,19 @@ record home_first_scroll
 prep INSTAGRAM yes en
 tap_until "Top artists" 5 && to_bottom 10 && shot shots/30_profile_bottom_dark_en.png "@BOTTOM@" "Profile at its end: the four-row card is not pushed under the bar"
 record profile_bottom
+
+# ---- 33 and 34: the two heading positions 0032 changed ---------------------
+
+prep INSTAGRAM yes en
+tap_until "Explore" 3 && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+  && shot shots/33_discover_mixes_dark_en.png "Show all" "Discover at the mixes header: does Show all still read as a control without its pill"
+record discover_mixes
+
+prep INSTAGRAM yes en
+tap_until "Your device" 2 && tap_text "Search" && sleep 2 \
+  && adb shell input text "bocchi" && sleep 5 \
+  && shot shots/34_search_results_dark_en.png "bocchi" "Search with a query: the Recent searches heading and the results rhythm"
+record search_results
 
 # ---- the record -----------------------------------------------------------
 
