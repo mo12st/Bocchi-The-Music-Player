@@ -1,0 +1,98 @@
+package com.bocchi.player.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+
+/**
+ * The bar every tab wears: the wordmark at the page's start, the listener's
+ * avatar at its end, and nothing between them.
+ *
+ * This is Instagram's own arrangement, and it is the one thing the tabs were
+ * each doing differently. Because it is a [Row] with both ends expressed as
+ * start and end, it mirrors on its own in a right-to-left layout: no second
+ * drawing and no special case.
+ *
+ * The avatar is the way into Profile from anywhere, which is the reason it
+ * belongs on every page rather than only where it was convenient.
+ */
+@Composable
+fun InstagramTopBar(
+    wordmark: String,
+    avatarUrl: String?,
+    onAvatarClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = wordmark,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Avatar(url = avatarUrl, onClick = onAvatarClick)
+    }
+}
+
+/** The avatar, with the theme's ring so it reads as the same object everywhere. */
+@Composable
+private fun Avatar(url: String?, onClick: () -> Unit) {
+    val ring = Brush.linearGradient(
+        listOf(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.tertiary,
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(ring)
+            .clickable(onClick = onClick)
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
+    }
+}
