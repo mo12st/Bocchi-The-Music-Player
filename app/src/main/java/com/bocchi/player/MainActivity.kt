@@ -3864,6 +3864,10 @@ private fun BocchiApp(
                                     bottom = listPadding.calculateBottomPadding(),
                                 ),
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onSwitchAccount = {
+                                    viewModel.loadChannels()
+                                    showAccountSelector = true
+                                },
                             )
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
@@ -4413,10 +4417,13 @@ private fun BocchiApp(
                             // profile off its album pages too.
                             if (!isReleaseDetail) TopBarAccountButton(
                                 account = account,
+                                // The avatar is your profile, the way it is on
+                                // Instagram; the account switcher is a row on
+                                // that page now, not a second meaning for this
+                                // control.
                                 onClick = {
                                     if (signedIn) {
-                                        viewModel.loadChannels()
-                                        showAccountSelector = true
+                                        onTabSelected(TAB_PROFILE)
                                     } else navigator.push(AppRoute.Settings)
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },

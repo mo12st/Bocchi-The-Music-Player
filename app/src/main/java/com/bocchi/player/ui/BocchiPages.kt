@@ -338,6 +338,7 @@ fun ProfilePage(
     listState: LazyListState,
     contentPadding: PaddingValues,
     onSignIn: () -> Unit,
+    onSwitchAccount: () -> Unit = {},
 ) {
     // What the page reads, read here rather than computed at the call site:
     // every one of these used to be an expression inside BocchiApp.
@@ -353,6 +354,7 @@ fun ProfilePage(
         onOpenReplay = { viewModel.navigator.push(AppRoute.Replay) },
         onOpenHistory = { viewModel.navigator.push(AppRoute.History) },
         onOpenAccount = { viewModel.navigator.push(AppRoute.AccountScrobbling) },
+        onSwitchAccount = onSwitchAccount,
         onOpenArtistAlbum = { entry ->
             entry.browseId?.let { browseId ->
                 viewModel.openDetail(

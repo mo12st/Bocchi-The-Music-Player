@@ -76,6 +76,8 @@ fun ProfileScreen(
     onOpenHistory: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenArtistAlbum: (RankedEntry) -> Unit,
+    /** Opens the channel and profile switcher, which used to live on the top bar. */
+    onSwitchAccount: (() -> Unit)? = null,
     listState: LazyListState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -182,6 +184,16 @@ fun ProfileScreen(
         // new screen: each row opens one that exists.
         item {
             Column(Modifier.padding(top = 6.dp)) {
+                if (onSwitchAccount != null && signedIn) {
+                    // Where Instagram keeps it: switching accounts is a row on
+                    // your own profile, not a control on the bar. One
+                    // destination per control.
+                    ProfileRow(
+                        title = stringResource(R.string.switch_account),
+                        subtitle = stringResource(R.string.profile_switch_account_subtitle),
+                        onClick = onSwitchAccount,
+                    )
+                }
                 ProfileRow(
                     title = stringResource(R.string.replay),
                     subtitle = stringResource(R.string.profile_replay_subtitle),

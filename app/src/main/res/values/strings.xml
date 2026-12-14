@@ -1723,6 +1723,7 @@
     <string name="profile_replay_subtitle">Your month, year and all-time numbers</string>
     <string name="profile_history_subtitle">Everything you have played</string>
     <string name="profile_account_subtitle">Accounts, scrobbling and sync</string>
+    <string name="profile_switch_account_subtitle">Channels and profiles on this account</string>
     <string name="mixes_entry_subtitle">Stations and mixes made for you</string>
     <string name="plugin_progress">Progress plugin</string>
     <string name="plugin_progress_default">Default bar</string>

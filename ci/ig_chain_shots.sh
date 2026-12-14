@@ -536,6 +536,30 @@ if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
   grep -A14 'FATAL EXCEPTION' shots/logcat_picker_ar.txt | head -34 | tee -a "$OUT"
 fi
 
+# ---- 27 to 30: the avatar's destination, Home's fade, and the taller card ---
+# The avatar's target is a behaviour, not a look: the only way to photograph it is
+# to tap it and shoot what opens.
+
+prep INSTAGRAM yes en
+tap_text "Switch account" && shot shots/27_avatar_tap_dark_en.png "Top artists" "the avatar on Home opens Profile"
+record avatar_tap_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_text "بدّل الحساب" && shot shots/28_avatar_tap_dark_ar.png "أكتر الفنانين" "the same in Arabic: the avatar at the leading end opens Profile"
+record avatar_tap_dark_ar
+
+# One swipe, then a frame: a fade that no longer lines up shows as a hard edge
+# across the top of the feed, which is invisible at rest.
+prep INSTAGRAM yes en
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 3)) 200
+sleep 3
+shot shots/29_home_first_scroll_dark_en.png "Bocchi Fixtures" "Home after one scroll: the top fade still lines up"
+record home_first_scroll
+
+prep INSTAGRAM yes en
+tap_until "Top artists" 5 && to_bottom 10 && shot shots/30_profile_bottom_dark_en.png "@BOTTOM@" "Profile at its end: the four-row card is not pushed under the bar"
+record profile_bottom
+
 # ---- the record -----------------------------------------------------------
 
 adb logcat -d > shots/logcat.txt
