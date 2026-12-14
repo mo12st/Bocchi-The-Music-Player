@@ -276,8 +276,13 @@ tap_text() {  # $1 = text or description (highest match on screen)
 # for: the UI dump must contain the string named here. Otherwise nothing is
 # written and the log says MISMATCH, so no file can carry a caption its pixels
 # do not earn. @ARABIC@ means "any Arabic text at all is on this screen".
-shot() {  # $1 file, $2 a string that must be on screen, $3 the caption
-  local i
+# $4, when given, is a pixel the named node must END ABOVE in the dump taken for
+# this frame. Present in the dump is not visible: a row behind the floating bar
+# is composed, dumped and unseeable, which is exactly how a picker frame passed a
+# check while showing no tiles. @BOTTOM@ means the caller has already walked the
+# list to its end with to_bottom(), and that walk is this frame's proof.
+shot() {  # $1 file, $2 a string that must be on screen, $3 the caption, $4 limit px
+  local i ok
   for i in 1 2 3; do
     if dump_ui /tmp/ui_shot.xml; then
       if [ "$2" = "@ARABIC@" ]; then
@@ -286,15 +291,29 @@ shot() {  # $1 file, $2 a string that must be on screen, $3 the caption
           log "  $(basename "$1"): Arabic on screen -- $3"
           return 0
         fi
-      elif grep -qF "$2" /tmp/ui_shot.xml; then
+      elif [ "$2" = "@BOTTOM@" ]; then
         adb exec-out screencap -p > "$1"
-        log "  $(basename "$1"): proved '$2' -- $3"
+        log "  $(basename "$1"): at the end of the list, a swipe no longer moves it -- $3"
         return 0
+      elif grep -qF "$2" /tmp/ui_shot.xml; then
+        ok=1
+        if [ -n "${4:-}" ]; then
+          visible_above /tmp/ui_shot.xml "$2" "$4" || ok=0
+        fi
+        if [ "$ok" = "1" ]; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): proved '$2' -- $3"
+          return 0
+        fi
       fi
     fi
     sleep 4
   done
-  log "  MISMATCH $(basename "$1"): '$2' was not on screen, so no frame was written. $3"
+  if [ -n "${4:-}" ]; then
+    log "  MISMATCH $(basename "$1"): '$2' was not on screen above ${4}px, so no frame was written. $3"
+  else
+    log "  MISMATCH $(basename "$1"): '$2' was not on screen, so no frame was written. $3"
+  fi
   return 1
 }
 
@@ -436,15 +455,15 @@ record library_classic_en
 # ---- 24 to 26: the end of each list, where the padding has to clear the bar -
 
 prep INSTAGRAM yes en
-tap_until "Albums" 4 && to_bottom 12 && shot shots/24_library_bottom_dark_en.png "Albums" "Library scrolled to its end: does the last row clear the bar and the player"
+tap_until "Albums" 4 && to_bottom 12 && shot shots/24_library_bottom_dark_en.png "@BOTTOM@" "Library at its end: does the last row clear the bar and the player"
 record library_bottom
 
 prep INSTAGRAM yes en
-tap_until "Explore" 3 && to_bottom 12 && shot shots/25_discover_bottom_dark_en.png "Explore" "Discover scrolled to its end: does the last row clear the bar and the player"
+tap_until "Explore" 3 && to_bottom 12 && shot shots/25_discover_bottom_dark_en.png "@BOTTOM@" "Discover at its end: does the last row clear the bar and the player"
 record discover_bottom
 
 prep INSTAGRAM yes en
-to_bottom 12 && shot shots/26_home_bottom_dark_en.png "Continue listening" "Home scrolled to its end: does the last row clear the bar and the player"
+to_bottom 12 && shot shots/26_home_bottom_dark_en.png "@BOTTOM@" "Home at its end: does the last row clear the bar and the player"
 record home_bottom
 
 # ---- 20 and 21: Search ----------------------------------------------------
@@ -463,7 +482,7 @@ record search_dark_ar
 # (Nyan Cat) being labelled in the dump is what proves all nine were composed.
 
 prep_screen INSTAGRAM yes en appearance
-scroll_until_visible "Nyan Cat" 74 8 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar"
+scroll_until_visible "Nyan Cat" 60 10 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar" $((H * 60 / 100))
 adb logcat -d > shots/logcat_picker_en.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
   log "  PICKER CRASHED (en):"
@@ -471,7 +490,7 @@ if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
 fi
 
 prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until_visible "نيان كات" 74 8 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar"
+scroll_until_visible "نيان كات" 60 10 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar" $((H * 60 / 100))
 adb logcat -d > shots/logcat_picker_ar.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
   log "  PICKER CRASHED (ar):"
