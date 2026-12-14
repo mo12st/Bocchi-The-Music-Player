@@ -196,7 +196,7 @@ private val ArabicTypography: Typography by lazy { BocchiTypography.withFamily(C
  * the line heights stay the app's, so no row gets taller or shorter because a
  * look chose a smaller caption.
  */
-private fun Typography.withLookScale(scale: LookTypeScale, arabic: Boolean): Typography = copy(
+private fun Typography.withLookScale(scale: LookTypeScaleSpec, arabic: Boolean): Typography = copy(
     headlineLarge = headlineLarge.copy(
         fontSize = scale.titleSize,
         fontWeight = scale.titleWeight,

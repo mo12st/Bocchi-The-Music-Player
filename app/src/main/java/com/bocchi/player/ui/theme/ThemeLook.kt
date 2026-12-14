@@ -101,7 +101,7 @@ class ThemeLook(
      * Null is the app's own scale, which is what every look before his sets, so
      * a look that says nothing here draws exactly what it drew before.
      */
-    val typeScale: LookTypeScale? = null,
+    val typeScale: LookTypeScaleSpec? = null,
     /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
     val tabLabels: Boolean? = null,
     /** Whether Home leads with a row of circular artwork above its shelves. */
@@ -117,7 +117,7 @@ class ThemeLook(
  * Only the values a look gives are used; line heights are the app's own, because
  * a scale that changed them would change how tall every row is.
  */
-class LookTypeScale(
+class LookTypeScaleSpec(
     val titleSize: TextUnit,
     val titleWeight: FontWeight,
     val sectionLabelSize: TextUnit,
@@ -302,7 +302,7 @@ private fun tokenLook(theme: AppTheme): ThemeLook {
         // from his spec table where it does not: the Kotlin carries the sizes
         // and the title weight, the table carries the caption's 500 and the
         // card label's 600.
-        typeScale = LookTypeScale(
+        typeScale = LookTypeScaleSpec(
             titleSize = BocchiTokens.titleSize,
             titleWeight = FontWeight(BocchiTokens.titleWeight),
             sectionLabelSize = BocchiTokens.sectionLabelSize,
