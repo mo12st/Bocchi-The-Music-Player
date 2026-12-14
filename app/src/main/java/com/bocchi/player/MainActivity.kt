@@ -304,6 +304,7 @@ import com.bocchi.player.ui.DiscoverPage
 import com.bocchi.player.ui.rememberHomeStories
 import com.bocchi.player.ui.rememberMixItems
 import com.bocchi.player.ui.rememberLibraryHeaderEntries
+import com.bocchi.player.ui.HomePage
 import com.bocchi.player.ui.components.LibraryHeaderEntry
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
@@ -3791,19 +3792,20 @@ private fun BocchiApp(
                                 },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                            TAB_HOME -> HomeScreen(
+                            TAB_HOME -> HomePage(
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                title = stringResource(R.string.listen_now),
                                 signedIn = signedIn,
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onRequestSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 homeSource = homeSource,
-                                // Picking a service that needs an account asks
-                                // for it there and then, once. Local never does.
-                                onHomeSourceChange = { source ->
-                                    viewModel.setHomeSource(source)
+                                youtubeSource = HOME_SOURCE_YOUTUBE,
+                                mixedSource = HOME_SOURCE_MIXED,
+                                onHomeSourceChange = viewModel::setHomeSource,
+                                // Picking a service that needs an account asks for it there and then,
+                                // once. Local never does.
+                                onSourceNeedsAccount = { source ->
                                     when (source) {
                                         HOME_SOURCE_YOUTUBE -> if (!signedIn) {
                                             webSession = WebSessionMode.SIGN_IN
@@ -3815,24 +3817,13 @@ private fun BocchiApp(
                                     }
                                 },
                                 continueItem = viewModel.homeContinue.collectAsStateWithLifecycle().value,
-                                onContinueClick = { item ->
-                                    val song = shelfSong(item)
-                                    if (song != null) {
-                                        playRadio(song, QueueSource("Continue listening", PlaybackSourceType.HOME))
-                                    }
+                                toSong = { item -> shelfSong(item) },
+                                onPlaySong = { song, shelfTitle ->
+                                    playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
                                 },
-                                onItemClick = { item, shelfTitle ->
-                                    val song = shelfSong(item)
-                                    // Hoisted because ShelfItem lives in :shared, and
-                                    // Kotlin will not smart-cast a public nullable
-                                    // property declared in another module.
-                                    val browseId = item.browseId
-                                    when {
-                                        song != null -> playRadio(
-                                            song,
-                                            QueueSource(shelfTitle, PlaybackSourceType.HOME),
-                                        )
-                                        browseId != null -> viewModel.openDetail(
+                                onOpenDetail = { item ->
+                                    item.browseId?.let { browseId ->
+                                        viewModel.openDetail(
                                             browseId = browseId,
                                             title = item.title,
                                             subtitle = item.subtitle,
@@ -3840,7 +3831,7 @@ private fun BocchiApp(
                                         )
                                     }
                                 },
-                                onItemLongPress = onShelfLongPress,
+                                onShelfLongPress = onShelfLongPress,
                                 onRetry = viewModel::loadHome,
                                 refreshing = MainViewModel.Feed.HOME in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
@@ -3849,42 +3840,18 @@ private fun BocchiApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
-                                // Top Picks and the mood cards are YouTube Music's: they show on
-                                // its Home and in Mixed, never on Local or Spotify.
-                                topPicks = if (homeSource == HOME_SOURCE_YOUTUBE || homeSource == HOME_SOURCE_MIXED) topPicks else null,
+                                topPicks = topPicks,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
-                                // Neither shelf is drawn without its callback.
-                                onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                onMoodClick = playMood.takeUnless { hideHomeMoods || (homeSource != HOME_SOURCE_YOUTUBE && homeSource != HOME_SOURCE_MIXED) },
+                                showTopPicks = !hideTopPicks,
+                                onTopPickClick = openTopPick,
+                                onMoodClick = playMood,
+                                showMoods = !hideHomeMoods &&
+                                    (homeSource == HOME_SOURCE_YOUTUBE || homeSource == HOME_SOURCE_MIXED),
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 stories = homeStories,
-                                onStoryClick = { story ->
-                                    story.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = story.title,
-                                            subtitle = story.subtitle,
-                                            thumbnailUrl = story.thumbnailUrl,
-                                        )
-                                    }
-                                },
-                                // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
-                                onTopPickLongPress = { pick ->
-                                    pick.browseId?.let { browseId ->
-                                        onShelfLongPress(
-                                            ShelfItem(
-                                                title = pick.title,
-                                                subtitle = pick.artistName.orEmpty(),
-                                                thumbnailUrl = pick.images.firstOrNull(),
-                                                videoId = null,
-                                                browseId = browseId,
-                                            ),
-                                        )
-                                    }
-                                },
                             )
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
