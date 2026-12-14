@@ -48,6 +48,40 @@ fun rememberHomeStories(summary: ReplaySummary?): List<ShelfItem> = remember(sum
     }
 }
 
+/**
+ * The Library header's tiles: one per shelf that says what it holds, with the
+ * count that shelf carries.
+ *
+ * It lives here for the same reason its two siblings do: it was a remember block
+ * inside BocchiApp, and the method has no room for it. The labels are resolved by
+ * the caller, which owns the string catalogues, so this stays a pure list build.
+ */
+@Composable
+fun rememberLibraryHeaderEntries(
+    state: UiState<com.bocchi.player.data.model.LibraryPage>,
+    playlistsLabel: String,
+    albumsLabel: String,
+    artistsLabel: String,
+    onOpenShelf: (com.bocchi.player.data.model.HomeShelf) -> Unit,
+): List<com.bocchi.player.ui.components.LibraryHeaderEntry> =
+    remember(state, playlistsLabel, albumsLabel, artistsLabel) {
+        (state as? UiState.Success)?.data?.shelves.orEmpty()
+            .filter { it.kind != null }
+            .distinctBy { it.kind }
+            .map { shelf ->
+                com.bocchi.player.ui.components.LibraryHeaderEntry(
+                    label = when (shelf.kind) {
+                        com.bocchi.player.data.model.ShelfKind.PLAYLISTS -> playlistsLabel
+                        com.bocchi.player.data.model.ShelfKind.ALBUMS -> albumsLabel
+                        com.bocchi.player.data.model.ShelfKind.ARTISTS -> artistsLabel
+                        null -> ""
+                    },
+                    count = shelf.items.size,
+                    onClick = { onOpenShelf(shelf) },
+                )
+            }
+    }
+
 /** Radio's mixes, for Discover's first section, from the state Radio's page draws. */
 @Composable
 fun rememberMixItems(state: UiState<List<KeyedMix>>): List<ShelfItem> = remember(state) {

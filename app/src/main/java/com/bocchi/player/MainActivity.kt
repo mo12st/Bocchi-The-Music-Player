@@ -303,6 +303,7 @@ import com.bocchi.player.ui.MixesPage
 import com.bocchi.player.ui.DiscoverPage
 import com.bocchi.player.ui.rememberHomeStories
 import com.bocchi.player.ui.rememberMixItems
+import com.bocchi.player.ui.rememberLibraryHeaderEntries
 import com.bocchi.player.ui.components.LibraryHeaderEntry
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
@@ -4298,18 +4299,13 @@ private fun BocchiApp(
                                         onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                         header = {
                                             LibraryHeader(
-                                                entries = libraryHeaderShelves.map { shelf ->
-                                                    LibraryHeaderEntry(
-                                                        label = when (shelf.kind) {
-                                                            ShelfKind.PLAYLISTS -> stringResource(R.string.playlists)
-                                                            ShelfKind.ALBUMS -> stringResource(R.string.albums)
-                                                            ShelfKind.ARTISTS -> stringResource(R.string.artists)
-                                                            null -> ""
-                                                        },
-                                                        count = shelf.items.size,
-                                                        onClick = { navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                                    )
-                                                },
+                                                entries = rememberLibraryHeaderEntries(
+                                                    state = libraryState,
+                                                    playlistsLabel = stringResource(R.string.playlists),
+                                                    albumsLabel = stringResource(R.string.albums),
+                                                    artistsLabel = stringResource(R.string.artists),
+                                                    onOpenShelf = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                                ),
                                             )
                                         },
                                         replay = {
@@ -4423,18 +4419,13 @@ private fun BocchiApp(
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 header = {
                                     LibraryHeader(
-                                        entries = libraryHeaderShelves.map { shelf ->
-                                            LibraryHeaderEntry(
-                                                label = when (shelf.kind) {
-                                                    ShelfKind.PLAYLISTS -> stringResource(R.string.playlists)
-                                                    ShelfKind.ALBUMS -> stringResource(R.string.albums)
-                                                    ShelfKind.ARTISTS -> stringResource(R.string.artists)
-                                                    null -> ""
-                                                },
-                                                count = shelf.items.size,
-                                                onClick = { navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                            )
-                                        },
+                                        entries = rememberLibraryHeaderEntries(
+                                            state = libraryState,
+                                            playlistsLabel = stringResource(R.string.playlists),
+                                            albumsLabel = stringResource(R.string.albums),
+                                            artistsLabel = stringResource(R.string.artists),
+                                            onOpenShelf = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        ),
                                     )
                                 },
                                 replay = {
