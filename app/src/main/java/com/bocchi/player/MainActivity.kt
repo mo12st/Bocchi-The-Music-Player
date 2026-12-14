@@ -4183,30 +4183,14 @@ private fun BocchiApp(
                             // nothing gets the empty line and not a dashboard of
                             // zeros.
                             TAB_PROFILE -> ProfilePage(
-                                signedIn = signedIn,
-                                displayName = account?.name,
-                                memberSince = replay.memberSince,
-                                summary = replay.summary,
-                                loading = replay.loading,
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                onOpenReplay = { navigator.push(AppRoute.Replay) },
-                                onOpenHistory = { navigator.push(AppRoute.History) },
-                                onOpenAccount = { navigator.push(AppRoute.AccountScrobbling) },
-                                onOpenArtistAlbum = { entry ->
-                                    entry.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = entry.title,
-                                            subtitle = entry.subtitle.orEmpty(),
-                                            thumbnailUrl = entry.artworkUrl,
-                                        )
-                                    }
-                                },
+                                viewModel = viewModel,
+                                replay = replay,
                                 listState = profileListState,
                                 contentPadding = PaddingValues(
                                     top = listPadding.calculateTopPadding(),
                                     bottom = listPadding.calculateBottomPadding(),
                                 ),
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
                             )
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,

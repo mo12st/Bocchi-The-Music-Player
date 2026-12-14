@@ -1,5 +1,10 @@
 package com.bocchi.player.ui
 
+import com.bocchi.player.data.stats.RankedEntry
+import com.bocchi.player.ui.navigation.AppRoute
+import com.bocchi.player.ui.replay.ReplayState
+import com.bocchi.player.ui.MainViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -310,30 +315,36 @@ fun DiscoverPage(
 /** The Profile page: the listener's own numbers, and the way into the pages behind them. */
 @Composable
 fun ProfilePage(
-    signedIn: Boolean,
-    displayName: String?,
-    memberSince: String?,
-    summary: ReplaySummary?,
-    loading: Boolean,
-    onSignIn: () -> Unit,
-    onOpenReplay: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenAccount: () -> Unit,
-    onOpenArtistAlbum: (com.bocchi.player.data.stats.RankedEntry) -> Unit,
+    viewModel: MainViewModel,
+    replay: ReplayState,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onSignIn: () -> Unit,
 ) {
+    // What the page reads, read here rather than computed at the call site:
+    // every one of these used to be an expression inside BocchiApp.
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
     ProfileScreen(
         signedIn = signedIn,
-        displayName = displayName,
-        memberSince = memberSince,
-        summary = summary,
-        loading = loading,
+        displayName = account?.name,
+        memberSince = replay.memberSince,
+        summary = replay.summary,
+        loading = replay.loading,
         onSignIn = onSignIn,
-        onOpenReplay = onOpenReplay,
-        onOpenHistory = onOpenHistory,
-        onOpenAccount = onOpenAccount,
-        onOpenArtistAlbum = onOpenArtistAlbum,
+        onOpenReplay = { viewModel.navigator.push(AppRoute.Replay) },
+        onOpenHistory = { viewModel.navigator.push(AppRoute.History) },
+        onOpenAccount = { viewModel.navigator.push(AppRoute.AccountScrobbling) },
+        onOpenArtistAlbum = { entry ->
+            entry.browseId?.let { browseId ->
+                viewModel.openDetail(
+                    browseId = browseId,
+                    title = entry.title,
+                    subtitle = entry.subtitle.orEmpty(),
+                    thumbnailUrl = entry.artworkUrl,
+                )
+            }
+        },
         listState = listState,
         contentPadding = contentPadding,
     )
