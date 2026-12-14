@@ -2767,6 +2767,11 @@ private fun BocchiApp(
             )
         }
     }
+    // Radio's mixes, for Discover's first section. The same state Radio's own
+    // page draws, so the section and the page cannot disagree.
+    val mixesItems = remember(mixesState) {
+        (mixesState as? UiState.Success)?.data.orEmpty().map { it.item }
+    }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -3973,11 +3978,31 @@ private fun BocchiApp(
                                         contentPadding = PaddingValues(
                                             bottom = listPadding.calculateBottomPadding(),
                                         ),
-                                        header = {
-                                            MixesEntryCard(
-                                                onClick = { navigator.push(AppRoute.Mixes) },
-                                            )
+                                        // Radio is a section of this page now. The
+                                        // card is only the way in when there is
+                                        // nothing to put in the section, which is
+                                        // the signed-out case.
+                                        header = if (mixesItems.isEmpty()) {
+                                            {
+                                                MixesEntryCard(
+                                                    onClick = { navigator.push(AppRoute.Mixes) },
+                                                )
+                                            }
+                                        } else {
+                                            null
                                         },
+                                        mixes = mixesItems,
+                                        onMixClick = { mix ->
+                                            mix.browseId?.let { browseId ->
+                                                viewModel.openDetail(
+                                                    browseId = browseId,
+                                                    title = mix.title,
+                                                    subtitle = mix.subtitle,
+                                                    thumbnailUrl = mix.thumbnailUrl,
+                                                )
+                                            }
+                                        },
+                                        onMixesSeeAll = { navigator.push(AppRoute.Mixes) },
                                     )
                                 }
                             }

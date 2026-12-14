@@ -59,3 +59,12 @@ val LocalThickProgress = staticCompositionLocalOf { false }
  * ask for the row leaves Home exactly as it was.
  */
 val LocalStoriesRow = staticCompositionLocalOf { false }
+
+/**
+ * Whether a browse page leads with one full-width tile over its grid, the way an
+ * editorial page does, instead of going straight into equal cards.
+ *
+ * The same look decision as [LocalStoriesRow]: a look that lays pages out as a
+ * feed asks for both, and every other look gets the pages it already had.
+ */
+val LocalEditorialGrid = staticCompositionLocalOf { false }

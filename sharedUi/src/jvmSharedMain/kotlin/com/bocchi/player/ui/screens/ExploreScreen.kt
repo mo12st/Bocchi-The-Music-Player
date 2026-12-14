@@ -15,9 +15,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +52,7 @@ import com.bocchi.player.data.model.MoodGenre
 import com.bocchi.player.data.model.MoodGenreSection
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.UiState
+import com.bocchi.player.ui.theme.LocalEditorialGrid
 import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.PullToRefresh
@@ -74,6 +79,15 @@ fun ExploreScreen(
      * screen of its own for it. Null leaves the page exactly as it was.
      */
     header: (@Composable () -> Unit)? = null,
+    /**
+     * Radio's mixes, as this page's first section: the discovery that used to be
+     * a destination of its own. Empty draws no section at all, and the caller
+     * puts its own card in [header] instead.
+     */
+    mixes: List<ShelfItem> = emptyList(),
+    onMixClick: ((ShelfItem) -> Unit)? = null,
+    /** The section's Show all, which is Radio's own page. */
+    onMixesSeeAll: (() -> Unit)? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -109,6 +123,11 @@ fun ExploreScreen(
                 if (headerContent != null) {
                     item { headerContent() }
                 }
+                if (mixes.isNotEmpty() && onMixClick != null) {
+                    item(key = "mixes-section") {
+                        MixesSection(mixes = mixes, onMixClick = onMixClick, onSeeAll = onMixesSeeAll)
+                    }
+                }
                 when (state) {
                     UiState.Loading -> item { ExploreSkeletonRows(columns) }
                     is UiState.Error -> item {
@@ -117,13 +136,108 @@ fun ExploreScreen(
                     is UiState.Success -> {
                         // Moods and genres read as one grid; the server's
                         // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
+                        val all = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
+                        // A feed look opens the page with one full-width tile
+                        // over the grid, so the page has a shape rather than a
+                        // field of equal cards. Nothing else about the grid moves.
+                        val feature = all.firstOrNull().takeIf { LocalEditorialGrid.current }
+                        if (feature != null) {
+                            item(key = "feature") {
+                                MoodGenreCard(
+                                    item = feature,
+                                    onClick = { onCategoryClick(feature) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PAGE_GUTTER)
+                                        .padding(bottom = MOOD_SPACING),
+                                )
+                            }
+                        }
+                        val rows = (if (feature != null) all.drop(1) else all)
                             .chunked(columns)
                         items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
                             MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Radio, as a section of Discover.
+ *
+ * The mixes are the account's own, the same cards Radio's page draws, in a row
+ * that scrolls sideways: a section of the page rather than a door to another
+ * one. Show all opens that page for anyone who wants the whole list, and the
+ * section is absent when there is nothing to put in it.
+ */
+@Composable
+private fun MixesSection(
+    mixes: List<ShelfItem>,
+    onMixClick: (ShelfItem) -> Unit,
+    onSeeAll: (() -> Unit)?,
+) {
+    Column(Modifier.padding(bottom = MOOD_SPACING)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER)
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.radio),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (onSeeAll != null) {
+                Text(
+                    text = stringResource(Res.string.show_all),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSeeAll() }
+                        .padding(4.dp),
+                )
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
+        ) {
+            items(mixes.take(12)) { mix ->
+                Column(
+                    modifier = Modifier
+                        .width(MIX_TILE)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onMixClick(mix) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(MIX_TILE)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        AsyncImage(
+                            model = mix.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = mix.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -274,6 +388,9 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
+
+/** How big one mix tile in Discover's Radio section is. */
+private val MIX_TILE = 128.dp
 
 private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
 
