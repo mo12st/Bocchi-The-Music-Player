@@ -305,6 +305,7 @@ import com.bocchi.player.ui.rememberHomeStories
 import com.bocchi.player.ui.rememberMixItems
 import com.bocchi.player.ui.rememberLibraryHeaderEntries
 import com.bocchi.player.ui.HomePage
+import com.bocchi.player.ui.LibraryPage
 import com.bocchi.player.ui.components.LibraryHeaderEntry
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
@@ -4236,127 +4237,10 @@ private fun BocchiApp(
                             // Local picked, the Library tab is the device's own
                             // songs, artists and albums — sortable, and nothing
                             // here asks anyone to sign in.
-                            else -> if (homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) {
-                                // The phone's own files, read once for both modes
-                                // that show them: Local lists every song, Mixed
-                                // folds the same tags into its own page.
-                                var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-                                LaunchedEffect(mediaGranted) {
-                                    if (mediaGranted) {
-                                        localSongs = runCatching {
-                                            LocalMediaRepository.getLocalMusicEnriched(context)
-                                        }.getOrDefault(emptyList())
-                                    }
-                                }
-                                if (homeSource == HOME_SOURCE_MIXED) {
-                                    // Mixed is the one mode that merges, so this is
-                                    // the one Library page that holds all of them:
-                                    // the device's albums and artists, the Spotify
-                                    // account's playlists, and the account's own
-                                    // shelves underneath.
-                                    val mixedShelves = rememberMixedShelves(localSongs)
-                                    LibraryScreen(
-                                        signedIn = signedIn,
-                                        state = libraryState,
-                                        listState = libraryListState,
-                                        onShelfItemClick = onLibraryItemClick,
-                                        onShelfItemLongPress = onBrowseLongPress,
-                                        onNewPlaylist = { creatingPlaylist = true },
-                                        onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                        onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                        header = {
-                                            LibraryHeader(
-                                                entries = rememberLibraryHeaderEntries(
-                                                    state = libraryState,
-                                                    playlistsLabel = stringResource(R.string.playlists),
-                                                    albumsLabel = stringResource(R.string.albums),
-                                                    artistsLabel = stringResource(R.string.artists),
-                                                    onOpenShelf = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                                ),
-                                            )
-                                        },
-                                        replay = {
-                                            LibraryReplayEntry(
-                                                cards = replayCards,
-                                                loading = replay.loading,
-                                                holder = account?.name.orEmpty(),
-                                                memberSince = replay.memberSince,
-                                                onOpenReplay = { page ->
-                                                    replayLandingPage = page
-                                                    navigator.push(AppRoute.Replay)
-                                                },
-                                            )
-                                        },
-                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                        onRetry = viewModel::loadLibrary,
-                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-                                        pullState = libraryPull,
-                                        contentPadding = listPadding,
-                                        // The song list itself is a list, not a
-                                        // shelf, so it keeps the folder row the
-                                        // account library uses for the same job:
-                                        // one tap to every track on the device.
-                                        links = listOf(
-                                            LibraryLink(
-                                                item = ShelfItem(
-                                                    title = context.getString(R.string.local_music),
-                                                    subtitle = context.getString(R.string.audio_files_on_device),
-                                                    thumbnailUrl = null,
-                                                    videoId = null,
-                                                    browseId = "local:all",
-                                                ),
-                                                icon = Icons.Rounded.Folder,
-                                            ),
-                                        ),
-                                        deviceItems = emptyList(),
-                                        extraShelves = mixedShelves,
-                                        onExtraItemClick = onLibraryItemClick,
-                                        onExtraItemLongPress = onBrowseLongPress,
-                                        onExtraShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                    )
-                                } else {
-                                    val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
-                                    LocalLibraryScreen(
-                                        songs = localSongs,
-                                        sort = localSort,
-                                        onSortChange = AppSettings::setLocalMusicSort,
-                                        listState = rememberLazyListState(),
-                                        currentSong = player.song,
-                                        isPlaying = player.isPlaying,
-                                        onSongClick = { list, index ->
-                                            playFrom(
-                                                list,
-                                                index,
-                                                QueueSource(
-                                                    context.getString(R.string.local_music),
-                                                    PlaybackSourceType.BROWSE,
-                                                    "local:all",
-                                                ),
-                                            )
-                                        },
-                                        onSongLongPress = { openSongMenu(it) },
-                                        onOpenFolders = {
-                                            onLibraryItemClick(
-                                                ShelfItem(
-                                                    title = context.getString(R.string.local_music),
-                                                    subtitle = context.getString(R.string.audio_files_on_device),
-                                                    thumbnailUrl = null,
-                                                    videoId = null,
-                                                    browseId = "local:all",
-                                                ),
-                                            )
-                                        },
-                                        contentPadding = listPadding,
-                                        extraShelves = rememberDeviceShelves(localSongs),
-                                        onShelfItemClick = onLibraryItemClick,
-                                        onShelfItemLongPress = onBrowseLongPress,
-                                    )
-                                }
-                            } else if (homeSource == HOME_SOURCE_SPOTIFY) {
+                            else -> if (homeSource == HOME_SOURCE_SPOTIFY) {
                                 // Spotify's own library: Liked Songs and the
-                                // account's playlists, the same screen the
-                                // Spotify route opens.
+                                // account's playlists, the same screen the Spotify
+                                // route opens.
                                 SpotifyLibraryScreen(
                                     onOpenPlaylist = { playlist ->
                                         viewModel.openDetail(
@@ -4371,52 +4255,50 @@ private fun BocchiApp(
                                     onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                     contentPadding = listPadding,
                                 )
-                            } else LibraryScreen(
+                            } else LibraryPage(
+                                context = context,
+                                homeSource = homeSource,
+                                localSource = HOME_SOURCE_LOCAL,
+                                mixedSource = HOME_SOURCE_MIXED,
+                                mediaGranted = mediaGranted,
                                 signedIn = signedIn,
+                                holder = account?.name.orEmpty(),
                                 state = libraryState,
                                 listState = libraryListState,
                                 onShelfItemClick = onLibraryItemClick,
-                                // Every shelf here has a menu behind it now — the account's
-                                // own playlists get rename and delete on top of what a saved
-                                // album or a Liked Music card gets. Holding an artist still
-                                // does nothing; see [onBrowseLongPress].
                                 onShelfItemLongPress = onBrowseLongPress,
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                header = {
-                                    LibraryHeader(
-                                        entries = rememberLibraryHeaderEntries(
-                                            state = libraryState,
-                                            playlistsLabel = stringResource(R.string.playlists),
-                                            albumsLabel = stringResource(R.string.albums),
-                                            artistsLabel = stringResource(R.string.artists),
-                                            onOpenShelf = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                        ),
-                                    )
-                                },
-                                replay = {
-                                    LibraryReplayEntry(
-                                        cards = replayCards,
-                                        loading = replay.loading,
-                                        holder = account?.name.orEmpty(),
-                                        memberSince = replay.memberSince,
-                                        onOpenReplay = { page ->
-                                            replayLandingPage = page
-                                            navigator.push(AppRoute.Replay)
-                                        },
-                                    )
-                                },
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onRetry = viewModel::loadLibrary,
                                 refreshing = MainViewModel.Feed.LIBRARY in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                // YouTube Music mode shows YouTube Music only: downloads,
-                                // local files and Spotify each have their own section.
-                                links = emptyList(),
-                                deviceItems = emptyList(),
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                onPlayFrom = { list, index ->
+                                    playFrom(
+                                        list,
+                                        index,
+                                        QueueSource(
+                                            context.getString(R.string.local_music),
+                                            PlaybackSourceType.BROWSE,
+                                            "local:all",
+                                        ),
+                                    )
+                                },
+                                onSongLongPress = { openSongMenu(it) },
+                                localSort = AppSettings.localMusicSort.collectAsStateWithLifecycle().value,
+                                onLocalSortChange = AppSettings::setLocalMusicSort,
+                                replaySummary = replay.summary,
+                                replayLoading = replay.loading,
+                                replayMemberSince = replay.memberSince,
+                                onOpenReplay = { page ->
+                                    replayLandingPage = page
+                                    navigator.push(AppRoute.Replay)
+                                },
                             )
                         }
                     }

@@ -21,6 +21,17 @@ import com.bocchi.player.ui.components.BottomTab
 import com.bocchi.player.ui.components.MixesEntryCard
 import com.bocchi.player.ui.screens.ExploreScreen
 import com.bocchi.player.ui.screens.HomeScreen
+import com.bocchi.player.ui.screens.LibraryScreen
+import com.bocchi.player.ui.screens.LibraryLink
+import com.bocchi.player.ui.screens.LocalLibraryScreen
+import com.bocchi.player.ui.components.LibraryHeader
+import com.bocchi.player.ui.screens.LibraryReplayEntry
+import com.bocchi.player.ui.replay.cards
+import com.bocchi.player.ui.rememberDeviceShelves
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.bocchi.player.ui.screens.MixesScreen
 import com.bocchi.player.ui.screens.ProfileScreen
 import com.bocchi.player.ui.screens.ReplayYearBadge
@@ -356,3 +367,190 @@ fun rememberBottomBar(
         onTabSelected = { position -> onTabSelected(order.getOrElse(position) { selectedTab }) },
     )
 }
+
+/**
+ * The Library page, in all four shapes it has: the account's own shelves, Mixed
+ * (the device's albums and artists and the Spotify playlists over them), Local
+ * (the phone's files), and Spotify's own library.
+ *
+ * This is one function rather than four because the four share the header, the
+ * Replay row and the folders row, and because the point of the move is to get
+ * their lambdas out of BocchiApp, where they were compiled into a method that no
+ * longer fits. Nothing about the four pages changed: same arguments, same order,
+ * same callbacks.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryPage(
+    context: android.content.Context,
+    homeSource: String,
+    localSource: String,
+    mixedSource: String,
+    mediaGranted: Boolean,
+    signedIn: Boolean,
+    holder: String,
+    state: UiState<com.bocchi.player.data.model.LibraryPage>,
+    listState: LazyListState,
+    onShelfItemClick: (ShelfItem) -> Unit,
+    onShelfItemLongPress: (ShelfItem) -> Unit,
+    onNewPlaylist: () -> Unit,
+    onImportSpotifyPlaylist: () -> Unit,
+    onShowAll: (HomeShelf) -> Unit,
+    onSignIn: () -> Unit,
+    onRetry: () -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    pullState: PullToRefreshState,
+    contentPadding: PaddingValues,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    onPlayFrom: (List<Song>, Int) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+    localSort: com.bocchi.player.data.settings.LibrarySort,
+    onLocalSortChange: (com.bocchi.player.data.settings.LibrarySort) -> Unit,
+    replaySummary: ReplaySummary?,
+    replayLoading: Boolean,
+    replayMemberSince: String?,
+    onOpenReplay: (com.bocchi.player.ui.replay.ReplayStoryPage) -> Unit,
+) {
+    if (homeSource == localSource || homeSource == mixedSource) {
+        // The phone's own files, read once for both modes that show them: Local
+        // lists every song, Mixed folds the same tags into its own page.
+        var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+        LaunchedEffect(mediaGranted) {
+            if (mediaGranted) {
+                localSongs = runCatching {
+                    com.bocchi.player.data.LocalMediaRepository.getLocalMusicEnriched(context)
+                }.getOrDefault(emptyList())
+            }
+        }
+        if (homeSource == mixedSource) {
+            val mixedShelves = rememberMixedShelves(localSongs)
+            LibraryScreen(
+                signedIn = signedIn,
+                state = state,
+                listState = listState,
+                onShelfItemClick = onShelfItemClick,
+                onShelfItemLongPress = onShelfItemLongPress,
+                onNewPlaylist = onNewPlaylist,
+                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                onShowAll = onShowAll,
+                header = {
+                    LibraryHeader(
+                        entries = rememberLibraryHeaderEntries(
+                            state = state,
+                            playlistsLabel = stringResource(R.string.playlists),
+                            albumsLabel = stringResource(R.string.albums),
+                            artistsLabel = stringResource(R.string.artists),
+                            onOpenShelf = onShowAll,
+                        ),
+                    )
+                },
+                replay = {
+                    LibraryReplayEntry(
+                        cards = replaySummary?.takeUnless { it.isEmpty }?.cards(context).orEmpty(),
+                        loading = replayLoading,
+                        holder = holder,
+                        memberSince = replayMemberSince,
+                        onOpenReplay = onOpenReplay,
+                    )
+                },
+                onSignIn = onSignIn,
+                onRetry = onRetry,
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+                pullState = pullState,
+                contentPadding = contentPadding,
+                links = listOf(
+                    LibraryLink(
+                        item = ShelfItem(
+                            title = context.getString(R.string.local_music),
+                            subtitle = context.getString(R.string.audio_files_on_device),
+                            thumbnailUrl = null,
+                            videoId = null,
+                            browseId = "local:all",
+                        ),
+                        icon = androidx.compose.material.icons.Icons.Rounded.Folder,
+                    ),
+                ),
+                deviceItems = emptyList(),
+                extraShelves = mixedShelves,
+                onExtraItemClick = onShelfItemClick,
+                onExtraItemLongPress = onShelfItemLongPress,
+                onExtraShowAll = onShowAll,
+            )
+        } else {
+            LocalLibraryScreen(
+                songs = localSongs,
+                sort = localSort,
+                onSortChange = onLocalSortChange,
+                listState = rememberLazyListState(),
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+                onSongClick = { list, index -> onPlayFrom(list, index) },
+                onSongLongPress = { onSongLongPress(it) },
+                onOpenFolders = {
+                    onShelfItemClick(
+                        ShelfItem(
+                            title = context.getString(R.string.local_music),
+                            subtitle = context.getString(R.string.audio_files_on_device),
+                            thumbnailUrl = null,
+                            videoId = null,
+                            browseId = "local:all",
+                        ),
+                    )
+                },
+                contentPadding = contentPadding,
+                extraShelves = rememberDeviceShelves(localSongs),
+                onShelfItemClick = onShelfItemClick,
+                onShelfItemLongPress = onShelfItemLongPress,
+            )
+        }
+    } else {
+        LibraryScreen(
+            signedIn = signedIn,
+            state = state,
+            listState = listState,
+            onShelfItemClick = onShelfItemClick,
+            onShelfItemLongPress = onShelfItemLongPress,
+            onNewPlaylist = onNewPlaylist,
+            onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+            onShowAll = onShowAll,
+            header = {
+                LibraryHeader(
+                    entries = rememberLibraryHeaderEntries(
+                        state = state,
+                        playlistsLabel = stringResource(R.string.playlists),
+                        albumsLabel = stringResource(R.string.albums),
+                        artistsLabel = stringResource(R.string.artists),
+                        onOpenShelf = onShowAll,
+                    ),
+                )
+            },
+            replay = {
+                LibraryReplayEntry(
+                    cards = replaySummary?.takeUnless { it.isEmpty }?.cards(context).orEmpty(),
+                    loading = replayLoading,
+                    holder = holder,
+                    memberSince = replayMemberSince,
+                    onOpenReplay = onOpenReplay,
+                )
+            },
+            onSignIn = onSignIn,
+            onRetry = onRetry,
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            pullState = pullState,
+            contentPadding = contentPadding,
+            links = emptyList(),
+            deviceItems = emptyList(),
+        )
+    }
+}
+
+/** The Replay row's cards, from the same summary the Replay page and Profile draw. */
+private fun replayCards(
+    summary: ReplaySummary?,
+    context: android.content.Context,
+): List<com.bocchi.player.ui.replay.ReplayCard> =
+    summary?.takeUnless { it.isEmpty }?.let { com.bocchi.player.ui.replay.cards(it, context) }.orEmpty()
