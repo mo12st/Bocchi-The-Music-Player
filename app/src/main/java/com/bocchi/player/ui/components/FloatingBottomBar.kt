@@ -1,5 +1,7 @@
 package com.bocchi.player.ui.components
 
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -231,6 +233,12 @@ fun FloatingBottomBar(
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex)
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
 
+    // Measured, not computed: the indicator is placed where the tab it marks
+    // actually is, so it inherits the row's direction handling rather than
+    // guessing at it.
+    val tabStarts = remember(tabs.size) { FloatArray(tabs.size) { Float.NaN } }
+    val measuredStart = tabStarts.getOrNull(selectedIndex)?.takeIf { !it.isNaN() }
+
     val pillTargetPx = if (tabStepPx > 0f) {
         selectedIndex * tabStepPx + dragOffset
     } else 0f
@@ -242,7 +250,7 @@ fun FloatingBottomBar(
     val rtlSign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
 
     val animatedPillOffset by animateFloatAsState(
-        targetValue = pillTargetPx,
+        targetValue = measuredStart ?: pillTargetPx,
         animationSpec = glassSpec,
         label = "pillOffset",
     )
@@ -296,10 +304,13 @@ fun FloatingBottomBar(
                         // Never further than the row it belongs to: an indicator
                         // that can overshoot its own bar is drawn over the edge
                         // of the screen instead of over the tab it marks.
-                        translationX = animatedPillOffset.coerceIn(
-                            0f,
-                            (rowSize.width - tabWidthPx).coerceAtLeast(0f),
-                        ) * rtlSign
+                        // Measured positions are physical, so no sign applies to
+                        // them; only the arithmetic fallback is mirrored.
+                        translationX = if (measuredStart != null) {
+                            animatedPillOffset
+                        } else {
+                            animatedPillOffset * rtlSign
+                        }
                         // Around its own centre, so the indicator draws out
                         // both ways rather than growing a tail off one edge —
                         // a leading edge that ran ahead of the glyph it is
@@ -370,6 +381,7 @@ fun FloatingBottomBar(
             val adaptiveTint = if (useGlass) glassTint else null
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
+                    onMeasured = { x -> tabStarts[index] = x },
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
@@ -377,7 +389,13 @@ fun FloatingBottomBar(
                     unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f)
+                        .onGloballyPositioned { coords ->
+                            // Where this tab actually is, in the row's own
+                            // coordinates. Physical, so a right-to-left row
+                            // reports its own order and the indicator follows it.
+                            onMeasured(coords.positionInParent().x)
+                        },
                 )
             }
         }
@@ -387,6 +405,7 @@ fun FloatingBottomBar(
 @Composable
 private fun BottomBarItem(
     tab: BottomTab,
+    onMeasured: (Float) -> Unit,
     selected: Boolean,
     glassSpec: AnimationSpec<Float>,
     onClick: () -> Unit,

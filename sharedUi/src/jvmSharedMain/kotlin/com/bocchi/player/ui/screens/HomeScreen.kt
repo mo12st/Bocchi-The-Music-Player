@@ -1,4 +1,5 @@
 package com.bocchi.player.ui.screens
+import com.bocchi.player.ui.theme.ScreenRadii
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -516,8 +517,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(ScreenRadii.Artwork))
+                    .thumbnailBorder(RoundedCornerShape(ScreenRadii.Artwork))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -829,7 +830,7 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(ScreenRadii.Tile))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onClick(item) }
                 .padding(8.dp),
@@ -1584,7 +1585,7 @@ private fun ShortcutGrid(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(ScreenRadii.Artwork))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },
@@ -1692,7 +1693,7 @@ private fun StoriesRow(stories: List<ShelfItem>, onStoryClick: (ShelfItem) -> Un
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .width(STORIES_WIDTH)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(ScreenRadii.Card))
                     .clickable { onStoryClick(story) },
             ) {
                 Box(

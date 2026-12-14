@@ -1,5 +1,8 @@
 package com.bocchi.player.ui.theme
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -161,3 +164,7 @@ fun appTokens(): AppTokens {
     }
     return LocalAppTokens.current ?: fallback
 }
+/** The one section-header style, so a heading reads the same on every page. */
+val InstagramSectionHeader: TextStyle
+    @Composable get() = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+
