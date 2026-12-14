@@ -3031,13 +3031,17 @@ private fun BocchiApp(
     // A look that paints its own page gradient does it here, once, under
     // everything. Every other look finds null and draws the flat page colour it
     // has always drawn, so nothing about them moves.
+    //
+    // Top to bottom, his first stop at the top: a full-bleed page gradient runs
+    // down the page, and a horizontal one put a theme's bright end along the
+    // edge of the screen where it reads as a fault rather than as the theme.
     val pageGradient = LocalPageGradient.current
     Box(
         Modifier
             .fillMaxSize()
             .then(
                 if (pageGradient != null) {
-                    Modifier.background(Brush.horizontalGradient(pageGradient))
+                    Modifier.background(Brush.verticalGradient(pageGradient))
                 } else {
                     Modifier.background(MaterialTheme.colorScheme.background)
                 },
