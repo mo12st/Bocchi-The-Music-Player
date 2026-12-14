@@ -1,5 +1,6 @@
 package com.bocchi.player.ui.components
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,12 @@ fun InstagramTopBar(
     avatarUrl: String?,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * False where the bar's own trailing end already carries the account photo -
+     * the app's frosted top bar does - so the page does not end up with two
+     * avatars side by side.
+     */
+    showAvatar: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -53,7 +60,11 @@ fun InstagramTopBar(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Avatar(url = avatarUrl, onClick = onAvatarClick)
+        if (showAvatar) {
+            Avatar(url = avatarUrl, onClick = onAvatarClick)
+        } else {
+            Spacer(Modifier.size(0.dp))
+        }
     }
 }
 

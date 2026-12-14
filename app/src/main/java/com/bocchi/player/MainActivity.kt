@@ -1,5 +1,6 @@
 package com.bocchi.player
 
+import com.bocchi.player.ui.components.InstagramTopBar
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -4152,6 +4153,19 @@ private fun BocchiApp(
                                         },
                                     )
                                 },
+                            )
+                        }
+                    } else if (route == null && detail == null && selectedMoodGenre == null) {
+                        {
+                            // The wordmark, in the band the bar already reserves
+                            // for it. Instagram has no wordmark on Search - the
+                            // field takes that end - so Search keeps its field and
+                            // the other three carry the name.
+                            InstagramTopBar(
+                                wordmark = stringResource(R.string.app_name),
+                                avatarUrl = null,
+                                onAvatarClick = {},
+                                showAvatar = false,
                             )
                         }
                     } else null,
