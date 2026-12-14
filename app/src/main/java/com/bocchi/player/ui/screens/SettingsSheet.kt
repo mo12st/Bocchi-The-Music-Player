@@ -2513,7 +2513,21 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.NIGHT, AppTheme.EMBER, AppTheme.INSTAGRAM)
+private val SHIPPED_THEMES = listOf(
+    AppTheme.CLASSIC,
+    AppTheme.NIGHT,
+    AppTheme.EMBER,
+    AppTheme.INSTAGRAM,
+    // His eight, in the order design/bocchi-theme-tokens.md lists them.
+    AppTheme.CYBERPUNK,
+    AppTheme.MONOCHROME,
+    AppTheme.AURORA,
+    AppTheme.RETRO_ANALOG,
+    AppTheme.AMOLED_NEON,
+    AppTheme.DREAMY_PASTEL,
+    AppTheme.EDITORIAL,
+    AppTheme.LIQUID_GLASS,
+)
 
 /**
  * The lyric style picker: one card per style, in the same idiom as the look
@@ -2700,6 +2714,14 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.NIGHT -> R.string.app_theme_night
         AppTheme.EMBER -> R.string.app_theme_ember
         AppTheme.INSTAGRAM -> R.string.app_theme_instagram
+        AppTheme.CYBERPUNK -> R.string.app_theme_cyberpunk
+        AppTheme.MONOCHROME -> R.string.app_theme_monochrome
+        AppTheme.AURORA -> R.string.app_theme_aurora
+        AppTheme.RETRO_ANALOG -> R.string.app_theme_retro_analog
+        AppTheme.AMOLED_NEON -> R.string.app_theme_amoled_neon
+        AppTheme.DREAMY_PASTEL -> R.string.app_theme_dreamy_pastel
+        AppTheme.EDITORIAL -> R.string.app_theme_editorial
+        AppTheme.LIQUID_GLASS -> R.string.app_theme_liquid_glass
     },
 )
 

@@ -163,6 +163,20 @@ enum class AppTheme {
      * for both modes, so it follows the phone instead of pinning one.
      */
     INSTAGRAM,
+
+    /*
+     * The eight below are his, from design/BocchiTokens.kt: a full-bleed
+     * gradient and one accent each. Every colour they draw is his value, and
+     * nothing in this block was chosen by the app.
+     */
+    CYBERPUNK,
+    MONOCHROME,
+    AURORA,
+    RETRO_ANALOG,
+    AMOLED_NEON,
+    DREAMY_PASTEL,
+    EDITORIAL,
+    LIQUID_GLASS,
 }
 
 /**
@@ -179,6 +193,16 @@ val AppTheme.playerTheme: PlayerTheme
         AppTheme.NIGHT -> PlayerTheme.SIMPLE
         AppTheme.EMBER -> PlayerTheme.LEGACY
         AppTheme.INSTAGRAM -> PlayerTheme.DEFAULT
+        // His eight say nothing about the player's backdrop, so it stays the
+        // artwork's own. Anything else here would be a choice of mine.
+        AppTheme.CYBERPUNK,
+        AppTheme.MONOCHROME,
+        AppTheme.AURORA,
+        AppTheme.RETRO_ANALOG,
+        AppTheme.AMOLED_NEON,
+        AppTheme.DREAMY_PASTEL,
+        AppTheme.EDITORIAL,
+        AppTheme.LIQUID_GLASS -> PlayerTheme.DEFAULT
     }
 
 /**

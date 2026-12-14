@@ -1741,6 +1741,14 @@
     <string name="app_theme_night">ليلي</string>
     <string name="app_theme_ember">جمر</string>
     <string name="app_theme_instagram">إنستجرام</string>
+    <string name="app_theme_cyberpunk">سايبربانك</string>
+    <string name="app_theme_monochrome">مونوكروم</string>
+    <string name="app_theme_aurora">أورورا</string>
+    <string name="app_theme_retro_analog">ريترو أنالوج</string>
+    <string name="app_theme_amoled_neon">أموليد نيون</string>
+    <string name="app_theme_dreamy_pastel">باستيل حالم</string>
+    <string name="app_theme_editorial">إيديتوريال</string>
+    <string name="app_theme_liquid_glass">ليكويد جلاس</string>
     <string name="profile">الملف الشخصي</string>
     <string name="discover">اكتشف</string>
     <string name="listening_since">بتسمع من %1$s</string>

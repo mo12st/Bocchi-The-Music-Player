@@ -1714,6 +1714,14 @@
     <string name="app_theme_night">Night</string>
     <string name="app_theme_ember">Ember</string>
     <string name="app_theme_instagram">Instagram</string>
+    <string name="app_theme_cyberpunk">Cyberpunk</string>
+    <string name="app_theme_monochrome">Monochrome</string>
+    <string name="app_theme_aurora">Aurora</string>
+    <string name="app_theme_retro_analog">Retro Analog</string>
+    <string name="app_theme_amoled_neon">AMOLED Neon</string>
+    <string name="app_theme_dreamy_pastel">Dreamy Pastel</string>
+    <string name="app_theme_editorial">Editorial</string>
+    <string name="app_theme_liquid_glass">Liquid Glass</string>
     <string name="profile">Profile</string>
     <string name="discover">Discover</string>
     <string name="listening_since">Listening since %1$s</string>

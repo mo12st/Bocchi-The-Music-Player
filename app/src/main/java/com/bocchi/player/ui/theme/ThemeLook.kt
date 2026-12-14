@@ -9,6 +9,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.PlayerTheme
+import com.bocchi.player.design.BocchiPalette
+import com.bocchi.player.design.BocchiThemeId
+import com.bocchi.player.design.BocchiTokens
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
@@ -198,6 +201,68 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         shapes = InstagramShapes,
         tabLabels = false,
         storiesRow = true,
+    )
+
+    AppTheme.CYBERPUNK -> tokenLook(AppTheme.CYBERPUNK)
+    AppTheme.MONOCHROME -> tokenLook(AppTheme.MONOCHROME)
+    AppTheme.AURORA -> tokenLook(AppTheme.AURORA)
+    AppTheme.RETRO_ANALOG -> tokenLook(AppTheme.RETRO_ANALOG)
+    AppTheme.AMOLED_NEON -> tokenLook(AppTheme.AMOLED_NEON)
+    AppTheme.DREAMY_PASTEL -> tokenLook(AppTheme.DREAMY_PASTEL)
+    AppTheme.EDITORIAL -> tokenLook(AppTheme.EDITORIAL)
+    AppTheme.LIQUID_GLASS -> tokenLook(AppTheme.LIQUID_GLASS)
+}
+
+/**
+ * His palette for a look, or null for the app's own four.
+ *
+ * The eight come from design/BocchiTokens.kt, which he wrote. Every colour is
+ * his, including the divider, which is the app's [LookSurfaces.outline].
+ */
+fun AppTheme.bocchiPalette(): BocchiPalette? = when (this) {
+    AppTheme.CYBERPUNK -> BocchiTokens.palette(BocchiThemeId.Cyberpunk)
+    AppTheme.MONOCHROME -> BocchiTokens.palette(BocchiThemeId.Monochrome)
+    AppTheme.AURORA -> BocchiTokens.palette(BocchiThemeId.Aurora)
+    AppTheme.RETRO_ANALOG -> BocchiTokens.palette(BocchiThemeId.RetroAnalog)
+    AppTheme.AMOLED_NEON -> BocchiTokens.palette(BocchiThemeId.AmoledNeon)
+    AppTheme.DREAMY_PASTEL -> BocchiTokens.palette(BocchiThemeId.DreamyPastel)
+    AppTheme.EDITORIAL -> BocchiTokens.palette(BocchiThemeId.Editorial)
+    AppTheme.LIQUID_GLASS -> BocchiTokens.palette(BocchiThemeId.LiquidGlass)
+    else -> null
+}
+
+/**
+ * One of his looks, built from his palette and nothing else.
+ *
+ * Every slot the app has that his file fills is filled from it: the page, the
+ * card, the raised card, both text colours, the hairline, the accent, the
+ * gradient, the card radius, and the weight his type scale gives a title. The
+ * two light looks pin light and the six dark ones pin dark, which is his own
+ * isDark flag rather than a guess at which mode suits them.
+ */
+private fun tokenLook(theme: AppTheme): ThemeLook {
+    val palette = requireNotNull(theme.bocchiPalette()) { "no palette for $theme" }
+    val surfaces = LookSurfaces(
+        background = palette.background,
+        surface = palette.surface,
+        surfaceVariant = palette.surfaceElevated,
+        onBackground = palette.onBackground,
+        onSurface = palette.onBackground,
+        onSurfaceVariant = palette.onBackgroundSecondary,
+        outline = palette.divider,
+    )
+    val dark = palette.id.isDark
+    return ThemeLook(
+        theme = theme,
+        dark = dark,
+        lightSurfaces = surfaces.takeIf { !dark },
+        darkSurfaces = surfaces.takeIf { dark },
+        accent = palette.accent,
+        accentGradient = listOf(palette.gradientStart, palette.gradientEnd),
+        cardRadius = BocchiTokens.cardRadius,
+        sectionLabelCaps = true,
+        headingWeight = FontWeight.W700,
+        playerTheme = PlayerTheme.DEFAULT,
     )
 }
 

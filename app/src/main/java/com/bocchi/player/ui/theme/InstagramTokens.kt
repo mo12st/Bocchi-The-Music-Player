@@ -134,6 +134,32 @@ fun tokensFor(theme: AppTheme, scheme: ColorScheme, dark: Boolean): AppTokens = 
             progress = scheme.primary,
         )
     }
+    // His eight, from the same palette the look is built from, so a component
+    // written against the tokens draws his gradient and his accent rather than
+    // the scheme's.
+    AppTheme.CYBERPUNK,
+    AppTheme.MONOCHROME,
+    AppTheme.AURORA,
+    AppTheme.RETRO_ANALOG,
+    AppTheme.AMOLED_NEON,
+    AppTheme.DREAMY_PASTEL,
+    AppTheme.EDITORIAL,
+    AppTheme.LIQUID_GLASS -> {
+        val p = requireNotNull(theme.bocchiPalette())
+        AppTokens(
+            background = p.background,
+            surface = p.surface,
+            elevatedSurface = p.surfaceElevated,
+            primaryText = p.onBackground,
+            secondaryText = p.onBackgroundSecondary,
+            divider = p.divider,
+            accent = p.accent,
+            gradient = listOf(p.gradientStart, p.gradientEnd),
+            selected = p.accent,
+            disabled = p.onBackground.copy(alpha = 0.38f),
+            progress = p.accent,
+        )
+    }
     // Every other look draws what the colour theme and the scheme already say.
     // The gradient is the scheme's own three accents, so a component written
     // against the tokens looks at home under any of them.
