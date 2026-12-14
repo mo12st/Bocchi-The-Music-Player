@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import dev.chrisbanes.haze.HazeState
 import com.bocchi.player.ui.player.PlayerDock
-import com.bocchi.player.data.drive.DriveBackupAlerts
+import com.bocchi.player.ui.screens.DriveBackupAlerts
 
 /**
  * The state the screen owns, held by one object instead of by forty remembers
