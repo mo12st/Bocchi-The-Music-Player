@@ -958,9 +958,12 @@ private fun LazyListScope.recentSearches(
                 .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val heading = stringResource(Res.string.recent_searches)
             Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                text = heading,
+                // A heading, set the way every other heading in the app is
+                // set, rather than a page title borrowed from the type scale.
+                style = sectionHeaderTitleStyle(heading),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
@@ -1006,9 +1009,12 @@ private fun LazyListScope.recentAddonSearches(
                 .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val heading = stringResource(Res.string.recent_searches)
             Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                text = heading,
+                // A heading, set the way every other heading in the app is
+                // set, rather than a page title borrowed from the type scale.
+                style = sectionHeaderTitleStyle(heading),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )

@@ -196,31 +196,10 @@ private fun MixesSection(
     onSeeAll: (() -> Unit)?,
 ) {
     Column(Modifier.padding(bottom = MOOD_SPACING)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER)
-                .padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (onSeeAll != null) {
-                Text(
-                    text = stringResource(Res.string.show_all),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSeeAll() }
-                        .padding(4.dp),
-                )
-            }
-        }
+        // The same heading every other shelf on every tab draws, Show all
+        // included, so Discover's sections line up with Home's and Library's
+        // rather than being a size smaller.
+        SectionHeader(title = title, onShowAll = onSeeAll)
         LazyRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),

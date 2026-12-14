@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.TextUnit
@@ -410,7 +411,7 @@ private fun RecentShelf(
     isPlaying: Boolean,
 ) {
     Column(Modifier.padding(bottom = 24.dp)) {
-        RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
+        SectionHeader(title = shelf.title, subtitle = shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
             // One column fills the page. The grid width left a sliver of the
@@ -435,32 +436,6 @@ private fun RecentShelf(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RecentSectionHeader(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
-            .fillMaxWidth(),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -987,19 +962,40 @@ private const val MARK_TO_CAP = 0.727f
 private const val LOGO_ASPECT = 99.75f / 112.5f
 
 /**
- * Shared by the home feed, Explore and Library so headings line up across tabs.
+ * The one heading style, wherever a heading is drawn.
  *
- * [onShowAll] is only ever set on Library, whose rows stop at five cards
- * rather than running the shelf's whole length — see [LibraryGridShelf].
- * Home and Explore never pass it, so their heading is unchanged.
+ * A heading is not a card title, so it does not borrow one of the type scale's
+ * roles: it is set at 22sp, at the theme's heading weight and tracking, and it
+ * scales with [LocalHeadingScale], which is how a theme makes its headings its
+ * own without every call site knowing. Takes the text because the tracking has
+ * to go for Arabic, where it breaks the joins between letters and a heading
+ * that cannot be read is not a heading.
+ */
+@Composable
+internal fun sectionHeaderTitleStyle(text: String): TextStyle {
+    val headingScale = LocalHeadingScale.current
+    val headingWeight = LocalHeadingWeight.current
+    val tracking = LocalHeadingTracking.current
+    return MaterialTheme.typography.headlineSmall.copy(
+        fontSize = (22f * headingScale).sp,
+        fontWeight = headingWeight,
+        letterSpacing = if (usesArabicScript(text)) 0.sp else tracking.sp,
+    )
+}
+
+/**
+ * Shared by the home feed, Explore, Library and Search so headings line up
+ * across tabs. Search's "Recent searches" uses [sectionHeaderTitleStyle] on its
+ * own row instead, because its trailing control is Clear rather than Show all.
+ *
+ * [onShowAll] is set on Library, whose rows stop at five cards rather than
+ * running the shelf's whole length (see [LibraryGridShelf]), and on Explore's
+ * mixes section. Home never passes it.
  */
 @Composable
 fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
-    val headingScale = LocalHeadingScale.current
-    val headingWeight = LocalHeadingWeight.current
-    val tracking = LocalHeadingTracking.current
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
@@ -1009,17 +1005,7 @@ fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)?
         Column(Modifier.weight(1f)) {
             Text(
                 text = displayTitle,
-                // A shelf header has to read as a header, not as another card
-                // title: 22sp semibold, no tracking, the same scale in Arabic.
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = (22f * headingScale).sp,
-                    fontWeight = headingWeight,
-                    // A theme can open the heading up or tighten it, which is
-                    // half of what makes one look unlike another. Arabic drops
-                    // it: tracking breaks the joins between its letters, and a
-                    // heading that cannot be read is not a heading.
-                    letterSpacing = if (usesArabicScript(displayTitle)) 0.sp else tracking.sp,
-                ),
+                style = sectionHeaderTitleStyle(displayTitle),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
