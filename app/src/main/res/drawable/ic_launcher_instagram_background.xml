@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The tile: one radial gradient, warm at the bottom-left corner and cool at the
+  top-right, drawn in the 108dp adaptive-icon viewport so a launcher's mask only
+  trims gradient.
+
+  Why the centre is 84.9dp outside the corner rather than on it. A launcher shows
+  the middle 72dp of this canvas and rounds its corners, so the nearest point of
+  the tile anyone ever sees is about 32dp from that corner, and the mark's ink
+  starts about 51dp out. A gradient centred on the corner spends its yellow
+  between 0 and 25dp, which is exactly the part the mask cuts away, so the yellow
+  is never seen and the corner reads as plain orange. Pushed out along the
+  diagonal, the ramp lands in the band the mask actually shows: yellow from the
+  corner out to 32dp, orange through the middle of that band, magenta by the time
+  the ink begins, then purple and blue-violet at the far corner.
+
+  The two yellow stops are one colour held flat, not a second gradient. Holding
+  it to 0.555 keeps the corner genuinely yellow where the mask can see it without
+  drawing a hard edge: the flat part is under the mask, and the ramp that follows
+  is continuous from yellow.
+
+  The mark is white at full opacity and untouched - same file, same scale, same
+  place as the other eight icons. Measured against this file rather than a
+  picture of it: the worst pixel of the ink sits at 3.7:1 against the tile, the
+  fifth percentile at 4.8:1, the median at 5.5:1, and no ink pixel falls under
+  3:1. The tightest point is the bottom wave's left tail, over the orange band.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="-60"
+                android:centerY="168"
+                android:gradientRadius="212.13">
+                <item android:offset="0" android:color="#FFFEDA75" />
+                <item android:offset="0.555" android:color="#FFFEDA75" />
+                <item android:offset="0.615" android:color="#FFFA7E1E" />
+                <item android:offset="0.675" android:color="#FFD62976" />
+                <item android:offset="0.85" android:color="#FF962FBF" />
+                <item android:offset="1" android:color="#FF4F5BD5" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

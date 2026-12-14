@@ -19,4 +19,10 @@
     <color name="ic_launcher_christmas">#FF115133</color>
     <!-- The Nyan Cat icon's sky, so the icon and its settings preview share one colour. -->
     <color name="ic_launcher_nyan_sky">#FF014493</color>
+    <!-- The Instagram-style tile's own background is the gradient in
+         drawable/ic_launcher_instagram_background, which an adaptive icon draws
+         over anything behind it. This is the flat colour the settings preview
+         puts under it: the middle of that gradient, so a preview that cannot
+         resolve the alias still reads as the same icon rather than as a seam. -->
+    <color name="ic_launcher_instagram">#FFD62B7C</color>
 </resources>
