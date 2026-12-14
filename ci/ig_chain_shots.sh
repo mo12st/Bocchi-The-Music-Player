@@ -713,6 +713,18 @@ record home_liquid_glass
 
 prep INSTAGRAM yes en
 
+# ---- 52 and 53: a Library row's metadata line, both languages --------------
+# 0053 sets the row's title and its metadata line from his scale, so the pair is
+# photographed at the same scroll with the same track under both languages.
+
+prep INSTAGRAM yes en
+tap_until "Albums" "Library" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/52_library_metadata_dark_en.png "Line Timing" "a Library row: his title and the metadata line under it"
+record library_metadata_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_until "الألبومات" "المكتبة" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/53_library_metadata_dark_ar.png "Line Timing" "the same row in Arabic: his title and metadata line, and the section label without tracking"
+record library_metadata_dark_ar
+
 # ---- the record -----------------------------------------------------------
 
 adb logcat -d > shots/logcat.txt
