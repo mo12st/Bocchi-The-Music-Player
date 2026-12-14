@@ -541,12 +541,24 @@ fi
 # to tap it and shoot what opens.
 
 prep INSTAGRAM yes en
-tap_text "Switch account" && shot shots/27_avatar_tap_dark_en.png "Top artists" "the avatar on Home opens Profile"
+tap_text "Switch account" && shot shots/27_avatar_tap_dark_en.png "Account & integrations" "signed out: the avatar opens Settings, which is the signed-out branch of 0030"
 record avatar_tap_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_text "بدّل الحساب" && shot shots/28_avatar_tap_dark_ar.png "أكتر الفنانين" "the same in Arabic: the avatar at the leading end opens Profile"
+tap_text "بدّل الحساب" && shot shots/28_avatar_tap_dark_ar.png "الحساب والتكاملات" "the same in Arabic, signed out"
 record avatar_tap_dark_ar
+
+# The switcher row sits below the fold at the top of Profile and above it at the
+# end, so only a mid-scroll frame can show it at all.
+prep INSTAGRAM yes en
+tap_until "Top artists" 5 && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+  && shot shots/31_profile_switcher_dark_en.png "Switch account" "Profile after one scroll: the switcher row is on the page"
+record profile_switcher_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_until "أكتر الفنانين" 5 rtl && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+  && shot shots/32_profile_switcher_dark_ar.png "القنوات والبروفايلات على حسابك" "the same in Arabic: the switcher row and its Arabic subtitle"
+record profile_switcher_dark_ar
 
 # One swipe, then a frame: a fade that no longer lines up shows as a hard edge
 # across the top of the feed, which is invisible at rest.
