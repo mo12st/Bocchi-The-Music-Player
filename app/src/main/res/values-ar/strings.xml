@@ -1750,6 +1750,7 @@
     <string name="profile_replay_subtitle">أرقامك في الشهر والسنة وطول الوقت</string>
     <string name="profile_history_subtitle">كل اللي شغّلته</string>
     <string name="profile_account_subtitle">الحسابات والسكرابلنغ والمزامنة</string>
+    <string name="profile_switch_account_subtitle">القنوات والبروفايلات على حسابك</string>
     <string name="mixes_entry_subtitle">محطات وميكسات معمولة لك</string>
     <string name="plugin_progress">إضافة شريط التقدّم</string>
     <string name="plugin_progress_default">الشريط الافتراضي</string>
