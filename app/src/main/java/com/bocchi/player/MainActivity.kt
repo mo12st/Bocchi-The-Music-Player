@@ -4423,7 +4423,11 @@ private fun BocchiApp(
                                 // control.
                                 onClick = {
                                     if (signedIn) {
-                                        onTabSelected(TAB_PROFILE)
+                                        // The same work the tab handler does, which is declared
+                                        // further down this body; the avatar is the Profile tab.
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        selectedTab = TAB_PROFILE
                                     } else navigator.push(AppRoute.Settings)
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },

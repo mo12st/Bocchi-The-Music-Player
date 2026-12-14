@@ -394,7 +394,7 @@ fun FloatingBottomBar(
                             // Where this tab actually is, in the row's own
                             // coordinates. Physical, so a right-to-left row
                             // reports its own order and the indicator follows it.
-                            onMeasured(coords.positionInParent().x)
+                            tabStarts[index] = coords.positionInParent().x
                         },
                 )
             }
