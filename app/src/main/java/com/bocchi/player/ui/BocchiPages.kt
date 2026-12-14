@@ -1,20 +1,37 @@
 package com.bocchi.player.ui
 
-import com.bocchi.player.ui.screens.SearchScreen
-import com.bocchi.player.ui.components.BrowseItem
-import com.bocchi.player.ui.components.BrowseTarget
-import com.bocchi.player.data.model.EntityType
-import com.bocchi.player.data.model.SearchHistoryEntity
-import com.bocchi.player.playback.PlaybackSourceType
-import com.bocchi.player.playback.QueueSource
-import com.bocchi.player.playback.PlayerState
-import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.model.SearchSource
+import android.widget.Toast
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.bocchi.player.data.stats.RankedEntry
-import com.bocchi.player.ui.navigation.AppRoute
-import com.bocchi.player.ui.replay.ReplayState
-import com.bocchi.player.ui.MainViewModel
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bocchi.player.data.model.BrowseItem
+import com.bocchi.player.data.model.BrowseType
+import com.bocchi.player.data.model.EntityType
+import com.bocchi.player.data.model.PlaybackSourceType
+import com.bocchi.player.data.model.SearchHistoryEntity
+import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.sources.SourceRegistry
+import com.bocchi.player.data.spotify.SpotifyLibrary.SPOTIFY_PAGE_PREFIX
+import com.bocchi.player.data.stats.RankedEntry
+import com.bocchi.player.playback.PlayerState
+import com.bocchi.player.playback.QueueSource
+import com.bocchi.player.ui.MainViewModel
+import com.bocchi.player.ui.components.BrowseTarget
+import com.bocchi.player.ui.components.LibraryHeader
+import com.bocchi.player.ui.components.topBarHeight
+import com.bocchi.player.ui.navigation.AppRoute
+import com.bocchi.player.ui.rememberDeviceShelves
+import com.bocchi.player.ui.replay.ReplayState
+import com.bocchi.player.ui.replay.cards
+import com.bocchi.player.ui.screens.LibraryScreen
+import com.bocchi.player.ui.screens.LocalLibraryScreen
+import com.bocchi.player.ui.screens.SearchScreen
+import com.bocchi.player.ui.screens.SegmentedControl
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,17 +54,8 @@ import com.bocchi.player.ui.components.BottomTab
 import com.bocchi.player.ui.components.MixesEntryCard
 import com.bocchi.player.ui.screens.ExploreScreen
 import com.bocchi.player.ui.screens.HomeScreen
-import com.bocchi.player.ui.screens.LibraryScreen
 import com.bocchi.player.ui.screens.LibraryLink
-import com.bocchi.player.ui.screens.LocalLibraryScreen
-import com.bocchi.player.ui.components.LibraryHeader
 import com.bocchi.player.ui.screens.LibraryReplayEntry
-import com.bocchi.player.ui.replay.cards
-import com.bocchi.player.ui.rememberDeviceShelves
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import com.bocchi.player.ui.screens.MixesScreen
 import com.bocchi.player.ui.screens.ProfileScreen
 import com.bocchi.player.ui.screens.ReplayYearBadge
@@ -590,7 +598,7 @@ fun SearchPage(
     viewModel: MainViewModel,
     player: PlayerState,
     playRadio: (Song, QueueSource) -> Unit,
-    playFrom: (List<Song>, Int, QueueSource, Boolean, String?) -> Unit,
+    playFrom: (List<Song>, Int, QueueSource) -> Unit,
     play: (List<Song>, Int) -> Unit,
     openSongMenu: (Song) -> Unit,
     openBrowseMenu: (BrowseTarget) -> Unit,
@@ -602,6 +610,9 @@ fun SearchPage(
     searchLabel: String,
     playlistTarget: Song?,
     blockedAddonSong: Song?,
+    onBlockedSongClick: (Song) -> Unit,
+    onSearchSourceChange: (SearchSource) -> Unit,
+    listPadding: PaddingValues,
     downloadIdFor: (String?) -> String?,
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -793,7 +804,7 @@ fun SearchPage(
                                     val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
                                     !SourceRegistry.permitsForPlayback(configId, addonCeiling)
                                 },
-                                onBlockedSongClick = { song -> blockedAddonSong = song },
+                                onBlockedSongClick = onBlockedSongClick,
                                 addonHistory =viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
                                 onAddonHistoryClick = { term ->
                                     viewModel.onQueryChange(term)

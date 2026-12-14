@@ -3960,7 +3960,7 @@ private fun BocchiApp(
                                 viewModel = viewModel,
                                 player = player,
                                 playRadio = playRadio,
-                                playFrom = playFrom,
+                                playFrom = { s, i, q -> playFrom(s, i, q) },
                                 play = play,
                                 openSongMenu = openSongMenu,
                                 openBrowseMenu = openBrowseMenu,
@@ -3968,10 +3968,13 @@ private fun BocchiApp(
                                 onSongSwipe = onSongSwipe,
                                 searchListState = searchListState,
                                 searchFocusRequested = searchFocusRequested,
-                                onFocusHandled = onFocusHandled,
+                                onFocusHandled = { searchFocusRequested = false },
                                 searchLabel = searchLabel,
                                 playlistTarget = playlistTarget,
                                 blockedAddonSong = blockedAddonSong,
+                                onBlockedSongClick = { song -> blockedAddonSong = song },
+                                onSearchSourceChange = onSearchSourceChange,
+                                listPadding = listPadding,
                                 downloadIdFor = downloadIdFor,
                             )
                             // Profile: the listener's own page. Every number on it
