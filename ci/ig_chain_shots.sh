@@ -190,13 +190,18 @@ tap_bar() {  # $1 = index from the leading edge, $2 = rtl (blank for ltr)
 # again until the page it was aiming at is the page on screen.
 tap_until() {  # $1 = a string the page must contain, $2 = bar index, $3 = rtl
   local i
+  tap_bar "$2" ${3:-} || true
+  sleep 2
   for i in 1 2 3 4 5 6; do
-    tap_bar "$2" ${3:-} || true
+    if [ "$i" = "4" ]; then
+      tap_bar "$2" ${3:-} || true
+      sleep 2
+    fi
     if dump_ui /tmp/ui_until.xml && grep -qF "$1" /tmp/ui_until.xml; then
       sleep 1
       return 0
     fi
-    sleep 4
+    sleep 3
   done
   log "  GATE tap_until '$1' did not see the page in 6 taps; its shot will record a MISMATCH"
   return 1
@@ -575,6 +580,30 @@ record home_first_scroll
 prep INSTAGRAM yes en
 tap_until "Top artists" 5 && to_bottom 10; shot shots/30_profile_bottom_dark_en.png "@BOTTOM@" "Profile at its end: the four-row card is not pushed under the bar"
 record profile_bottom
+
+# ---- 35 to 37: Home's band at scroll, both languages, two depths -----------
+# A swipe and a frame, no gate: the two states 0037 is judged on.
+
+prep INSTAGRAM yes en
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
+sleep 3
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
+sleep 4
+shot shots/35_home_deep_scroll_dark_en.png "Bocchi Fixtures" "Home two screens in: does any lettering read through the band, and is the strip's lower edge invisible on the mesh"
+record home_deep_scroll_dark_en
+
+prep INSTAGRAM yes ar-EG
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 3)) 200
+sleep 3
+shot shots/36_home_first_scroll_dark_ar.png "كمّل اللي كنت بتسمعه" "Home one scroll in, Arabic: what reads through the band over the Replay pill"
+record home_first_scroll_dark_ar
+
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
+sleep 3
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
+sleep 4
+shot shots/37_home_deep_scroll_dark_ar.png "كمّل اللي كنت بتسمعه" "Home two screens in, Arabic: same question, right to left"
+record home_deep_scroll_dark_ar
 
 # ---- 33 and 34: the two heading positions 0032 changed ---------------------
 
