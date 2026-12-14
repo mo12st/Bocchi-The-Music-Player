@@ -297,6 +297,9 @@ import com.bocchi.player.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.bocchi.player.ui.components.FloatingBottomBar
 import com.bocchi.player.ui.components.GlassNavBar
 import com.bocchi.player.ui.components.MixesEntryCard
+import com.bocchi.player.ui.components.LibraryHeader
+import com.bocchi.player.ui.components.LibraryHeaderEntry
+import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.ui.icons.SfIcons
 import com.bocchi.player.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.bocchi.player.ui.components.FrostedTopBar
@@ -2767,6 +2770,14 @@ private fun BocchiApp(
             )
         }
     }
+    // The Library header's numbers: one per shelf that says what it holds. A
+    // shelf built by the service, or by anything that does not know, adds nothing,
+    // so no number here is a guess.
+    val libraryHeaderShelves = remember(libraryState) {
+        (libraryState as? UiState.Success)?.data?.shelves.orEmpty()
+            .filter { it.kind != null }
+            .distinctBy { it.kind }
+    }
     // Radio's mixes, for Discover's first section. The same state Radio's own
     // page draws, so the section and the page cannot disagree.
     val mixesItems = remember(mixesState) {
@@ -4316,6 +4327,22 @@ private fun BocchiApp(
                                         onNewPlaylist = { creatingPlaylist = true },
                                         onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                         onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        header = {
+                                            LibraryHeader(
+                                                entries = libraryHeaderShelves.map { shelf ->
+                                                    LibraryHeaderEntry(
+                                                        label = when (shelf.kind) {
+                                                            ShelfKind.PLAYLISTS -> stringResource(R.string.playlists)
+                                                            ShelfKind.ALBUMS -> stringResource(R.string.albums)
+                                                            ShelfKind.ARTISTS -> stringResource(R.string.artists)
+                                                            null -> ""
+                                                        },
+                                                        count = shelf.items.size,
+                                                        onClick = { navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                                    )
+                                                },
+                                            )
+                                        },
                                         replay = {
                                             LibraryReplayEntry(
                                                 cards = replayCards,
@@ -4425,6 +4452,22 @@ private fun BocchiApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                header = {
+                                    LibraryHeader(
+                                        entries = libraryHeaderShelves.map { shelf ->
+                                            LibraryHeaderEntry(
+                                                label = when (shelf.kind) {
+                                                    ShelfKind.PLAYLISTS -> stringResource(R.string.playlists)
+                                                    ShelfKind.ALBUMS -> stringResource(R.string.albums)
+                                                    ShelfKind.ARTISTS -> stringResource(R.string.artists)
+                                                    null -> ""
+                                                },
+                                                count = shelf.items.size,
+                                                onClick = { navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                            )
+                                        },
+                                    )
+                                },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,

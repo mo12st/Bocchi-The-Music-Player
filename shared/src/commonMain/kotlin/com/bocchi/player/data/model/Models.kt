@@ -545,6 +545,16 @@ data class AccountChannel(
     val key: String get() = pageId ?: dataSyncId ?: name
 }
 
+/**
+ * What a shelf holds, when the builder knows.
+ *
+ * Only the library's own shelves name it, because only those are built here from
+ * a list of one kind of thing. Home's shelves are whatever the service returned
+ * and stay null: a guessed kind would put a wrong number under a real heading,
+ * and the Library header would rather leave a count out than invent one.
+ */
+enum class ShelfKind { PLAYLISTS, ALBUMS, ARTISTS }
+
 data class HomeShelf(
     val title: String,
     val items: List<ShelfItem>,
@@ -553,6 +563,8 @@ data class HomeShelf(
     val moreBrowseId: String? = null,
     val moreParams: String? = null,
     val layout: ShelfLayout = ShelfLayout.CARDS,
+    /** What this shelf holds, where the builder knows; null everywhere it does not. */
+    val kind: ShelfKind? = null,
 )
 
 /** These shelves without their music videos, and without any shelf that leaves empty. */

@@ -67,6 +67,7 @@ import com.bocchi.player.data.model.PlaylistPrivacy
 import com.bocchi.player.data.model.SearchFilter
 import com.bocchi.player.data.model.SearchResult
 import com.bocchi.player.data.model.ShelfItem
+import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.data.model.ShelfLayout
 import com.bocchi.player.data.model.KeyedMix
 import com.bocchi.player.data.model.Song
@@ -1016,7 +1017,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // No shelf yet: this is the account's first playlist, so the feed
             // has never had one to send. Leads the page, as the feed orders it.
             existing == null ->
-                listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, items)) + page.shelves
+                listOf(
+                    HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, items, kind = ShelfKind.PLAYLISTS),
+                ) + page.shelves
             // Emptied by deleting the last playlist. Dropped rather than left as
             // a heading over nothing; the create tile is drawn either way.
             items.isEmpty() -> page.shelves.filterNot { it === existing }

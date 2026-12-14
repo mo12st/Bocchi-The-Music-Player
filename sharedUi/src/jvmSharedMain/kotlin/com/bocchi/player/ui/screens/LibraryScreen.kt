@@ -130,6 +130,11 @@ fun LibraryScreen(
     onExtraItemLongPress: (ShelfItem) -> Unit = {},
     /** A Mixed shelf's "Show all", which opens the same grid page an account shelf does. */
     onExtraShowAll: ((HomeShelf) -> Unit)? = null,
+    /**
+     * A strip above the Replay row: the page's own numbers and the way to each
+     * shelf, built by the app. Null draws nothing and leaves the page as it was.
+     */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -153,6 +158,10 @@ fun LibraryScreen(
                         modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                     )
                 }
+            }
+            val headerContent = header
+            if (headerContent != null) {
+                item(key = "header") { headerContent() }
             }
             item(key = "replay") { replay() }
             if (links.isNotEmpty()) {

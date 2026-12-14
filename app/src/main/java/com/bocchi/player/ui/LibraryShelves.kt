@@ -12,6 +12,7 @@ import com.bocchi.player.R
 import com.bocchi.player.data.LocalGroups
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.data.model.ShelfItem
+import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
@@ -65,7 +66,7 @@ object LibraryShelves {
                     browseId = LocalGroups.albumPageId(LOCAL_FOLDER, name),
                 )
             }
-        return HomeShelf(title = title, subtitle = subtitle, items = items)
+        return HomeShelf(title = title, subtitle = subtitle, items = items, kind = ShelfKind.ALBUMS)
     }
 
     /**
@@ -93,7 +94,7 @@ object LibraryShelves {
                     browseId = LocalGroups.artistPageId(LOCAL_FOLDER, name),
                 )
             }
-        return HomeShelf(title = title, subtitle = subtitle, items = items)
+        return HomeShelf(title = title, subtitle = subtitle, items = items, kind = ShelfKind.ARTISTS)
     }
 
     /**
@@ -112,7 +113,7 @@ object LibraryShelves {
                 browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
             )
         }
-        return HomeShelf(title = title, items = items)
+        return HomeShelf(title = title, items = items, kind = ShelfKind.PLAYLISTS)
     }
 
     /** The first cover in a group that actually has one, rather than the first track's null. */
