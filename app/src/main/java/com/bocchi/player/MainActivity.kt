@@ -3413,7 +3413,12 @@ private fun BocchiApp(
                                 onEditSignatureApi = { editingSignatureApi = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
-                                contentPadding = listPadding,
+                                contentPadding = PaddingValues(
+                                    top = listPadding.calculateTopPadding(),
+                                    // The icon picker sits at the foot of Settings, so this list needs the
+                                    // bar and the player cleared as well as the end of the rows.
+                                    bottom = listPadding.calculateBottomPadding() + 96.dp,
+                                ),
                             )
                         } else if (page != null) {
                             // Local Music, Downloads and the other device folders are

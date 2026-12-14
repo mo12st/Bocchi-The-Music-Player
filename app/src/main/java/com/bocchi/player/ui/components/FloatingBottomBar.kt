@@ -291,7 +291,13 @@ fun FloatingBottomBar(
                     .width(with(density) { tabWidthPx.toDp() })
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
-                        translationX = animatedPillOffset * rtlSign
+                        // Never further than the row it belongs to: an indicator
+                        // that can overshoot its own bar is drawn over the edge
+                        // of the screen instead of over the tab it marks.
+                        translationX = animatedPillOffset.coerceIn(
+                            0f,
+                            (rowSize.width - tabWidthPx).coerceAtLeast(0f),
+                        ) * rtlSign
                         // Around its own centre, so the indicator draws out
                         // both ways rather than growing a tail off one edge —
                         // a leading edge that ran ahead of the glyph it is
