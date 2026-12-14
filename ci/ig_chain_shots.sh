@@ -200,13 +200,17 @@ tap_until() {  # $1 = a string the page must contain, $2 = bar index, $3 = rtl
   return 1
 }
 
-scroll_until() {  # $1 = a string to bring on screen, $2 = swipes to spend
-  local i n=${2:-5}
+# On screen means on screen: a node inside the viewport with real bounds, clear of
+# the bar. Presence in the dump is not enough, because uiautomator lists nodes that
+# are below the fold with bounds [0,0][0,0].
+scroll_until() {  # $1 text, $2 swipes, $3 the bar's description
+  local i n=${2:-8}
   for i in $(seq 1 "$n"); do
-    if dump_ui /tmp/ui_scroll.xml && grep -qF "$1" /tmp/ui_scroll.xml; then
+    if dump_ui /tmp/ui_scroll.xml && grep -qF "$1" /tmp/ui_scroll.xml \
+       && above_bar /tmp/ui_scroll.xml "$1" "${3:-Home}"; then
       return 0
     fi
-    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 300
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 3)) 250
     sleep 3
   done
   return 1
@@ -515,7 +519,7 @@ record search_dark_ar
 # (Nyan Cat) being labelled in the dump is what proves all nine were composed.
 
 prep_screen INSTAGRAM yes en appearance
-scroll_until "Nyan Cat" 10 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar" "@BAR@" Home
+scroll_until "Nyan Cat" 14 Home && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles, clear of the bar" "@BAR@" Home
 record icon_picker_dark_en
 adb logcat -d > shots/logcat_picker_en.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
@@ -524,7 +528,7 @@ if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
 fi
 
 prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until "نيان كات" 10 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar" "@BAR@" الرئيسية
+scroll_until "نيان كات" 14 الرئيسية && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles, clear of the bar" "@BAR@" الرئيسية
 record icon_picker_dark_ar
 adb logcat -d > shots/logcat_picker_ar.txt 2>/dev/null || true
 if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
