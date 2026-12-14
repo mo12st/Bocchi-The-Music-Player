@@ -151,6 +151,26 @@ done
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
 sleep 10
 
+# ---- a listen, so the artist row and the profile numbers have something ----
+
+# The stories row and Profile are drawn from this device's own listening, so
+# the check plays a track first: an empty library would photograph the absence
+# of the feature and read as the feature being absent.
+prep INSTAGRAM yes en
+if dump_ui /tmp/ui_warm.xml && xy=$(python3 ci/card_xy.py "Word Timing" /tmp/ui_warm.xml); then
+  adb shell input tap $xy
+  sleep 12
+  if adb shell dumpsys media_session 2>/dev/null | grep -q "state=PLAYING\|state=3"; then
+    log "  warm-up: a track is playing"
+  else
+    log "  warm-up: NOTHING PLAYING after the tap"
+  fi
+else
+  log "  warm-up: could not find the track card"
+fi
+adb shell input keyevent 127 >/dev/null 2>&1
+sleep 2
+
 # ---- 1 to 3: the bar, five destinations, with and without labels ----------
 
 prep INSTAGRAM yes en
