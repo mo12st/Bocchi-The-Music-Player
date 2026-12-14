@@ -83,6 +83,7 @@ fun LocalLibraryScreen(
      * for a collection. Empty when the tags name nothing worth a shelf, which
      * is what a folder of loose files looks like.
      */
+    title: String = "",
     extraShelves: List<HomeShelf> = emptyList(),
     onShelfItemClick: (ShelfItem) -> Unit = {},
     onShelfItemLongPress: (ShelfItem) -> Unit = {},
@@ -103,11 +104,20 @@ fun LocalLibraryScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column {
+            if (title.isNotEmpty()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = pluralStringResource(R.plurals.song_count_plural, sorted.size, sorted.size),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            }
             Spacer(Modifier.weight(1f))
             // The count and the order, nothing else: the "Local Music" label
             // that used to sit here took the width the sort control needed, and
@@ -115,7 +125,10 @@ fun LocalLibraryScreen(
             // lines and ran into the header above it.
             var pickSort by remember { mutableStateOf(false) }
             Box {
-                TextButton(onClick = { pickSort = true }) {
+                TextButton(
+                    onClick = { pickSort = true },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                ) {
                     Icon(
                         Icons.Rounded.Sort,
                         contentDescription = null,

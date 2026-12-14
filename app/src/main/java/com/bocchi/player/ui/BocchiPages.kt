@@ -512,6 +512,7 @@ fun LibraryPage(
             )
         } else {
             LocalLibraryScreen(
+                title = stringResource(R.string.library),
                 songs = localSongs,
                 sort = localSort,
                 onSortChange = onLocalSortChange,

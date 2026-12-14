@@ -233,6 +233,12 @@ fun FloatingBottomBar(
         selectedIndex * tabStepPx + dragOffset
     } else 0f
 
+    // In a right-to-left row the tabs run the other way, so the indicator has to
+    // travel the other way with them: unmirrored it walks off the right edge for
+    // the first tab, which is Home.
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val rtlSign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
+
     val animatedPillOffset by animateFloatAsState(
         targetValue = pillTargetPx,
         animationSpec = glassSpec,
@@ -285,7 +291,7 @@ fun FloatingBottomBar(
                     .width(with(density) { tabWidthPx.toDp() })
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
-                        translationX = animatedPillOffset
+                        translationX = animatedPillOffset * rtlSign
                         // Around its own centre, so the indicator draws out
                         // both ways rather than growing a tail off one edge —
                         // a leading edge that ran ahead of the glyph it is
