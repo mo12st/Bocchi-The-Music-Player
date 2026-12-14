@@ -610,7 +610,7 @@ adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
 sleep 3
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 250
 sleep 4
-shot shots/37_home_deep_scroll_dark_ar.png "كمّل اللي كنت بتسمعه" "Home two screens in, Arabic: same question, right to left"
+shot shots/37_home_deep_scroll_dark_ar.png "Bocchi Fixtures" "Home two screens in, Arabic: same question, right to left"
 record home_deep_scroll_dark_ar
 
 # ---- 38 and 39: does the strip's hold cover the pill at a lower scroll ------
