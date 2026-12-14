@@ -6,6 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.PlayerTheme
@@ -95,10 +96,36 @@ class ThemeLook(
      * as the fallback behind anything that is not covered.
      */
     val backgroundGradient: List<Color>? = null,
+    /**
+     * The five sizes a look can set for itself, in roles the app already draws.
+     * Null is the app's own scale, which is what every look before his sets, so
+     * a look that says nothing here draws exactly what it drew before.
+     */
+    val typeScale: LookTypeScale? = null,
     /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
     val tabLabels: Boolean? = null,
     /** Whether Home leads with a row of circular artwork above its shelves. */
     val storiesRow: Boolean = false,
+)
+
+/**
+ * Five sizes a look can set, each landing on the role the app already uses for
+ * that job: [titleSize] on the page's big heading, [sectionLabelSize] on the
+ * small overline above a group, [bodySize] on running text, [captionSize] on a
+ * row's metadata line, and [cardLabelSize] on the smallest labels in the app.
+ *
+ * Only the values a look gives are used; line heights are the app's own, because
+ * a scale that changed them would change how tall every row is.
+ */
+class LookTypeScale(
+    val titleSize: TextUnit,
+    val titleWeight: FontWeight,
+    val sectionLabelSize: TextUnit,
+    val sectionLabelTracking: TextUnit,
+    val bodySize: TextUnit,
+    val captionSize: TextUnit,
+    val captionWeight: FontWeight,
+    val cardLabelSize: TextUnit,
 )
 
 /** The surfaces this look lays down in [dark], or null when it does not answer for that mode. */
@@ -271,6 +298,20 @@ private fun tokenLook(theme: AppTheme): ThemeLook {
         // His page gradient, which is what his themes are drawn as. Same two
         // stops as the accent gradient, because his file gives one gradient.
         backgroundGradient = listOf(palette.gradientStart, palette.gradientEnd),
+        // His type scale, read from his own file where it holds the value and
+        // from his spec table where it does not: the Kotlin carries the sizes
+        // and the title weight, the table carries the caption's 500 and the
+        // card label's 600.
+        typeScale = LookTypeScale(
+            titleSize = BocchiTokens.titleSize,
+            titleWeight = FontWeight(BocchiTokens.titleWeight),
+            sectionLabelSize = BocchiTokens.sectionLabelSize,
+            sectionLabelTracking = BocchiTokens.sectionLabelTracking,
+            bodySize = BocchiTokens.bodySize,
+            captionSize = BocchiTokens.captionSize,
+            captionWeight = FontWeight(500),
+            cardLabelSize = BocchiTokens.themeCardLabelSize,
+        ),
         cardRadius = BocchiTokens.cardRadius,
         sectionLabelCaps = true,
         headingWeight = FontWeight.W700,

@@ -189,6 +189,36 @@ private val LegacyTypography = Typography(
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private val ArabicTypography: Typography by lazy { BocchiTypography.withFamily(CairoFamily) }
 
+/**
+ * His five sizes laid over whichever scale the app is drawing with.
+ *
+ * Only the roles his scale names are touched, and only their size and weight:
+ * the line heights stay the app's, so no row gets taller or shorter because a
+ * look chose a smaller caption.
+ */
+private fun Typography.withLookScale(scale: LookTypeScale, arabic: Boolean): Typography = copy(
+    headlineLarge = headlineLarge.copy(
+        fontSize = scale.titleSize,
+        fontWeight = scale.titleWeight,
+        letterSpacing = 0.sp,
+    ),
+    labelMedium = labelMedium.copy(
+        fontSize = scale.sectionLabelSize,
+        // His labels carry 1.5sp of tracking, which is right for spaced capitals
+        // in Latin and wrong for Arabic: tracking separates the letters of a
+        // word from each other. The section headings already drop it for the
+        // same reason, so this does too.
+        letterSpacing = if (arabic) 0.sp else scale.sectionLabelTracking,
+    ),
+    bodyLarge = bodyLarge.copy(fontSize = scale.bodySize, letterSpacing = 0.sp),
+    bodyMedium = bodyMedium.copy(
+        fontSize = scale.captionSize,
+        fontWeight = scale.captionWeight,
+        letterSpacing = 0.sp,
+    ),
+    labelSmall = labelSmall.copy(fontSize = scale.cardLabelSize, letterSpacing = 0.sp),
+)
+
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
@@ -438,6 +468,9 @@ fun BocchiTheme(
     // One text scale over the whole app: the density keeps its pixel ratio and
     // only the font scale moves, so nothing but text changes size.
     val density = LocalDensity.current
+    // Only ever read by a look's type scale, to decide whether the tracking it
+    // asks for can be drawn: nothing else in the theme branches on language.
+    val arabicUi = LocalConfiguration.current.locales[0]?.language == "ar"
     val scaledDensity = remember(density, textScale) {
         Density(density.density, density.fontScale * textScale.scale)
     }
@@ -471,10 +504,15 @@ fun BocchiTheme(
             colorScheme = scheme,
             shapes = if (colorTheme == ColorTheme.IPOD) IpodShapes else look.shapes,
             // One typography for every locale: Cairo for Arabic and Latin alike,
-            // same sizes, weights and line heights. No branch on language.
-            typography = when (font) {
-                AppFont.DEFAULT -> ArabicTypography
-                AppFont.LEGACY -> LegacyTypography
+            // same sizes, weights and line heights. No branch on language - the
+            // one exception is his section-label tracking, which cannot be set
+            // on Arabic at all, and is dropped for it below.
+            typography = remember(font, look, arabicUi) {
+                val base = when (font) {
+                    AppFont.DEFAULT -> ArabicTypography
+                    AppFont.LEGACY -> LegacyTypography
+                }
+                look.typeScale?.let { base.withLookScale(it, arabic = arabicUi) } ?: base
             },
             content = content,
         )
