@@ -116,6 +116,15 @@ tap_bar() {  # $1 = index from the leading edge, $2 = rtl (blank for ltr)
   return 0
 }
 
+tap_text() {  # $1 = text or description (highest match on screen)
+  local xy
+  dump_ui /tmp/ui_tap.xml || return 1
+  xy=$(python3 ci/top_match.py /tmp/ui_tap.xml "$1") || return 1
+  adb shell input tap $xy
+  sleep 6
+  return 0
+}
+
 shot() {  # $1 file, $2 the line it must prove, $3 optional retry command
   local i
   for i in 1 2 3; do
@@ -247,6 +256,24 @@ tap_bar 5 && shot shots/15_small_profile_dark_en.png "three numbers not clipped,
 record small_profile
 adb shell wm size reset >/dev/null 2>&1
 adb shell wm density reset >/dev/null 2>&1
+
+# ---- 16 to 19: the Library header -----------------------------------------
+
+prep INSTAGRAM yes en
+tap_bar 4 && shot shots/16_library_dark_en.png "a row of tiles above Replay, a number with Playlists under it, then Albums, then Artists, then the shelves"
+record library_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_bar 4 rtl && shot shots/17_library_dark_ar.png "the same right to left, labels in Arabic"
+record library_dark_ar
+
+prep INSTAGRAM yes en
+tap_bar 4 && tap_text "Playlists" && shot shots/18_library_tap_dark_en.png "one tile opened its shelf's full grid"
+record library_tap_dark_en
+
+prep CLASSIC yes en
+tap_bar 4 && shot shots/19_library_classic_en.png "the same tiles in Classic's colours and corners"
+record library_classic_en
 
 # ---- the record -----------------------------------------------------------
 
