@@ -4073,16 +4073,21 @@ private fun BocchiApp(
                 val rootTab = route == null && detail == null && selectedMoodGenre == null
                 if (rootTab && (scrolled || selectedTab == TAB_SEARCH)) {
                     val band = topBarHeight()
-                    val run = 16.dp
+                    // Held opaque past the bar by more than the height of the
+                    // Replay pill that scrolls under it, so the pill's lower half
+                    // cannot be read through the run-out; the run-out is only
+                    // there to keep the strip's own edge off the page.
+                    val hold = band + 20.dp
+                    val run = 12.dp
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .height(band + run)
+                            .height(hold + run)
                             .background(
                                 Brush.verticalGradient(
                                     0f to chromePageColor,
-                                    (band / (band + run)) to chromePageColor,
+                                    (hold / (hold + run)) to chromePageColor,
                                     1f to chromePageColor.copy(alpha = 0f),
                                 ),
                             ),
