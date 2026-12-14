@@ -85,9 +85,63 @@ XML
   adb shell "cat /data/data/$P/shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q app_theme
 }
 
-set_locale() {  # $1 = ar-EG or en
-  adb shell "cmd locale set-app-locales $P --locales $1" >/dev/null 2>&1 \
-    || adb shell "settings put system system_locales $1" >/dev/null 2>&1 || true
+# The locale, on API 29, for real. `cmd locale set-app-locales` is an API 33
+# command and `settings put system system_locales` only lands after the framework
+# restarts, so the old version silently left the app in English and every Arabic
+# frame was an English screen with an Arabic name. This one sets the persisted
+# locale, restarts the framework, and stops the run if the device did not take it.
+set_locale() {  # $1 = ar-EG or en-US
+  local loc="$1" got
+  adb root >/dev/null 2>&1 || true
+  adb wait-for-device
+  got=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
+  if [ "$got" != "$loc" ]; then
+    log "  locale: '$got' -> '$loc', restarting the framework"
+    adb shell "setprop persist.sys.locale $loc" >/dev/null 2>&1 || true
+    adb shell "setprop ctl.restart zygote" >/dev/null 2>&1 || true
+    sleep 15
+    adb wait-for-device
+    sleep 15
+    got=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
+  fi
+  if [ "$got" != "$loc" ]; then
+    log "LOCALE FAILED $loc: the device reports '$got'. Stopping, because any frame shot now would be the wrong language under the right name."
+    adb logcat -d > shots/logcat.txt 2>/dev/null || true
+    exit 1
+  fi
+  return 0
+}
+
+# What the device says is not what the app draws. Arabic must actually be on the
+# screen, or the run stops here rather than photographing English.
+assert_language() {  # $1 = the locale prep asked for
+  local loc="$1" i
+  case "$loc" in
+    ar*)
+      for i in 1 2 3; do
+        if dump_ui /tmp/ui_lang.xml && has_arabic /tmp/ui_lang.xml; then
+          log "  language: Arabic on screen"
+          return 0
+        fi
+        sleep 5
+      done
+      log "LOCALE FAILED $loc: the app is still drawing English. Stopping, because a frame shot now would be an English screen under an Arabic name."
+      adb logcat -d > shots/logcat.txt 2>/dev/null || true
+      exit 1
+      ;;
+    *)
+      log "  language: English on screen"
+      return 0
+      ;;
+  esac
+}
+
+has_arabic() {  # $1 = a ui dump
+  python3 - "$1" <<'PYEOF'
+import re, sys
+text = open(sys.argv[1], encoding='utf-8', errors='ignore').read()
+sys.exit(0 if re.search('[\u0600-\u06FF]', text) else 1)
+PYEOF
 }
 
 set_night() {  # $1 = yes or no
@@ -96,7 +150,7 @@ set_night() {  # $1 = yes or no
 
 # One launch with a known look, mode and language.
 prep() {  # $1 look, $2 night yes/no, $3 locale
-  set_locale "$3"
+  set_locale "$3" || exit 1
   set_night "$2"
   if ! set_look "$1" SYSTEM; then
     log "  COULD NOT WRITE THE PREFERENCES for $1"
@@ -105,6 +159,22 @@ prep() {  # $1 look, $2 night yes/no, $3 locale
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   wait_for_app || true
   sleep 9
+  assert_language "$3"
+}
+
+# The same, on a named page. The app reads `bocchi_screen` from its launch
+# intent, so the settings pages are reached without tapping through anything.
+prep_screen() {  # $1 look, $2 night yes/no, $3 locale, $4 page name
+  set_locale "$3" || exit 1
+  set_night "$2"
+  if ! set_look "$1" SYSTEM; then
+    log "  COULD NOT WRITE THE PREFERENCES for $1"
+    return 1
+  fi
+  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen "$4" >/dev/null 2>&1
+  wait_for_app || true
+  sleep 9
+  assert_language "$3"
 }
 
 tap_bar() {  # $1 = index from the leading edge, $2 = rtl (blank for ltr)
@@ -116,6 +186,32 @@ tap_bar() {  # $1 = index from the leading edge, $2 = rtl (blank for ltr)
   return 0
 }
 
+# A tab tap that is allowed to land before the app has settled, so it tries
+# again until the page it was aiming at is the page on screen.
+tap_until() {  # $1 = a string the page must contain, $2 = bar index, $3 = rtl
+  local i
+  for i in 1 2 3; do
+    tap_bar "$2" ${3:-} || true
+    if dump_ui /tmp/ui_until.xml && grep -qF "$1" /tmp/ui_until.xml; then
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+
+scroll_until() {  # $1 = a string to bring on screen, $2 = swipes to spend
+  local i n=${2:-5}
+  for i in $(seq 1 "$n"); do
+    if dump_ui /tmp/ui_scroll.xml && grep -qF "$1" /tmp/ui_scroll.xml; then
+      return 0
+    fi
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 300
+    sleep 3
+  done
+  return 1
+}
+
 tap_text() {  # $1 = text or description (highest match on screen)
   local xy
   dump_ui /tmp/ui_tap.xml || return 1
@@ -125,18 +221,29 @@ tap_text() {  # $1 = text or description (highest match on screen)
   return 0
 }
 
-shot() {  # $1 file, $2 the line it must prove, $3 optional retry command
+# A frame is written only when the screen proves it is the screen it was asked
+# for: the UI dump must contain the string named here. Otherwise nothing is
+# written and the log says MISMATCH, so no file can carry a caption its pixels
+# do not earn. @ARABIC@ means "any Arabic text at all is on this screen".
+shot() {  # $1 file, $2 a string that must be on screen, $3 the caption
   local i
   for i in 1 2 3; do
-    if [ -z "${3:-}" ] || eval "$3"; then
-      adb exec-out screencap -p > "$1"
-      log "  $(basename "$1"): $2"
-      return 0
+    if dump_ui /tmp/ui_shot.xml; then
+      if [ "$2" = "@ARABIC@" ]; then
+        if has_arabic /tmp/ui_shot.xml; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): Arabic on screen -- $3"
+          return 0
+        fi
+      elif grep -qF "$2" /tmp/ui_shot.xml; then
+        adb exec-out screencap -p > "$1"
+        log "  $(basename "$1"): proved '$2' -- $3"
+        return 0
+      fi
     fi
     sleep 4
   done
-  adb exec-out screencap -p > "$1"
-  log "  $(basename "$1"): TAKEN WITHOUT PROVING [$2]"
+  log "  MISMATCH $(basename "$1"): '$2' was not on screen, so no frame was written. $3"
   return 1
 }
 
@@ -183,29 +290,29 @@ sleep 2
 # ---- 1 to 3: the bar, five destinations, with and without labels ----------
 
 prep INSTAGRAM yes en
-shot shots/01_bar_dark_en.png "five glyphs, Home selected, no labels"
+shot shots/01_bar_dark_en.png "Continue listening" "five glyphs, Home selected, no labels"
 record bar_dark_en
 
 prep INSTAGRAM yes ar-EG
-shot shots/02_bar_dark_ar.png "five glyphs mirrored, Profile left, Home right, no labels"
+shot shots/02_bar_dark_ar.png "@ARABIC@" "five glyphs mirrored, Profile left, Home right, no labels"
 record bar_dark_ar
 
 prep CLASSIC yes en
-shot shots/03_bar_classic_en.png "the same five destinations with labels back under the glyphs"
+shot shots/03_bar_classic_en.png "Bocchi Fixtures" "the same five destinations with labels back under the glyphs"
 record bar_classic_en
 
 # ---- 4 to 8: the stories row ----------------------------------------------
 
 prep INSTAGRAM yes en
-shot shots/04_home_stories_dark_en.png "circular artist artwork with names above the shelves"
+shot shots/04_home_stories_dark_en.png "Continue listening" "circular artist artwork with names above the shelves"
 record home_stories_dark_en
 
 prep INSTAGRAM no en
-shot shots/05_home_stories_light_en.png "the same row on a white page"
+shot shots/05_home_stories_light_en.png "Continue listening" "the same row on a white page"
 record home_stories_light_en
 
 prep INSTAGRAM yes ar-EG
-shot shots/06_home_stories_dark_ar.png "the row running right to left, names readable"
+shot shots/06_home_stories_dark_ar.png "@ARABIC@" "the row running right to left, names readable"
 record home_stories_dark_ar
 
 # One circle tapped: the artist page for whoever is at the leading edge.
@@ -213,46 +320,46 @@ prep INSTAGRAM yes en
 if dump_ui /tmp/ui_story.xml; then
   xy=$(python3 ci/top_match.py /tmp/ui_story.xml "Bocchi Fixtures") && adb shell input tap $xy && sleep 8
 fi
-shot shots/07_home_stories_tap_dark_en.png "the artist page the circle opened"
+shot shots/07_home_stories_tap_dark_en.png "Bocchi Fixtures" "the artist page the circle opened"
 record stories_tap
 
 prep CLASSIC yes en
-shot shots/08_home_classic_en.png "no circular row at all, labels on the bar"
+shot shots/08_home_classic_en.png "Bocchi Fixtures" "no circular row at all, labels on the bar"
 record home_classic_en
 
 # ---- 9 to 11 and the signed-out state: Discover ---------------------------
 
 prep INSTAGRAM yes en
-tap_bar 3 && shot shots/09_discover_dark_en.png "Radio section with mix tiles and Show all, a full-width tile, then the grid"
+tap_until "Explore" 3 && shot shots/09_discover_dark_en.png "Explore" "Radio section with mix tiles and Show all, a full-width tile, then the grid"
 record discover_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_bar 3 rtl && shot shots/10_discover_dark_ar.png "the same, right to left, Show all at the left end of the header"
+tap_until "استكشف" 3 rtl && shot shots/10_discover_dark_ar.png "استكشف" "the same, right to left, Show all at the left end of the header"
 record discover_dark_ar
 
 prep CLASSIC yes en
-tap_bar 3 && shot shots/11_discover_classic_en.png "Radio section present, no full-width tile, the grid starts straight after"
+tap_until "Radio" 3 && shot shots/11_discover_classic_en.png "Radio" "Radio section present, no full-width tile, the grid starts straight after"
 record discover_classic_en
 
 # ---- 12 to 15: Profile ----------------------------------------------------
 
 prep INSTAGRAM yes en
-tap_bar 5 && shot shots/12_profile_dark_en.png "ring avatar, display name, three numbers, top artists, top albums, Replay History Account"
+tap_until "Top artists" 5 && shot shots/12_profile_dark_en.png "Top artists" "ring avatar, display name, three numbers, top artists, top albums, Replay History Account"
 record profile_dark_en
 
 prep INSTAGRAM no en
-tap_bar 5 && shot shots/13_profile_light_en.png "the same on a white page"
+tap_until "Top artists" 5 && shot shots/13_profile_light_en.png "Top artists" "the same on a white page"
 record profile_light_en
 
 prep INSTAGRAM yes ar-EG
-tap_bar 5 rtl && shot shots/14_profile_dark_ar.png "mirrored, row arrows on the left of each row"
+tap_until "أكتر الفنانين" 5 rtl && shot shots/14_profile_dark_ar.png "أكتر الفنانين" "mirrored, row arrows on the left of each row"
 record profile_dark_ar
 
 adb shell wm size 720x1280 >/dev/null 2>&1
 adb shell wm density 320 >/dev/null 2>&1
 sleep 3
 prep INSTAGRAM yes en
-tap_bar 5 && shot shots/15_small_profile_dark_en.png "three numbers not clipped, album grid still three across"
+tap_until "Top artists" 5 && shot shots/15_small_profile_dark_en.png "Top artists" "three numbers not clipped, album grid still three across"
 record small_profile
 adb shell wm size reset >/dev/null 2>&1
 adb shell wm density reset >/dev/null 2>&1
@@ -260,20 +367,51 @@ adb shell wm density reset >/dev/null 2>&1
 # ---- 16 to 19: the Library header -----------------------------------------
 
 prep INSTAGRAM yes en
-tap_bar 4 && shot shots/16_library_dark_en.png "a row of tiles above Replay, a number with Playlists under it, then Albums, then Artists, then the shelves"
+tap_until "Albums" 4 && shot shots/16_library_dark_en.png "Albums" "a row of tiles above Replay, a number with Playlists under it, then Albums, then Artists, then the shelves"
 record library_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_bar 4 rtl && shot shots/17_library_dark_ar.png "the same right to left, labels in Arabic"
+tap_until "الألبومات" 4 rtl && shot shots/17_library_dark_ar.png "الألبومات" "the same right to left, labels in Arabic"
 record library_dark_ar
 
 prep INSTAGRAM yes en
-tap_bar 4 && tap_text "Playlists" && shot shots/18_library_tap_dark_en.png "one tile opened its shelf's full grid"
+tap_bar 4 && tap_text "Playlists" && shot shots/18_library_tap_dark_en.png "Albums" "one tile opened its shelf's full grid"
 record library_tap_dark_en
 
 prep CLASSIC yes en
-tap_bar 4 && shot shots/19_library_classic_en.png "the same tiles in Classic's colours and corners"
+tap_until "Bocchi Fixtures" 4 && shot shots/19_library_classic_en.png "Bocchi Fixtures" "the same tiles in Classic's colours and corners"
 record library_classic_en
+
+# ---- 20 and 21: Search ----------------------------------------------------
+
+prep INSTAGRAM yes en
+tap_until "Your device" 2 && shot shots/20_search_dark_en.png "Your device" "the Search page, its sources and its field"
+record search_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_until "فنانين، أغاني، كلمات وأكتر" 2 rtl && shot shots/21_search_dark_ar.png "فنانين، أغاني، كلمات وأكتر" "the same right to left, the hint in Arabic"
+record search_dark_ar
+
+# ---- 22 and 23: the icon picker, nine tiles -------------------------------
+# The v1.0.25 crash came from composing a newly added icon row, so this is a
+# launch of the page by name, not a scroll through Settings. The ninth tile
+# (Nyan Cat) being labelled in the dump is what proves all nine were composed.
+
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Nyan Cat" 6 && shot shots/22_icon_picker_dark_en.png "Nyan Cat" "Settings > Appearance: the icon row and its nine tiles"
+adb logcat -d > shots/logcat_picker_en.txt 2>/dev/null || true
+if grep -q 'FATAL EXCEPTION' shots/logcat_picker_en.txt; then
+  log "  PICKER CRASHED (en):"
+  grep -A14 'FATAL EXCEPTION' shots/logcat_picker_en.txt | head -34 | tee -a "$OUT"
+fi
+
+prep_screen INSTAGRAM yes ar-EG appearance
+scroll_until "نيان كات" 6 && shot shots/23_icon_picker_dark_ar.png "نيان كات" "the same right to left, nine tiles"
+adb logcat -d > shots/logcat_picker_ar.txt 2>/dev/null || true
+if grep -q 'FATAL EXCEPTION' shots/logcat_picker_ar.txt; then
+  log "  PICKER CRASHED (ar):"
+  grep -A14 'FATAL EXCEPTION' shots/logcat_picker_ar.txt | head -34 | tee -a "$OUT"
+fi
 
 # ---- the record -----------------------------------------------------------
 
