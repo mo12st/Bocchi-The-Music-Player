@@ -249,6 +249,11 @@ fun FloatingBottomBar(
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
     val rtlSign = if (isRtl) -1f else 1f
+    // A drag delta is physical too: in a right-to-left row a rightward drag
+    // walks the index back rather than forward. Read through a holder for the
+    // same reason as the step below, since the drag coroutine outlives
+    // recomposition.
+    val currentRtlSign by rememberUpdatedState(rtlSign)
 
     // A fixed-size child of a Box is placed at the box's start edge, and in a
     // right-to-left layout that edge is the right one. The measured positions
@@ -354,7 +359,7 @@ fun FloatingBottomBar(
                         onDragEnd = {
                             val step = currentTabStepPx
                             if (step > 0f) {
-                                val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                val absoluteIndexFloat = (dragStartIndex + totalDrag * currentRtlSign / step)
                                     .coerceIn(0f, currentLastIndex.toFloat())
                                 val newIndex = absoluteIndexFloat.roundToInt()
                                 if (newIndex != currentSelectedIndex) {
@@ -367,7 +372,7 @@ fun FloatingBottomBar(
                             val step = currentTabStepPx
                             if (step <= 0f) return@detectHorizontalDragGestures
                             totalDrag += delta
-                            val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                            val absoluteIndexFloat = (dragStartIndex + totalDrag * currentRtlSign / step)
                                 .coerceIn(0f, currentLastIndex.toFloat())
                             dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
 
