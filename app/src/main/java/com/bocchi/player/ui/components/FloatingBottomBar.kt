@@ -69,6 +69,8 @@ import kotlin.math.roundToInt
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
+    /** Drawn for the tab that is open; the outline [icon] is for the rest. */
+    val selectedIcon: ImageVector = icon,
 )
 
 /**
@@ -432,7 +434,7 @@ private fun BottomBarItem(
             .padding(vertical = TAB_VERTICAL_PADDING),
     ) {
         Icon(
-            imageVector = tab.icon,
+            imageVector = if (selected) tab.selectedIcon else tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier

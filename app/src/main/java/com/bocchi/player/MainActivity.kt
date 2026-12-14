@@ -1424,12 +1424,12 @@ private fun BocchiApp(
         homeLabel, discoverLabel, radioLabel, libraryLabel, searchLabel, profileLabel,
     ) {
         listOf(
-            BottomTab(homeLabel, BocchiIcons.Home),             // TAB_HOME
-            BottomTab(discoverLabel, BocchiIcons.TabExplore),   // TAB_EXPLORE
-            BottomTab(radioLabel, BocchiIcons.TabRadio),        // TAB_RADIO, a page off Discover now
-            BottomTab(libraryLabel, BocchiIcons.TabLibrary),    // TAB_LIBRARY
-            BottomTab(searchLabel, BocchiIcons.TabSearch),      // TAB_SEARCH
-            BottomTab(profileLabel, SfIcons.Person),            // TAB_PROFILE
+            BottomTab(homeLabel, BocchiIcons.TabHomeOutline, BocchiIcons.TabHomeFilled),     // TAB_HOME
+            BottomTab(discoverLabel, BocchiIcons.TabCompassOutline, BocchiIcons.TabCompassFilled), // TAB_EXPLORE
+            BottomTab(radioLabel, BocchiIcons.TabRadio),                            // TAB_RADIO, a page off Discover now
+            BottomTab(libraryLabel, BocchiIcons.TabLibraryOutline, BocchiIcons.TabLibraryFilled), // TAB_LIBRARY
+            BottomTab(searchLabel, BocchiIcons.TabSearch),                          // TAB_SEARCH
+            BottomTab(profileLabel, BocchiIcons.TabPersonOutline, BocchiIcons.TabPersonFilled),   // TAB_PROFILE
         )
     }
     // The bar's own order, which is the list he wrote: Home, Search, Discover,

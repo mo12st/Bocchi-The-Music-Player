@@ -889,4 +889,160 @@ object BocchiIcons {
     private const val AIRPLAY_INSET = AIRPLAY_TRIANGLE_STROKE / 2f
     private const val AIRPLAY_WIDTH = 25.9668f + AIRPLAY_INSET * 2f
     private const val AIRPLAY_HEIGHT = 25.6348f + AIRPLAY_INSET * 2f
+    // ---- The tab bar's five, in Instagram's icon language -------------------
+    //
+    // Each tab has two glyphs: an outline for the tabs at rest and a solid one
+    // for the tab that is open. The stroke is the family's own 1.8, so the five
+    // read as one set, and the outlines are drawn to the same 24dp optical box
+    // as the solids they pair with. Nothing here is directional, so all five
+    // mirror correctly in a right-to-left layout without a second drawing.
+
+    private fun outlineGlyph(name: String, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke,
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                pathBuilder = block,
+            )
+        }.build()
+
+    /** Home: a house, outline at rest. */
+    val TabHomeOutline: ImageVector by lazy {
+        outlineGlyph("bc_tab_home_outline") {
+            moveTo(4.6f, 10.4f)
+            lineTo(12f, 4.2f)
+            lineTo(19.4f, 10.4f)
+            lineTo(19.4f, 19.4f)
+            lineTo(14.6f, 19.4f)
+            lineTo(14.6f, 14.2f)
+            lineTo(9.4f, 14.2f)
+            lineTo(9.4f, 19.4f)
+            lineTo(4.6f, 19.4f)
+            close()
+        }
+    }
+
+    /** Home, solid, for the open tab. */
+    val TabHomeFilled: ImageVector by lazy {
+        solidGlyph("bc_tab_home_filled") {
+            moveTo(4.6f, 10.4f)
+            lineTo(12f, 4.2f)
+            lineTo(19.4f, 10.4f)
+            lineTo(19.4f, 19.4f)
+            lineTo(14.6f, 19.4f)
+            lineTo(14.6f, 14.2f)
+            lineTo(9.4f, 14.2f)
+            lineTo(9.4f, 19.4f)
+            lineTo(4.6f, 19.4f)
+            close()
+        }
+    }
+
+    /** Discover: a compass, outline at rest. */
+    val TabCompassOutline: ImageVector by lazy {
+        outlineGlyph("bc_tab_compass_outline") {
+            moveTo(3.9f, 12f)
+            arcTo(8.1f, 8.1f, 0f, true, true, 20.1f, 12f)
+            arcTo(8.1f, 8.1f, 0f, true, true, 3.9f, 12f)
+            close()
+            moveTo(15.2f, 8.8f)
+            lineTo(13.4f, 13.4f)
+            lineTo(8.8f, 15.2f)
+            lineTo(10.6f, 10.6f)
+            close()
+        }
+    }
+
+    /** Discover, solid, for the open tab. */
+    val TabCompassFilled: ImageVector by lazy {
+        solidGlyph("bc_tab_compass_filled") {
+            moveTo(3.9f, 12f)
+            arcTo(8.1f, 8.1f, 0f, true, true, 20.1f, 12f)
+            arcTo(8.1f, 8.1f, 0f, true, true, 3.9f, 12f)
+            close()
+            moveTo(12f, 5.6f)
+            lineTo(15.2f, 12f)
+            lineTo(12f, 18.4f)
+            lineTo(8.8f, 12f)
+            close()
+            moveTo(12f, 9.1f)
+            lineTo(13.2f, 12f)
+            lineTo(12f, 14.9f)
+            lineTo(10.8f, 12f)
+            close()
+        }
+    }
+
+    /** Library: spines standing on a shelf, outline at rest. */
+    val TabLibraryOutline: ImageVector by lazy {
+        outlineGlyph("bc_tab_library_outline") {
+            moveTo(5f, 4.6f)
+            lineTo(5f, 19.4f)
+            moveTo(9.4f, 4.6f)
+            lineTo(9.4f, 19.4f)
+            moveTo(13.8f, 4.6f)
+            lineTo(17.6f, 4.6f)
+            lineTo(17.6f, 19.4f)
+            moveTo(3.6f, 19.4f)
+            lineTo(20.4f, 19.4f)
+        }
+    }
+
+    /** Library, solid, for the open tab. */
+    val TabLibraryFilled: ImageVector by lazy {
+        solidGlyph("bc_tab_library_filled") {
+            moveTo(4.2f, 4.6f)
+            lineTo(6.6f, 4.6f)
+            lineTo(6.6f, 18.2f)
+            lineTo(4.2f, 18.2f)
+            close()
+            moveTo(8.6f, 4.6f)
+            lineTo(11f, 4.6f)
+            lineTo(11f, 18.2f)
+            lineTo(8.6f, 18.2f)
+            close()
+            moveTo(13f, 4.6f)
+            lineTo(17.4f, 4.6f)
+            lineTo(17.4f, 18.2f)
+            lineTo(13f, 18.2f)
+            close()
+            moveTo(3.4f, 19.4f)
+            lineTo(20.6f, 19.4f)
+            lineTo(20.6f, 21f)
+            lineTo(3.4f, 21f)
+            close()
+        }
+    }
+
+    /** Profile: a person, outline at rest. */
+    val TabPersonOutline: ImageVector by lazy {
+        outlineGlyph("bc_tab_person_outline") {
+            moveTo(8.2f, 8.6f)
+            arcTo(3.8f, 3.8f, 0f, true, true, 15.8f, 8.6f)
+            arcTo(3.8f, 3.8f, 0f, true, true, 8.2f, 8.6f)
+            close()
+            moveTo(4.6f, 20f)
+            arcTo(7.4f, 7.4f, 0f, false, true, 19.4f, 20f)
+        }
+    }
+
+    /** Profile, solid, for the open tab. */
+    val TabPersonFilled: ImageVector by lazy {
+        solidGlyph("bc_tab_person_filled") {
+            moveTo(8.2f, 8.6f)
+            arcTo(3.8f, 3.8f, 0f, true, true, 15.8f, 8.6f)
+            arcTo(3.8f, 3.8f, 0f, true, true, 8.2f, 8.6f)
+            close()
+            moveTo(4.6f, 20f)
+            arcTo(7.4f, 7.4f, 0f, false, true, 19.4f, 20f)
+            close()
+        }
+    }
+
 }
