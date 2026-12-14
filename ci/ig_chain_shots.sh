@@ -613,6 +613,27 @@ sleep 4
 shot shots/37_home_deep_scroll_dark_ar.png "كمّل اللي كنت بتسمعه" "Home two screens in, Arabic: same question, right to left"
 record home_deep_scroll_dark_ar
 
+# ---- 38 and 39: does the strip's hold cover the pill at a lower scroll ------
+# 0038 holds the strip opaque to 20dp below the bar. Two states test the margin:
+# a scroll 60px in, where the pill sits lower than on the frame we have, and the
+# largest font scale, where every line around the pill is taller.
+
+prep INSTAGRAM yes en
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 60)) 200
+sleep 4
+shot shots/38_home_band_short_scroll_dark_en.png "Bocchi Fixtures" "Home barely scrolled: does any sliver of the pill's lettering sit under the strip"
+record home_band_short_scroll_dark_en
+
+adb shell settings put system font_scale 1.3
+prep INSTAGRAM yes en
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 60)) 200
+sleep 4
+shot shots/39_home_band_largefont_dark_en.png "Bocchi Fixtures" "Home barely scrolled at the largest font scale: does any sliver of lettering show under the strip"
+record home_band_largefont_dark_en
+
+adb shell settings put system font_scale 1.0
+prep INSTAGRAM yes en
+
 # ---- 33 and 34: the two heading positions 0032 changed ---------------------
 
 prep INSTAGRAM yes en
