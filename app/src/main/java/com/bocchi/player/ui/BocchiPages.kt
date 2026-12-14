@@ -602,7 +602,6 @@ fun SearchPage(
     play: (List<Song>, Int) -> Unit,
     openSongMenu: (Song) -> Unit,
     openBrowseMenu: (BrowseTarget) -> Unit,
-    onBrowseLongPress: ((BrowseItem) -> Unit)?,
     onSongSwipe: (Song) -> Unit,
     searchListState: LazyListState,
     searchFocusRequested: Boolean,

@@ -3965,7 +3965,6 @@ private fun BocchiApp(
                                 play = play,
                                 openSongMenu = openSongMenu,
                                 openBrowseMenu = openBrowseMenu,
-                                onBrowseLongPress = onBrowseLongPress,
                                 onSongSwipe = onSongSwipe,
                                 searchListState = searchListState,
                                 searchFocusRequested = searchFocusRequested,
