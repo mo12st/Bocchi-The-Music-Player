@@ -1,4 +1,4 @@
-name: Instagram look shots
+name: Instagram theme shots
 # Photographs a branch of the Instagram-theme work on a device. The patch author
 # cannot build or shoot, so this is the eyes: it takes the build of the branch's
 # own app code and runs the shot script against it. It publishes nothing.
@@ -14,7 +14,7 @@ on:
       script:
         description: "Shot script to run"
         required: false
-        default: "ci/ig_theme_shots.sh"
+        default: "ci/ig_chain_shots.sh"
 permissions:
   contents: read
   actions: read
@@ -74,7 +74,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          script: bash ${{ inputs.script || 'ci/ig_theme_shots.sh' }} rel/app-prod-x86_64-release.apk 29
+          script: bash ${{ inputs.script || 'ci/ig_chain_shots.sh' }} rel/app-prod-x86_64-release.apk 29
       - uses: actions/upload-artifact@v4
         if: always()
         with:
