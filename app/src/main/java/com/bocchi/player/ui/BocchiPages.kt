@@ -1,6 +1,6 @@
 package com.bocchi.player.ui
 
-import com.bocchi.player.ui.MainViewModel.SearchSource
+import com.bocchi.player.ui.SearchSource
 import android.widget.Toast
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
