@@ -188,13 +188,13 @@ tap_bar() {  # $1 = index from the leading edge, $2 = rtl (blank for ltr)
 
 # A tab tap that is allowed to land before the app has settled, so it tries
 # again until the page it was aiming at is the page on screen.
-tap_until() {  # $1 = a string the page must contain, $2 = bar index, $3 = rtl
+tap_until() {  # $1 = a string the page must contain, $2 = the destination's own label
   local i
-  tap_bar "$2" ${3:-} || true
+  tap_desc "$2" || true
   sleep 2
   for i in 1 2 3 4 5 6; do
     if [ "$i" = "4" ]; then
-      tap_bar "$2" ${3:-} || true
+      tap_desc "$2" || true
       sleep 2
     fi
     if dump_ui /tmp/ui_until.xml && grep -qF "$1" /tmp/ui_until.xml; then
@@ -303,6 +303,14 @@ to_bottom() {  # $1 = swipes to spend
   return 1
 }
 
+tap_desc() {  # $1 = a node's own content-desc, the bar's destinations carry theirs
+  local xy
+  dump_ui /tmp/ui_desc.xml || return 1
+  xy=$(python3 ci/desc_xy.py /tmp/ui_desc.xml "$1") || return 1
+  adb shell input tap $xy
+  sleep 4
+  return 0
+}
 tap_text() {  # $1 = text or description (highest match on screen)
   local xy
   dump_ui /tmp/ui_tap.xml || return 1
@@ -444,36 +452,36 @@ record home_classic_en
 # ---- 9 to 11 and the signed-out state: Discover ---------------------------
 
 prep INSTAGRAM yes en
-tap_until "Explore" 3; shot shots/09_discover_dark_en.png "Explore" "Radio section with mix tiles and Show all, a full-width tile, then the grid"
+tap_until "Explore" "Discover"; shot shots/09_discover_dark_en.png "Explore" "Radio section with mix tiles and Show all, a full-width tile, then the grid"
 record discover_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "استكشف" 3 rtl; shot shots/10_discover_dark_ar.png "استكشف" "the same, right to left, Show all at the left end of the header"
+tap_until "استكشف" "اكتشف"; shot shots/10_discover_dark_ar.png "استكشف" "the same, right to left, Show all at the left end of the header"
 record discover_dark_ar
 
 prep CLASSIC yes en
-tap_until "Radio" 3; shot shots/11_discover_classic_en.png "Radio" "Radio section present, no full-width tile, the grid starts straight after"
+tap_until "Radio" "Discover"; shot shots/11_discover_classic_en.png "Radio" "Radio section present, no full-width tile, the grid starts straight after"
 record discover_classic_en
 
 # ---- 12 to 15: Profile ----------------------------------------------------
 
 prep INSTAGRAM yes en
-tap_until "Top artists" 5; shot shots/12_profile_dark_en.png "Top artists" "ring avatar, display name, three numbers, top artists, top albums, Replay History Account"
+tap_until "Top artists" "Profile"; shot shots/12_profile_dark_en.png "Top artists" "ring avatar, display name, three numbers, top artists, top albums, Replay History Account"
 record profile_dark_en
 
 prep INSTAGRAM no en
-tap_until "Top artists" 5; shot shots/13_profile_light_en.png "Top artists" "the same on a white page"
+tap_until "Top artists" "Profile"; shot shots/13_profile_light_en.png "Top artists" "the same on a white page"
 record profile_light_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "أكتر الفنانين" 5 rtl; shot shots/14_profile_dark_ar.png "أكتر الفنانين" "mirrored, row arrows on the left of each row"
+tap_until "أكتر الفنانين" "الملف الشخصي"; shot shots/14_profile_dark_ar.png "أكتر الفنانين" "mirrored, row arrows on the left of each row"
 record profile_dark_ar
 
 adb shell wm size 720x1280 >/dev/null 2>&1
 adb shell wm density 320 >/dev/null 2>&1
 sleep 3
 prep INSTAGRAM yes en
-tap_until "Top artists" 5; shot shots/15_small_profile_dark_en.png "Minutes" "three numbers not clipped, album grid still three across"
+tap_until "Top artists" "Profile"; shot shots/15_small_profile_dark_en.png "Minutes" "three numbers not clipped, album grid still three across"
 record small_profile
 adb shell wm size reset >/dev/null 2>&1
 adb shell wm density reset >/dev/null 2>&1
@@ -481,29 +489,29 @@ adb shell wm density reset >/dev/null 2>&1
 # ---- 16 to 19: the Library header -----------------------------------------
 
 prep INSTAGRAM yes en
-tap_until "Albums" 4; shot shots/16_library_dark_en.png "Albums" "a row of tiles above Replay, a number with Playlists under it, then Albums, then Artists, then the shelves"
+tap_until "Albums" "Library"; shot shots/16_library_dark_en.png "Albums" "a row of tiles above Replay, a number with Playlists under it, then Albums, then Artists, then the shelves"
 record library_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "الألبومات" 4 rtl; shot shots/17_library_dark_ar.png "الألبومات" "the same right to left, labels in Arabic"
+tap_until "الألبومات" "المكتبة"; shot shots/17_library_dark_ar.png "الألبومات" "the same right to left, labels in Arabic"
 record library_dark_ar
 
 prep INSTAGRAM yes en
-tap_bar 4 && tap_text "Playlists"; shot shots/18_library_tap_dark_en.png "Bocchi Fixtures" "one tile opened its shelf's full grid"
+tap_desc "Library" && tap_text "Playlists"; shot shots/18_library_tap_dark_en.png "Bocchi Fixtures" "one tile opened its shelf's full grid"
 record library_tap_dark_en
 
 prep CLASSIC yes en
-tap_until "Bocchi Fixtures" 4; shot shots/19_library_classic_en.png "Bocchi Fixtures" "the same tiles in Classic's colours and corners"
+tap_until "Bocchi Fixtures" "Library"; shot shots/19_library_classic_en.png "Bocchi Fixtures" "the same tiles in Classic's colours and corners"
 record library_classic_en
 
 # ---- 24 to 26: the end of each list, where the padding has to clear the bar -
 
 prep INSTAGRAM yes en
-tap_until "Albums" 4 && to_bottom 12; shot shots/24_library_bottom_dark_en.png "@BOTTOM@" "Library at its end: does the last row clear the bar and the player"
+tap_until "Albums" "Library" && to_bottom 12; shot shots/24_library_bottom_dark_en.png "@BOTTOM@" "Library at its end: does the last row clear the bar and the player"
 record library_bottom
 
 prep INSTAGRAM yes en
-tap_until "Explore" 3 && to_bottom 12; shot shots/25_discover_bottom_dark_en.png "@BOTTOM@" "Discover at its end: does the last row clear the bar and the player"
+tap_until "Explore" "Discover" && to_bottom 12; shot shots/25_discover_bottom_dark_en.png "@BOTTOM@" "Discover at its end: does the last row clear the bar and the player"
 record discover_bottom
 
 prep INSTAGRAM yes en
@@ -513,11 +521,11 @@ record home_bottom
 # ---- 20 and 21: Search ----------------------------------------------------
 
 prep INSTAGRAM yes en
-tap_until "Your device" 2; shot shots/20_search_dark_en.png "Your device" "the Search page, its sources and its field"
+tap_until "Your device" "Search"; shot shots/20_search_dark_en.png "Your device" "the Search page, its sources and its field"
 record search_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "جهازك" 2 rtl; shot shots/21_search_dark_ar.png "جهازك" "the same right to left, the source tabs in Arabic"
+tap_until "جهازك" "بحث"; shot shots/21_search_dark_ar.png "جهازك" "the same right to left, the source tabs in Arabic"
 record search_dark_ar
 
 # ---- 22 and 23: the icon picker, nine tiles -------------------------------
@@ -560,12 +568,12 @@ record avatar_tap_dark_ar
 # The switcher row sits below the fold at the top of Profile and above it at the
 # end, so only a mid-scroll frame can show it at all.
 prep INSTAGRAM yes en
-tap_until "Top artists" 5 && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+tap_until "Top artists" "Profile" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
  ; shot shots/31_profile_switcher_dark_en.png "Switch account" "Profile after one scroll: the switcher row is on the page"
 record profile_switcher_dark_en
 
 prep INSTAGRAM yes ar-EG
-tap_until "أكتر الفنانين" 5 rtl && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+tap_until "أكتر الفنانين" "الملف الشخصي" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
  ; shot shots/32_profile_switcher_dark_ar.png "الحساب والـ scrobbling" "the same in Arabic: the switcher row and its Arabic subtitle"
 record profile_switcher_dark_ar
 
@@ -578,7 +586,7 @@ shot shots/29_home_first_scroll_dark_en.png "Bocchi Fixtures" "Home after one sc
 record home_first_scroll
 
 prep INSTAGRAM yes en
-tap_until "Top artists" 5 && to_bottom 10; shot shots/30_profile_bottom_dark_en.png "@BOTTOM@" "Profile at its end: the four-row card is not pushed under the bar"
+tap_until "Top artists" "Profile" && to_bottom 10; shot shots/30_profile_bottom_dark_en.png "@BOTTOM@" "Profile at its end: the four-row card is not pushed under the bar"
 record profile_bottom
 
 # ---- 35 to 37: Home's band at scroll, both languages, two depths -----------
@@ -608,12 +616,12 @@ record home_deep_scroll_dark_ar
 # ---- 33 and 34: the two heading positions 0032 changed ---------------------
 
 prep INSTAGRAM yes en
-tap_until "Explore" 3 && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+tap_until "Explore" "Discover" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
  ; shot shots/33_discover_mixes_dark_en.png "Show all" "Discover at the mixes header: does Show all still read as a control without its pill"
 record discover_mixes
 
 prep INSTAGRAM yes en
-tap_until "Your device" 2 && tap_text "Search" && sleep 2 \
+tap_until "Your device" "Search" && tap_text "Search" && sleep 2 \
   && adb shell input text "bocchi" && sleep 5 \
  ; shot shots/34_search_results_dark_en.png "Clear search" "Search with a query typed: the results and their rhythm"
 record search_results
