@@ -467,6 +467,57 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=mark: the wordmark, the record's inset, and the marks that ---
+# ---- must not change --------------------------------------------------------
+# 0061 anchors the record on its own edge, 0062 gives Home his wordmark and 0063
+# centres it on the bar and ships the font's licence. This run photographs the
+# mark in dark, light, Arabic and at a large font scale, photographs the two tabs
+# and the other look that must keep the app's own mark, and leaves the numbers to
+# be measured on the frames. Arabic goes first because that switch stops taking
+# once the emulator has been up a while.
+
+if [ "${SHOTS_ONLY:-}" = "mark" ]; then
+  prep INSTAGRAM yes ar-EG
+  shot shots/100_home_mark_dark_ar.png "@ARABIC@" "Home in Arabic under the Instagram look: the mark, the source switch and the avatar"
+  record home_mark_dark_ar
+
+  prep INSTAGRAM yes en
+  shot shots/101_home_mark_dark_en.png "Local" "Home in the Instagram look, dark: his wordmark on the bar"
+  record home_mark_dark_en
+
+  prep INSTAGRAM no en
+  shot shots/102_home_mark_light_en.png "Local" "the same mark on a white page"
+  record home_mark_light_en
+
+  # A large font scale, for the wordmark against the avatar.
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1
+  prep INSTAGRAM yes en
+  sleep 3
+  shot shots/103_home_mark_large_font_en.png "Local" "Home at font scale 1.3: the mark against the avatar"
+  record home_mark_large_font
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1
+
+  # The two tabs that must keep the app's own mark.
+  prep INSTAGRAM yes en
+  tap_until "Top artists" "Profile"
+  shot shots/104_profile_mark_dark_en.png "Top artists" "Profile under Instagram keeps the app's own mark"
+  record profile_mark_dark_en
+
+  prep INSTAGRAM yes en
+  tap_until "Albums" "Library"
+  shot shots/105_library_mark_dark_en.png "Albums" "Library under Instagram keeps the app's own mark"
+  record library_mark_dark_en
+
+  # And the other look that draws the post, which must keep the app's mark too.
+  prep CYBERPUNK yes en
+  shot shots/106_home_cyberpunk_mark_en.png "Local" "Home under Cyberpunk keeps the app's own mark and the record's inset"
+  record home_cyberpunk_mark
+
+  log ""
+  log "  SHOTS_ONLY=mark: the mark, the inset and the tabs that must not change, stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=scroll: the two entries below the post, clear and tappable ---
 # 0059 moved Continue listening and the Replay pill under the post. On the first
 # screen the mini player covers the first and the nav bar covers the second, so
