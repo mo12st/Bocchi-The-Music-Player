@@ -23,6 +23,7 @@ import com.bocchi.player.playback.QueueSource
 import com.bocchi.player.ui.MainViewModel
 import com.bocchi.player.ui.components.BrowseTarget
 import com.bocchi.player.ui.components.LibraryHeader
+import com.bocchi.player.ui.components.LookChipRow
 import com.bocchi.player.ui.components.topBarHeight
 import com.bocchi.player.ui.navigation.AppRoute
 import com.bocchi.player.ui.rememberDeviceShelves
@@ -31,6 +32,7 @@ import com.bocchi.player.ui.replay.cards
 import com.bocchi.player.ui.screens.LibraryScreen
 import com.bocchi.player.ui.screens.LocalLibraryScreen
 import com.bocchi.player.ui.screens.SearchScreen
+import com.bocchi.player.ui.screens.SearchTile
 import com.bocchi.player.ui.screens.SegmentedControl
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -44,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import com.bocchi.player.R
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.ui.theme.LocalAppTokens
+import com.bocchi.player.ui.theme.LocalSearchTiles
 import com.bocchi.player.data.model.KeyedMix
 import com.bocchi.player.data.model.ShelfKind
 import com.bocchi.player.data.model.ShelfLayout
@@ -694,6 +697,34 @@ fun SearchPage(
     val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
     val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
+    // His Search page: the sources as chips, and the page's own moods and genres
+    // as the tile grid an empty page opens on. Both read the same look decision
+    // Home's circles do, so every other look keeps the segmented control and the
+    // empty message it had, and nothing else on the page moves.
+    val tileSearch = LocalSearchTiles.current
+    val explore by viewModel.explore.collectAsStateWithLifecycle()
+    val tiles = if (tileSearch) {
+        (explore as? UiState.Success<List<com.bocchi.player.data.model.MoodGenreSection>>)
+            ?.data
+            ?.flatMap { section -> section.items }
+            ?.map { item ->
+                SearchTile(
+                    label = item.title,
+                    artworkUrl = item.thumbnailUrl,
+                    color = item.stripeColor,
+                    onClick = { viewModel.openMoodGenre(item) },
+                )
+            }
+            ?.takeIf { it.isNotEmpty() }
+    } else {
+        null
+    }
+    // The grid is Discover's own data, so Search asks for it the way Discover
+    // does the first time it is shown. The request is idempotent, so a page that
+    // was already loaded is left alone and a first visit to Search still fills.
+    LaunchedEffect(tileSearch) {
+        if (tileSearch) viewModel.onExploreShown()
+    }
     val context = LocalContext.current
     val addonCeiling = AppSettings.ceilingFor(
         wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
@@ -813,19 +844,37 @@ fun SearchPage(
                                 // suggestions and filters, and a gap reads as a break.
                                 topPadding = topBarHeight() + 4.dp,
                                 showField = false,
+                                tiles = tiles,
                                 // The settings page's own two-state selector, so the
                                 // app has one look for "pick one of these".
                                 sourceSwitcher = {
-                                    SegmentedControl(
-                                        options = listOf(
-                                            stringResource(R.string.search_source_youtube),
-                                            stringResource(R.string.search_source_device),
-                                            stringResource(R.string.search_source_spotify),
-                                            stringResource(R.string.search_source_addons),
-                                        ),
-                                        selectedIndex = searchSource.ordinal,
-                                        onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
+                                    val sources = listOf(
+                                        stringResource(R.string.search_source_youtube),
+                                        stringResource(R.string.search_source_device),
+                                        stringResource(R.string.search_source_spotify),
+                                        stringResource(R.string.search_source_addons),
                                     )
+                                    // His row of loose chips for the same four
+                                    // sources: same list, same callback, his shape.
+                                    // The segmented control is the app's own and
+                                    // stays for every other look.
+                                    if (tileSearch) {
+                                        LookChipRow(
+                                            options = sources,
+                                            selectedIndex = searchSource.ordinal,
+                                            onSelect = { index ->
+                                                onSearchSourceChange(SearchSource.entries[index])
+                                            },
+                                        )
+                                    } else {
+                                        SegmentedControl(
+                                            options = sources,
+                                            selectedIndex = searchSource.ordinal,
+                                            onSelect = { index ->
+                                                onSearchSourceChange(SearchSource.entries[index])
+                                            },
+                                        )
+                                    }
                                 },
                                 searchingLibrary = searchSource == SearchSource.DEVICE,
                                 libraryResults = libraryResults,

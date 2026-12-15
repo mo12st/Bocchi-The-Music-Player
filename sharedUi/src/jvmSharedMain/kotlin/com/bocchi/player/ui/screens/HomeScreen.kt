@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1717,7 +1718,13 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PAGE_GUTTER)
-                .height(POST_BYLINE_ROW),
+                // A floor, not a height. His row is 44dp, which is what two lines
+                // of byline measure at the default text size - so at 1.3 the fixed
+                // height cut the artist off the bottom of its own row instead of
+                // letting the row grow with the words in it. A minimum keeps his
+                // measurement where it still fits and stops the row clipping
+                // where it does not.
+                .heightIn(min = POST_BYLINE_ROW),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(

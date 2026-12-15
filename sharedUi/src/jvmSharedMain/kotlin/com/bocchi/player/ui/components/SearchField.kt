@@ -29,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -61,6 +63,16 @@ fun SearchField(
     focusRequester: FocusRequester = remember { FocusRequester() },
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
+    /**
+     * The box's own height, for a look that draws a flatter one. The default is
+     * the app's, so every existing call site keeps the field it had.
+     */
+    fieldHeight: Dp = 46.dp,
+    /**
+     * The box's corners. Null keeps the app's 11dp; a look that draws a looser
+     * box asks for its own radius without the field hard-coding either.
+     */
+    shape: Shape? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -80,8 +92,8 @@ fun SearchField(
                 } else {
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
-                        .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .height(fieldHeight)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, shape ?: RoundedCornerShape(11.dp))
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch

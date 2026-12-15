@@ -36,6 +36,7 @@ import com.bocchi.player.ui.theme.LocalArtShape
 import com.bocchi.player.ui.theme.LocalTabLabels
 import com.bocchi.player.ui.theme.LocalStoriesRow
 import com.bocchi.player.ui.theme.LocalEditorialGrid
+import com.bocchi.player.ui.theme.LocalSearchTiles
 import com.bocchi.player.ui.theme.LocalThickProgress
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -492,6 +493,7 @@ fun BocchiTheme(
         LocalTabLabels provides (look.tabLabels ?: tabLabels),
         LocalStoriesRow provides look.storiesRow,
         LocalEditorialGrid provides look.storiesRow,
+        LocalSearchTiles provides look.storiesRow,
         LocalThickProgress provides (progressStyle == ProgressStyle.THICK),
         LocalCardRadius provides cardRadius,
         LocalBarCorner provides barCorner,

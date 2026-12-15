@@ -68,3 +68,13 @@ val LocalStoriesRow = staticCompositionLocalOf { false }
  * feed asks for both, and every other look gets the pages it already had.
  */
 val LocalEditorialGrid = staticCompositionLocalOf { false }
+
+/**
+ * Whether Search opens on a field of tiles - the page's moods and genres, edge
+ * to edge - instead of the app's empty message.
+ *
+ * The same look decision as [LocalStoriesRow]: a look that lays its pages out as
+ * a feed asks for the stories row, the editorial browse page and this grid
+ * together. Every other look gets the Search page it already had.
+ */
+val LocalSearchTiles = staticCompositionLocalOf { false }

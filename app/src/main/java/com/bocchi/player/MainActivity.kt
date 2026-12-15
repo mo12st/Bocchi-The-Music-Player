@@ -65,6 +65,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -424,6 +425,7 @@ import com.bocchi.player.ui.replay.rememberReplayState
 import com.bocchi.player.ui.theme.BocchiTheme
 import com.bocchi.player.ui.theme.LocalPageGradient
 import com.bocchi.player.ui.theme.LocalStoriesRow
+import com.bocchi.player.ui.theme.LocalSearchTiles
 import com.bocchi.player.ui.theme.rememberArtworkPalette
 import com.bocchi.player.data.canvas.AppleArtistArtRepository
 import com.bocchi.player.data.canvas.keyColors
@@ -4207,6 +4209,13 @@ private fun BocchiApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
+                                // His field: 44dp on a 12dp corner, drawn on the
+                                // bar itself rather than inside its pill - see
+                                // accessoryOnPill below. Every other look keeps the
+                                // field it has, because these two values are its
+                                // own 46dp and 11dp unless this look asks.
+                                fieldHeight = if (LocalSearchTiles.current) 44.dp else 46.dp,
+                                shape = if (LocalSearchTiles.current) RoundedCornerShape(12.dp) else null,
                                 placeholder = if (searchSource == SearchSource.SPOTIFY) {
                                     androidx.compose.ui.res.stringResource(R.string.search_spotify_hint)
                                 } else {
@@ -4245,9 +4254,12 @@ private fun BocchiApp(
                         }
                     } else null,
                     // The field is a control on its pill; the wordmark is drawn
-                    // on the bar itself, so it is not given one.
+                    // on the bar itself, so it is not given one. Under this look
+                    // the field is a box of its own, so it takes the bar directly
+                    // and is not wrapped in a second surface.
                     accessoryOnPill = selectedTab == TAB_SEARCH &&
-                        route == null && detail == null && selectedMoodGenre == null,
+                        route == null && detail == null && selectedMoodGenre == null &&
+                        !LocalSearchTiles.current,
                     actions = {
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a

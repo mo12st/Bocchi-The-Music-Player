@@ -63,14 +63,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil3.compose.AsyncImage
 import com.bocchi.player.data.model.BrowseItem
 import com.bocchi.player.data.model.BrowseType
 import com.bocchi.player.data.model.ROW_ART_PX
+import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.SearchFilter
 import com.bocchi.player.data.model.artworkAt
 import com.bocchi.player.data.model.SearchResult
@@ -129,6 +133,12 @@ fun SearchScreen(
     onHistoryClear: () -> Unit,
     /** Long-press handler for typeahead rows — opens the song actions sheet. */
     onTypeaheadLongPress: ((Song) -> Unit)? = null,
+    /**
+     * The look's tile grid for an empty page: the page's own moods and genres in
+     * his geometry, or null for the app's empty state. Each tile opens the page
+     * its category already opens from Discover.
+     */
+    tiles: List<SearchTile>? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     /**
@@ -330,19 +340,26 @@ fun SearchScreen(
                         )
                     }
                 }
-                results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
-                } else {
-                    recentSearches(
-                        history = history,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onClick = onHistoryClick,
-                        onSongLongPress = onSongLongPress,
-                        onRemove = onHistoryRemove,
-                        onClear = onHistoryClear,
-                        onSongSwipe = onSongSwipe,
-                    )
+                results == null -> {
+                    if (tiles != null) {
+                        item(key = "search:tiles") { SearchTileGrid(tiles) }
+                    }
+                    if (history.isEmpty()) {
+                        // His page is the grid and nothing else; the app's own
+                        // empty message would be a second answer under it.
+                        if (tiles == null) item { MessageState(stringResource(Res.string.search_empty)) }
+                    } else {
+                        recentSearches(
+                            history = history,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onClick = onHistoryClick,
+                            onSongLongPress = onSongLongPress,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
+                            onSongSwipe = onSongSwipe,
+                        )
+                    }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
@@ -1205,3 +1222,134 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
 
 /** How far an addon row the quality setting won't play is dimmed; Material's disabled level. */
 private const val BLOCKED_ROW_ALPHA = 0.38f
+
+/**
+ * One tile of the look's empty page: what it says, what it shows, and where it
+ * goes.
+ *
+ * [color] is YouTube Music's own stripe for the category, when the server sends
+ * one. It is only the backing a cover sits on - the colour a tile shows for the
+ * moment before its artwork arrives - never a fill chosen here.
+ */
+data class SearchTile(
+    val label: String,
+    val artworkUrl: String?,
+    val color: Long?,
+    val onClick: () -> Unit,
+)
+
+/**
+ * His grid: three equal columns, a 2dp gap, 130dp rows, and the first tile two
+ * columns wide and two rows tall. Edge to edge, because his tiles run to the
+ * page's sides rather than sitting inside its gutter.
+ *
+ * His own tiles are flat gradients with a label that needs no help. These carry
+ * real covers, which can be white behind white words, so the bottom of a tile
+ * darkens under its label. A tile with no cover at all keeps the raised surface
+ * and the page's own ink, which is readable without one.
+ */
+@Composable
+private fun SearchTileGrid(tiles: List<SearchTile>) {
+    val lead = tiles.firstOrNull() ?: return
+    val beside = tiles.drop(1).take(2)
+    val rest = tiles.drop(1 + beside.size)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // His chips sit 12px above the grid and the page's own header leaves
+            // 4dp under them, so the tile field starts 8dp lower.
+            .padding(top = TILE_TOP_GAP),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+        ) {
+            SearchTileCell(
+                tile = lead,
+                modifier = Modifier
+                    .weight(2f)
+                    .height(TILE_ROW * 2 + TILE_GAP),
+            )
+            if (beside.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(TILE_GAP),
+                ) {
+                    beside.forEach { tile ->
+                        SearchTileCell(tile, Modifier.fillMaxWidth().height(TILE_ROW))
+                    }
+                    // One tile beside the lead leaves the column short of the
+                    // lead's height. The space stays empty rather than stretching
+                    // that tile past his row.
+                    if (beside.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        rest.chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = TILE_GAP),
+                horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+            ) {
+                row.forEach { tile ->
+                    SearchTileCell(tile, Modifier.weight(1f).height(TILE_ROW))
+                }
+                // A last row with one or two tiles keeps their width and leaves
+                // the rest of the row empty, as his grid does.
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchTileCell(tile: SearchTile, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val covered = tile.artworkUrl != null
+    val backing = if (covered) {
+        tile.color?.let { Color(it.toInt()) } ?: scheme.surfaceVariant
+    } else {
+        scheme.surfaceVariant
+    }
+    Box(
+        modifier = modifier
+            .background(backing)
+            .clickable(onClick = tile.onClick),
+    ) {
+        if (tile.artworkUrl != null) {
+            AsyncImage(
+                model = tile.artworkUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.45f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.55f),
+                        ),
+                    ),
+            )
+        }
+        Text(
+            text = tile.label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = if (covered) Color.White else scheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+        )
+    }
+}
+
+/** His tile measurements: a 130dp row and a 2dp gap between tiles. */
+private val TILE_ROW = 130.dp
+private val TILE_GAP = 2.dp
+private val TILE_TOP_GAP = 8.dp
