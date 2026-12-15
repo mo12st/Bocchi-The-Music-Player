@@ -326,7 +326,9 @@ fun HomeScreen(
                     item(key = "replay") {
                         ReplayPill(
                             replayYear = replayYear,
-                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, top = 8.dp),
+                            modifier = Modifier
+                                .padding(horizontal = PAGE_GUTTER)
+                                .padding(top = 8.dp),
                         )
                     }
                 }
