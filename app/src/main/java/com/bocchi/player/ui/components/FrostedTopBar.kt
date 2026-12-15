@@ -141,6 +141,14 @@ fun topBarHeight(): Dp =
 fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
 
 /**
+ * How far past the bar the opaque band behind it runs, and how far the band then
+ * fades out. A page whose own fixed header sits under the bar has to start below
+ * both, or the band covers the top of it - see the band in BocchiApp.
+ */
+val TopBarBandHold = 20.dp
+val TopBarBandRun = 12.dp
+
+/**
  * The top bar's content — title, back affordance, actions — over no blur of its
  * own.
  *

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.data.model.BrowseItem
@@ -25,6 +26,8 @@ import com.bocchi.player.ui.components.BrowseTarget
 import com.bocchi.player.ui.components.LibraryHeader
 import com.bocchi.player.ui.components.LookChipRow
 import com.bocchi.player.ui.components.topBarHeight
+import com.bocchi.player.ui.components.TopBarBandHold
+import com.bocchi.player.ui.components.TopBarBandRun
 import com.bocchi.player.ui.navigation.AppRoute
 import com.bocchi.player.ui.rememberDeviceShelves
 import com.bocchi.player.ui.replay.ReplayState
@@ -683,6 +686,12 @@ fun SearchPage(
     blockedAddonSong: Song?,
     onBlockedSongClick: (Song) -> Unit,
     onSearchSourceChange: (SearchSource) -> Unit,
+    /**
+     * A tile on the empty page opens its mood's own page. That page is drawn on
+     * the Discover tab, so the call site moves the tab with the selection rather
+     * than leaving the bar showing a title nothing renders.
+     */
+    onOpenMood: (com.bocchi.player.data.model.MoodGenre) -> Unit,
     listPadding: PaddingValues,
     downloadIdFor: (String?) -> String?,
 ) {
@@ -703,6 +712,9 @@ fun SearchPage(
     // empty message it had, and nothing else on the page moves.
     val tileSearch = LocalSearchTiles.current
     val explore by viewModel.explore.collectAsStateWithLifecycle()
+    // The field gives up focus with the tap, so the keyboard comes down before the
+    // tab moves rather than sitting over the page the tile opened.
+    val focusManager = LocalFocusManager.current
     val tiles = if (tileSearch) {
         (explore as? UiState.Success<List<com.bocchi.player.data.model.MoodGenreSection>>)
             ?.data
@@ -712,7 +724,10 @@ fun SearchPage(
                     label = item.title,
                     artworkUrl = item.thumbnailUrl,
                     color = item.stripeColor,
-                    onClick = { viewModel.openMoodGenre(item) },
+                    onClick = {
+                        focusManager.clearFocus()
+                        onOpenMood(item)
+                    },
                 )
             }
             ?.takeIf { it.isNotEmpty() }
@@ -842,7 +857,14 @@ fun SearchPage(
                                 // gap below it: the field is in the bar (see the bar's
                                 // accessory), so what comes next is the field's own
                                 // suggestions and filters, and a gap reads as a break.
-                                topPadding = topBarHeight() + 4.dp,
+                                // Under his look the bar's own band runs past the bar
+                                // and fades, so the chips start where the fade ends
+                                // instead of with their top hidden under it.
+                                topPadding = topBarHeight() + if (tileSearch) {
+                                    TopBarBandHold + TopBarBandRun
+                                } else {
+                                    4.dp
+                                },
                                 showField = false,
                                 tiles = tiles,
                                 // The settings page's own two-state selector, so the

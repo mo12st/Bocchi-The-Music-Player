@@ -344,6 +344,8 @@ import com.bocchi.player.ui.components.TopBarDownloadButton
 import com.bocchi.player.ui.components.optimizedHazeEffect
 import com.bocchi.player.ui.components.topBarContentPadding
 import com.bocchi.player.ui.components.topBarHeight
+import com.bocchi.player.ui.components.TopBarBandHold
+import com.bocchi.player.ui.components.TopBarBandRun
 import com.bocchi.player.ui.components.AppLanguageDialog
 import com.bocchi.player.ui.components.TranslationLanguageDialog
 import com.bocchi.player.ui.components.LyricsSourcesDialog
@@ -3879,6 +3881,15 @@ private fun BocchiApp(
                                 blockedAddonSong = blockedAddonSong,
                                 onBlockedSongClick = { song -> blockedAddonSong = song },
                                 onSearchSourceChange = onSearchSourceChange,
+                                // A mood tile is Discover's own page, and that page
+                                // is drawn on the Discover tab: the tap takes the
+                                // tab with it, rather than setting a selection that
+                                // nothing on Search renders while the bar shows its
+                                // title and a back arrow.
+                                onOpenMood = { category ->
+                                    selectedTab = TAB_EXPLORE
+                                    viewModel.openMoodGenre(category)
+                                },
                                 listPadding = listPadding,
                                 downloadIdFor = downloadIdFor,
                             )
@@ -4108,8 +4119,8 @@ private fun BocchiApp(
                     // Replay pill that scrolls under it, so the pill's lower half
                     // cannot be read through the run-out; the run-out is only
                     // there to keep the strip's own edge off the page.
-                    val hold = band + 20.dp
-                    val run = 12.dp
+                    val hold = band + TopBarBandHold
+                    val run = TopBarBandRun
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -4544,6 +4555,13 @@ private fun BocchiApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
+                //
+                // His Search opens as a browse page - the grid, no keyboard - so
+                // the tab tap asks for the field's focus only under every other
+                // look. Tapping the field itself still starts typing, and the
+                // Explore page's own search bar still asks, because that one is a
+                // tap on "search".
+                val searchOpensBrowsing = LocalSearchTiles.current
                 val onTabSelected: (Int) -> Unit = { index ->
                     navigator.clear()
                     viewModel.closeMoodGenre()
@@ -4553,7 +4571,7 @@ private fun BocchiApp(
                     // the keyboard through SearchScreen's focus request.
                     if (index == TAB_SEARCH) {
                         viewModel.onQueryChange("")
-                        searchFocusRequested = true
+                        searchFocusRequested = !searchOpensBrowsing
                     }
                 }
                 // The bar reports the position of the tab it drew, not the index
