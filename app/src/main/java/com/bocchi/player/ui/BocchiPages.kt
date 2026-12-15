@@ -537,6 +537,10 @@ fun LibraryPage(
                 onNewPlaylist = onNewPlaylist,
                 onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                 onShowAll = onShowAll,
+                // The same list/grid choice the account's own page keeps: this is
+                // the same page, with the device's shelves as its chips.
+                feedViewType = AppSettings.libraryViewType.collectAsStateWithLifecycle().value,
+                onFeedViewTypeChange = { AppSettings.setLibraryViewType(it) },
                 header = {
                     LibraryHeader(
                         entries = rememberLibraryHeaderEntries(
@@ -620,6 +624,10 @@ fun LibraryPage(
             onNewPlaylist = onNewPlaylist,
             onImportSpotifyPlaylist = onImportSpotifyPlaylist,
             onShowAll = onShowAll,
+            // The page's own list/grid choice, kept where the folder pages keep
+            // theirs. Read by the look that draws the page as one list.
+            feedViewType = AppSettings.libraryViewType.collectAsStateWithLifecycle().value,
+            onFeedViewTypeChange = { AppSettings.setLibraryViewType(it) },
             header = {
                 LibraryHeader(
                     entries = rememberLibraryHeaderEntries(

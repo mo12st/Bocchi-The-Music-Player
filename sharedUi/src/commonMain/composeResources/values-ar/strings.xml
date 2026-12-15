@@ -194,6 +194,10 @@
     <string name="downloaded">اتحمّل</string>
     <string name="explore">استكشف</string>
     <string name="library">المكتبة</string>
+    <string name="library_filter_hint">دوّر في القائمة دي</string>
+    <string name="library_no_matches">مفيش حاجة هنا بتطابق “%1$s”.</string>
+    <string name="switch_to_grid_view">اعرضها شبكة</string>
+    <string name="switch_to_list_view">اعرضها قائمة</string>
     <string name="new_playlist">قائمة جديدة</string>
     <string name="on_device">على الجهاز</string>
     <string name="pinned">مثبّت</string>

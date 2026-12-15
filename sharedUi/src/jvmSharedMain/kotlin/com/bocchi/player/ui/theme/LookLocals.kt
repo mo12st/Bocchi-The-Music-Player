@@ -78,3 +78,13 @@ val LocalEditorialGrid = staticCompositionLocalOf { false }
  * together. Every other look gets the Search page it already had.
  */
 val LocalSearchTiles = staticCompositionLocalOf { false }
+
+/**
+ * Whether Library opens on his page: the shelves as chips, and the chosen shelf
+ * as a vertical list of rows, instead of the count tiles and the sideways
+ * shelves.
+ *
+ * The same look decision as [LocalStoriesRow], and every other look gets the
+ * Library page it already had.
+ */
+val LocalLibraryFeed = staticCompositionLocalOf { false }

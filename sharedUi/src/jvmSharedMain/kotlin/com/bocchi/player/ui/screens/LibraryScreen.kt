@@ -11,7 +11,9 @@ import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,9 +22,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import com.bocchi.player.ui.components.ShelfRow
@@ -31,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,23 +43,48 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.data.YtMusicRepository
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.data.model.LibraryPage
 import com.bocchi.player.data.model.ShelfItem
+import com.bocchi.player.data.model.ShelfKind
+import com.bocchi.player.data.settings.LibraryViewType
 import com.bocchi.player.data.model.UiState
 import com.bocchi.player.data.settings.LibrarySort
 import com.bocchi.player.ui.AppUi
 import com.bocchi.player.ui.icons.BocchiIcons
 import com.bocchi.player.ui.components.LIBRARY_GRID_SPACING
+import com.bocchi.player.ui.components.LookChipRow
+import com.bocchi.player.ui.components.contextClick
+import com.bocchi.player.ui.components.longPressMenuClickable
+import com.bocchi.player.ui.theme.LocalLibraryFeed
 import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.PullToRefresh
@@ -135,39 +165,198 @@ fun LibraryScreen(
      * shelf, built by the app. Null draws nothing and leaves the page as it was.
      */
     header: (@Composable () -> Unit)? = null,
+    /**
+     * How his list lays the chosen shelf out: rows, or a grid of covers. Read by
+     * the look that draws the page as one list, and ignored by every other look.
+     */
+    feedViewType: LibraryViewType = LibraryViewType.LIST,
+    /** The listener's choice of the two, kept the way the folder pages keep theirs. */
+    onFeedViewTypeChange: (LibraryViewType) -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    // His Library: the page's name and its one real control, the shelves as
+    // chips, and the chosen shelf as a vertical list. Every other look keeps the
+    // count tiles and the sideways shelves, because this is the only branch that
+    // reads the look.
+    val feedLook = LocalLibraryFeed.current
+    // The shelves this page actually has, in the order it draws them, as the
+    // chips' options. A shelf with nothing in it gets no chip: an empty chip
+    // would open an empty list. Keyed on the titles, so a source change (a
+    // different set of shelves) starts again at the first one.
+    val feedShelves = remember(state, extraShelves, deviceItems, feedLook, onDevice) {
+        if (!feedLook) {
+            emptyList()
+        } else {
+            val own = (state as? UiState.Success)?.data?.shelves.orEmpty()
+            val device = if (deviceItems.isEmpty()) {
+                emptyList()
+            } else {
+                listOf(HomeShelf(title = onDevice, items = deviceItems))
+            }
+            (own + device + extraShelves).filter { it.items.isNotEmpty() }
+        }
+    }
+    var feedIndex by remember(feedShelves.map { it.title }) { mutableIntStateOf(0) }
+    // His magnifier is a filter over the rows already on the page: it opens a
+    // field in the header row, narrows the chosen shelf as it is typed, and is
+    // only offered when there is something to narrow.
+    var feedSearching by rememberSaveable { mutableStateOf(false) }
+    var feedQuery by rememberSaveable { mutableStateOf("") }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
         modifier = modifier,
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // His grid view uses the app's own card metrics, so a grid of covers
+            // here is the same grid the library's Show all page draws.
+            val feedGrid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
             if (showTitle) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                    )
+                if (feedLook) {
+                    item(key = "feed:header") {
+                        LibraryFeedHeader(
+                            title = stringResource(Res.string.library),
+                            searching = feedSearching,
+                            query = feedQuery,
+                            onQueryChange = { feedQuery = it },
+                            onSearchOpen = { feedSearching = true },
+                            // Clearing the filter is what restores the rows, so the
+                            // field's one action both empties it and leaves the
+                            // mode: there is nothing left to filter once it is
+                            // empty, and a second way out would be a second control
+                            // for the same thing.
+                            onSearchClear = {
+                                feedQuery = ""
+                                feedSearching = false
+                            },
+                            showControls = feedShelves.isNotEmpty(),
+                            viewType = feedViewType,
+                            onToggleView = {
+                                onFeedViewTypeChange(
+                                    if (feedViewType == LibraryViewType.GRID) {
+                                        LibraryViewType.LIST
+                                    } else {
+                                        LibraryViewType.GRID
+                                    },
+                                )
+                            },
+                            onNewPlaylist = onNewPlaylist,
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = stringResource(Res.string.library),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        )
+                    }
                 }
             }
             val headerContent = header
-            if (headerContent != null) {
+            // The count tiles and the sideways shelves are the app's page; under
+            // his look the chips below do both jobs, so the slot is left empty.
+            if (headerContent != null && !feedLook) {
                 item(key = "header") { headerContent() }
             }
-            item(key = "replay") { replay() }
+            if (feedLook) {
+                if (feedShelves.isNotEmpty()) {
+                    item(key = "feed:chips") {
+                        LookChipRow(
+                            options = feedShelves.map { it.title },
+                            selectedIndex = feedIndex.coerceIn(0, feedShelves.lastIndex),
+                            onSelect = { feedIndex = it },
+                            modifier = Modifier.padding(
+                                start = PAGE_GUTTER,
+                                end = PAGE_GUTTER,
+                                top = 8.dp,
+                                bottom = 2.dp,
+                            ),
+                        )
+                    }
+                    val shelf = feedShelves[feedIndex.coerceIn(0, feedShelves.lastIndex)]
+                    // The filter is over the rows this page already has: the
+                    // chosen shelf, narrowed by what its own titles and second
+                    // lines say. Nothing is fetched and nothing else is searched.
+                    val query = feedQuery.trim()
+                    val rows = if (query.isEmpty()) {
+                        shelf.items
+                    } else {
+                        shelf.items.filter { item ->
+                            item.title.contains(query, ignoreCase = true) ||
+                                item.subtitle.contains(query, ignoreCase = true)
+                        }
+                    }
+                    // The shelf says what it holds, so an artist's cover is drawn
+                    // as a portrait because this is the Artists shelf - never
+                    // because a name looks like one.
+                    val artists = shelf.kind == ShelfKind.ARTISTS
+                    if (rows.isEmpty()) {
+                        item(key = "feed:no-matches") {
+                            MessageState(stringResource(Res.string.library_no_matches, query))
+                        }
+                    } else if (feedViewType == LibraryViewType.GRID) {
+                        // The same items, in the same order, as covers: the app's
+                        // own library grid metrics, so this is the grid the Show
+                        // all page draws rather than a second one invented here.
+                        rows.chunked(feedGrid.columns).forEachIndexed { rowIndex, chunk ->
+                            item(key = "feed:grid:$rowIndex") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+                                ) {
+                                    chunk.forEach { item ->
+                                        LibraryFeedTile(
+                                            item = item,
+                                            width = feedGrid.cardWidth,
+                                            circular = artists,
+                                            onClick = { onShelfItemClick(item) },
+                                            onLongPress = { onShelfItemLongPress(item) },
+                                        )
+                                    }
+                                    repeat(feedGrid.columns - chunk.size) {
+                                        Spacer(Modifier.width(feedGrid.cardWidth))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = rows,
+                            key = { index, item ->
+                                "feed:${shelf.title}:${item.browseId ?: item.videoId ?: item.title}:$index"
+                            },
+                        ) { _, item ->
+                            LibraryFeedRow(
+                                item = item,
+                                circular = artists,
+                                onClick = { onShelfItemClick(item) },
+                                onLongPress = { onShelfItemLongPress(item) },
+                            )
+                        }
+                    }
+                }
+                // Replay stays on the page under this look, below the list: his
+                // mockup has no such row, and dropping it would take the year
+                // story off the only page that offers it.
+                item(key = "replay") { replay() }
+            } else {
+                item(key = "replay") { replay() }
+            }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
-            if (deviceItems.isNotEmpty()) {
+            if (deviceItems.isNotEmpty() && !feedLook) {
                 item(key = "shelf:$onDevice") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
                     LibraryGridShelf(
@@ -178,14 +367,16 @@ fun LibraryScreen(
                     )
                 }
             }
-            extraShelves.forEach { shelf ->
-                item(key = "extra:${shelf.title}") {
-                    LibraryGridShelf(
-                        shelf = shelf,
-                        onItemClick = onExtraItemClick,
-                        onItemLongPress = onExtraItemLongPress,
-                        onShowAll = onExtraShowAll?.let { show -> { show(shelf) } },
-                    )
+            if (!feedLook) {
+                extraShelves.forEach { shelf ->
+                    item(key = "extra:${shelf.title}") {
+                        LibraryGridShelf(
+                            shelf = shelf,
+                            onItemClick = onExtraItemClick,
+                            onItemLongPress = onExtraItemLongPress,
+                            onShowAll = onExtraShowAll?.let { show -> { show(shelf) } },
+                        )
+                    }
                 }
             }
             if (!signedIn) {
@@ -215,6 +406,10 @@ fun LibraryScreen(
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
+                    // Under his look the chips above are these shelves, shown one
+                    // at a time and in full, so drawing the sideways rows as well
+                    // would put the same collections on the page twice.
+                    if (feedLook) return@LazyColumn
                     // A fresh account has no Playlists shelf at all, and that
                     // is exactly the account most in need of the button that
                     // makes one — so the row is drawn either way, empty but
@@ -257,6 +452,7 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -536,3 +732,300 @@ private fun HomeShelf.sortedForLibrary(sort: LibrarySort): HomeShelf = when (sor
 
 /** The library feed whose cards are the account's own — see [PlaylistShelf]. */
 private const val PLAYLISTS = YtMusicRepository.PLAYLISTS_SHELF
+
+/**
+ * His Library header: the page's name at the size a page header is, with the
+ * page's own controls beside it.
+ *
+ * The magnifier is a filter over the rows already below it - it opens a field in
+ * this row, the way the app's own search field looks, and narrows the chosen
+ * shelf as the words are typed. It is drawn only when there is a shelf to
+ * narrow. The one action in the field empties it and leaves the mode, which is
+ * what restores the whole shelf.
+ *
+ * The grid/list button is his toggle, and it switches the same shelf between
+ * rows and covers; the icon is the arrangement a tap would give you, as the
+ * folder pages' own menu does. Nothing here opens another tab or another page.
+ */
+@Composable
+private fun LibraryFeedHeader(
+    title: String,
+    searching: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearchOpen: () -> Unit,
+    onSearchClear: () -> Unit,
+    showControls: Boolean,
+    viewType: LibraryViewType,
+    onToggleView: () -> Unit,
+    onNewPlaylist: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(searching) {
+        if (searching) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .heightIn(min = FEED_HEADER_ROW),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (searching) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(FEED_FIELD)
+                    .clip(RoundedCornerShape(FEED_FIELD_CORNER))
+                    .background(scheme.surfaceVariant)
+                    .padding(start = 10.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.library_filter_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onBackground),
+                        cursorBrush = SolidColor(scheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(FEED_HEADER_ROW)
+                        .clip(CircleShape)
+                        .clickable {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onSearchClear()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.clear),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp),
+                fontWeight = FontWeight.Bold,
+                color = scheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (showControls) {
+                Box(
+                    modifier = Modifier
+                        .size(FEED_HEADER_ROW)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleView),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val grid = viewType == LibraryViewType.GRID
+                    Icon(
+                        imageVector = if (grid) BocchiIcons.ListView else BocchiIcons.GridView,
+                        contentDescription = stringResource(
+                            if (grid) Res.string.switch_to_list_view else Res.string.switch_to_grid_view,
+                        ),
+                        tint = scheme.onBackground,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(FEED_HEADER_ROW)
+                        .clip(CircleShape)
+                        .clickable(onClick = onSearchOpen),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(Res.string.search),
+                        tint = scheme.onBackground,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(FEED_HEADER_ROW)
+                .clip(CircleShape)
+                .clickable(onClick = onNewPlaylist),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = BocchiIcons.Plus,
+                contentDescription = stringResource(Res.string.new_playlist),
+                tint = scheme.onBackground,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+/**
+ * One row of his list: the release's own cover, its name, what it is, and the
+ * chevron that says a tap opens it. The chevron is part of the row, not a second
+ * control - the whole row is the tap target, and holding it still opens the same
+ * menu the cards do.
+ */
+@Composable
+private fun LibraryFeedRow(
+    item: ShelfItem,
+    circular: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // A floor, not a height: his row is 64dp, which is what a cover and
+            // two lines of text measure. At a large text scale the words grow and
+            // the row grows with them instead of cutting the second line.
+            .heightIn(min = FEED_ROW)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(horizontal = PAGE_GUTTER),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(FEED_ART)
+                .clip(if (circular) CircleShape else RoundedCornerShape(FEED_ART_CORNER))
+                .background(scheme.surfaceVariant),
+        ) {
+            if (item.thumbnailUrl != null) {
+                AsyncImage(
+                    model = item.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // His second line is "Playlist · 128 songs". A shelf item carries what
+            // it is - a playlist, an album, an artist - and no track count, so
+            // this is that line as the data has it, and nothing when it has none.
+            if (item.subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * One cell of his grid view: the same release as [LibraryFeedRow], drawn as a
+ * cover with its name under it. Same item, same order, same tap and the same
+ * long-press menu - only the arrangement differs.
+ */
+@Composable
+private fun LibraryFeedTile(
+    item: ShelfItem,
+    width: androidx.compose.ui.unit.Dp,
+    circular: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .width(width)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(if (circular) CircleShape else RoundedCornerShape(FEED_ART_CORNER))
+                .background(scheme.surfaceVariant),
+        ) {
+            if (item.thumbnailUrl != null) {
+                AsyncImage(
+                    model = item.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onBackground,
+            // Two lines here rather than the row's one: a cover is narrower than
+            // the row's words, and a name cut after one line reads as a different
+            // release.
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** His measurements: a 44dp header row, 64dp list rows, 56dp covers on an 8dp corner. */
+private val FEED_HEADER_ROW = 44.dp
+private val FEED_ROW = 64.dp
+private val FEED_ART = 56.dp
+private val FEED_ART_CORNER = 8.dp
+
+/** The filter's field in the header row: his box, at the height of the row's controls. */
+private val FEED_FIELD = 40.dp
+private val FEED_FIELD_CORNER = 12.dp
