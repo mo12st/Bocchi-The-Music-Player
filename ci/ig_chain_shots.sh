@@ -426,7 +426,7 @@ sleep 2
 # ---- 1 to 3: the bar, five destinations, with and without labels ----------
 
 prep INSTAGRAM yes en
-shot shots/01_bar_dark_en.png "Continue listening" "five glyphs, Home selected, no labels"
+shot shots/01_bar_dark_en.png "Your music, on your phone" "five glyphs, Home selected, no labels"
 record bar_dark_en
 
 prep INSTAGRAM yes ar-EG
@@ -440,11 +440,11 @@ record bar_classic_en
 # ---- 4 to 8: the stories row ----------------------------------------------
 
 prep INSTAGRAM yes en
-shot shots/04_home_stories_dark_en.png "Continue listening" "circular artist artwork with names above the shelves"
+shot shots/04_home_stories_dark_en.png "Your music, on your phone" "circular artist artwork with names above the shelves"
 record home_stories_dark_en
 
 prep INSTAGRAM no en
-shot shots/05_home_stories_light_en.png "Continue listening" "the same row on a white page"
+shot shots/05_home_stories_light_en.png "Your music, on your phone" "the same row on a white page"
 record home_stories_light_en
 
 prep INSTAGRAM yes ar-EG
@@ -638,19 +638,19 @@ prep INSTAGRAM yes en
 dump_ui /tmp/ui_38_before.xml || true
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
 sleep 4
-if dump_ui /tmp/ui_38_after.xml && python3 ci/moved.py /tmp/ui_38_before.xml /tmp/ui_38_after.xml "Continue listening" 40; then
+if dump_ui /tmp/ui_38_after.xml && python3 ci/moved.py /tmp/ui_38_before.xml /tmp/ui_38_after.xml "Your music, on your phone" 40; then
   log "  38: the swipe moved the list"
 else
   log "  GATE 38: the swipe did not move the list; this frame is a rest frame and proves nothing about scroll"
 fi
-shot shots/38_home_band_short_scroll_dark_en.png "Continue listening" "Home 200px in: does any sliver of the pill's lettering sit under the strip"
+shot shots/38_home_band_short_scroll_dark_en.png "Your music, on your phone" "Home 200px in: does any sliver of the pill's lettering sit under the strip"
 record home_band_short_scroll_dark_en
 
 adb shell settings put system font_scale 1.3
 prep INSTAGRAM yes en
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
 sleep 4
-shot shots/39_home_band_largefont_dark_en.png "Continue listening" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
+shot shots/39_home_band_largefont_dark_en.png "Your music, on your phone" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
 record home_band_largefont_dark_en
 
 adb shell settings put system font_scale 1.0
@@ -679,35 +679,35 @@ record search_results
 # three and a half at a time, so no single frame can hold all twelve.
 
 prep CYBERPUNK yes en
-shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent, card colours and page gradient"
+shot shots/44_home_cyberpunk_dark_en.png "Your music, on your phone" "Home under Cyberpunk: his accent, card colours and page gradient"
 record home_cyberpunk
 
 prep MONOCHROME yes en
-shot shots/45_home_monochrome_dark_en.png "Continue listening" "Home under Monochrome"
+shot shots/45_home_monochrome_dark_en.png "Your music, on your phone" "Home under Monochrome"
 record home_monochrome
 
 prep AURORA yes en
-shot shots/46_home_aurora_dark_en.png "Continue listening" "Home under Aurora"
+shot shots/46_home_aurora_dark_en.png "Your music, on your phone" "Home under Aurora"
 record home_aurora
 
 prep RETRO_ANALOG yes en
-shot shots/47_home_retro_analog_dark_en.png "Continue listening" "Home under Retro Analog"
+shot shots/47_home_retro_analog_dark_en.png "Your music, on your phone" "Home under Retro Analog"
 record home_retro_analog
 
 prep AMOLED_NEON yes en
-shot shots/48_home_amoled_neon_dark_en.png "Continue listening" "Home under AMOLED Neon"
+shot shots/48_home_amoled_neon_dark_en.png "Your music, on your phone" "Home under AMOLED Neon"
 record home_amoled_neon
 
 prep DREAMY_PASTEL yes en
-shot shots/49_home_dreamy_pastel_en.png "Continue listening" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
+shot shots/49_home_dreamy_pastel_en.png "Your music, on your phone" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
 record home_dreamy_pastel
 
 prep EDITORIAL yes en
-shot shots/50_home_editorial_en.png "Continue listening" "Home under Editorial with the device in dark: the theme pins light itself"
+shot shots/50_home_editorial_en.png "Your music, on your phone" "Home under Editorial with the device in dark: the theme pins light itself"
 record home_editorial
 
 prep LIQUID_GLASS yes en
-shot shots/51_home_liquid_glass_dark_en.png "Continue listening" "Home under Liquid Glass"
+shot shots/51_home_liquid_glass_dark_en.png "Your music, on your phone" "Home under Liquid Glass"
 record home_liquid_glass
 
 prep INSTAGRAM yes en
@@ -751,7 +751,7 @@ adb shell settings put system font_scale 1.3
 prep INSTAGRAM yes en
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
 sleep 4
-shot shots/39_home_band_largefont_dark_en.png "Continue listening" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
+shot shots/39_home_band_largefont_dark_en.png "Your music, on your phone" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
 record home_band_largefont_dark_en
 
 adb shell settings put system font_scale 1.0
@@ -780,35 +780,35 @@ record search_results
 # three and a half at a time, so no single frame can hold all twelve.
 
 prep CYBERPUNK yes en
-shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent, card colours and page gradient"
+shot shots/44_home_cyberpunk_dark_en.png "Your music, on your phone" "Home under Cyberpunk: his accent, card colours and page gradient"
 record home_cyberpunk
 
 prep MONOCHROME yes en
-shot shots/45_home_monochrome_dark_en.png "Continue listening" "Home under Monochrome"
+shot shots/45_home_monochrome_dark_en.png "Your music, on your phone" "Home under Monochrome"
 record home_monochrome
 
 prep AURORA yes en
-shot shots/46_home_aurora_dark_en.png "Continue listening" "Home under Aurora"
+shot shots/46_home_aurora_dark_en.png "Your music, on your phone" "Home under Aurora"
 record home_aurora
 
 prep RETRO_ANALOG yes en
-shot shots/47_home_retro_analog_dark_en.png "Continue listening" "Home under Retro Analog"
+shot shots/47_home_retro_analog_dark_en.png "Your music, on your phone" "Home under Retro Analog"
 record home_retro_analog
 
 prep AMOLED_NEON yes en
-shot shots/48_home_amoled_neon_dark_en.png "Continue listening" "Home under AMOLED Neon"
+shot shots/48_home_amoled_neon_dark_en.png "Your music, on your phone" "Home under AMOLED Neon"
 record home_amoled_neon
 
 prep DREAMY_PASTEL yes en
-shot shots/49_home_dreamy_pastel_en.png "Continue listening" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
+shot shots/49_home_dreamy_pastel_en.png "Your music, on your phone" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
 record home_dreamy_pastel
 
 prep EDITORIAL yes en
-shot shots/50_home_editorial_en.png "Continue listening" "Home under Editorial with the device in dark: the theme pins light itself"
+shot shots/50_home_editorial_en.png "Your music, on your phone" "Home under Editorial with the device in dark: the theme pins light itself"
 record home_editorial
 
 prep LIQUID_GLASS yes en
-shot shots/51_home_liquid_glass_dark_en.png "Continue listening" "Home under Liquid Glass"
+shot shots/51_home_liquid_glass_dark_en.png "Your music, on your phone" "Home under Liquid Glass"
 record home_liquid_glass
 
 prep INSTAGRAM yes en
