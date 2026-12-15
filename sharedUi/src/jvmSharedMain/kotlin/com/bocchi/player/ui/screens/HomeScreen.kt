@@ -901,6 +901,9 @@ private val AVATAR_ROOM = 52.dp
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
+/** How far the heading lifts the app's own Home into the band, for every look but his. */
+private val HOME_TITLE_LIFT = 52.dp
+
 /**
  * The one heading style, wherever a heading is drawn.
  *
@@ -912,9 +915,6 @@ private const val LOGO_TO_FONT = 0.9f
  * that cannot be read is not a heading.
  */
 @Composable
-/** How far the heading lifts the app's own Home into the band. */
-private val HOME_TITLE_LIFT = 52.dp
-
 internal fun sectionHeaderTitleStyle(text: String): TextStyle {
     val headingScale = LocalHeadingScale.current
     val headingWeight = LocalHeadingWeight.current
