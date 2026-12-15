@@ -1823,6 +1823,66 @@ PYFIELD73
   exit 0
 fi
 
+# ---- SHOTS_ONLY=playing_mark: one frame of the Library's playing row ---------
+# The playing mark was the one thing the Library re-shoots could not settle: the
+# dumps taken after playing a track carried no 'Now playing' node at all, which is
+# either the mark not being drawn or the row not exposing that description. This
+# takes one frame of the Songs shelf in list view with a track playing, and prints
+# every text and description the page carries, so the frame and the dump answer
+# the same question together.
+
+if [ "${SHOTS_ONLY:-}" = "playing_mark" ]; then
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_pm_lib.xml; then
+    ALBUM=$(python3 ci/library_page.py /tmp/ui_pm_lib.xml --pick-row || true)
+    log "  playing: opening the album '${ALBUM}'"
+    if [ -n "$ALBUM" ] && xy=$(text_xy /tmp/ui_pm_lib.xml "$ALBUM"); then
+      adb shell input tap $xy
+      sleep 13
+      dump_ui /tmp/ui_pm_album.xml || true
+    fi
+    SONG=$(python3 ci/library_page.py /tmp/ui_pm_album.xml --pick-song 2>/dev/null || true)
+    log "  playing: tapping the song '${SONG}'"
+    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_pm_album.xml "$SONG" 2>/dev/null); then
+      adb shell input tap $xy
+      sleep 16
+    else
+      log "  MISMATCH 210: no song row on the album page, so nothing is playing"
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 9
+    tap_text "Songs" || log "  note: no Songs chip, so the shelf is whatever the page opened on"
+    sleep 9
+    if dump_ui /tmp/ui_pm_mark.xml; then
+      python3 - /tmp/ui_pm_mark.xml "${SONG:-}" <<'PYPM' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+song = sys.argv[2] if len(sys.argv) > 2 else ""
+nodes = list(root.iter("node"))
+def b(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return tuple(v) if len(v) == 4 else None
+rows = []
+for n in nodes:
+    if song and song in (n.get("text") or ""):
+        rows.append(((n.get("text") or "").strip(), (n.get("content-desc") or "").strip(), b(n)))
+print("  mark: the playing song's own nodes: %s" % (rows or "none"))
+descs = sorted({(n.get("content-desc") or "").strip() for n in nodes} - {""})
+print("  mark: any description mentioning playing: %s" % [d for d in descs if "playing" in d.lower()])
+print("  mark: every description on the page: %s" % descs)
+PYPM
+      adb exec-out screencap -p > shots/210_library73_playing_row_en.png
+      log "  210_library73_playing_row_en.png: the Songs shelf in list view with a track playing"
+      record playing_mark
+    fi
+  fi
+  log ""
+  log "  SHOTS_ONLY=playing_mark: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
@@ -2932,65 +2992,6 @@ prep INSTAGRAM yes en
 
 # ---- the record -----------------------------------------------------------
 
-# ---- SHOTS_ONLY=playing_mark: one frame of the Library's playing row ---------
-# The playing mark was the one thing the Library re-shoots could not settle: the
-# dumps taken after playing a track carried no 'Now playing' node at all, which is
-# either the mark not being drawn or the row not exposing that description. This
-# takes one frame of the Songs shelf in list view with a track playing, and prints
-# every text and description the page carries, so the frame and the dump answer
-# the same question together.
-
-if [ "${SHOTS_ONLY:-}" = "playing_mark" ]; then
-  prep_source INSTAGRAM yes en local
-  tap_desc "Library"
-  sleep 10
-  if dump_ui /tmp/ui_pm_lib.xml; then
-    ALBUM=$(python3 ci/library_page.py /tmp/ui_pm_lib.xml --pick-row || true)
-    log "  playing: opening the album '${ALBUM}'"
-    if [ -n "$ALBUM" ] && xy=$(text_xy /tmp/ui_pm_lib.xml "$ALBUM"); then
-      adb shell input tap $xy
-      sleep 13
-      dump_ui /tmp/ui_pm_album.xml || true
-    fi
-    SONG=$(python3 ci/library_page.py /tmp/ui_pm_album.xml --pick-song 2>/dev/null || true)
-    log "  playing: tapping the song '${SONG}'"
-    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_pm_album.xml "$SONG" 2>/dev/null); then
-      adb shell input tap $xy
-      sleep 16
-    else
-      log "  MISMATCH 210: no song row on the album page, so nothing is playing"
-    fi
-    adb shell input keyevent 4 >/dev/null 2>&1
-    sleep 9
-    tap_text "Songs" || log "  note: no Songs chip, so the shelf is whatever the page opened on"
-    sleep 9
-    if dump_ui /tmp/ui_pm_mark.xml; then
-      python3 - /tmp/ui_pm_mark.xml "${SONG:-}" <<'PYPM' | tee -a "$OUT"
-import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-song = sys.argv[2] if len(sys.argv) > 2 else ""
-nodes = list(root.iter("node"))
-def b(n):
-    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
-    return tuple(v) if len(v) == 4 else None
-rows = []
-for n in nodes:
-    if song and song in (n.get("text") or ""):
-        rows.append(((n.get("text") or "").strip(), (n.get("content-desc") or "").strip(), b(n)))
-print("  mark: the playing song's own nodes: %s" % (rows or "none"))
-descs = sorted({(n.get("content-desc") or "").strip() for n in nodes} - {""})
-print("  mark: any description mentioning playing: %s" % [d for d in descs if "playing" in d.lower()])
-print("  mark: every description on the page: %s" % descs)
-PYPM
-      adb exec-out screencap -p > shots/210_library73_playing_row_en.png
-      log "  210_library73_playing_row_en.png: the Songs shelf in list view with a track playing"
-      record playing_mark
-    fi
-  fi
-  log ""
-  log "  SHOTS_ONLY=playing_mark: stopping here"
-  exit 0
-fi
 
 adb logcat -d > shots/logcat.txt
 if grep -q 'FATAL EXCEPTION' shots/logcat.txt; then
