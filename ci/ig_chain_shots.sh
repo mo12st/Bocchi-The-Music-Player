@@ -1446,9 +1446,14 @@ PYBAR
     # after the locale switch and the frames simply did not exist.
     prep_source "$1" "$2" "$3" local
     if ! tap_desc "$4"; then
-      log "  the '${4}' tab was not tappable straight after the look was set, so it is retried once"
-      sleep 8
-      tap_desc "$4" || { log "  step: the '${4}' tab is not on screen"; return 1; }
+      # The previous frame can leave the app on the player, which has no tab bar:
+      # Back out of whatever is on screen before deciding the tab is missing.
+      log "  the '${4}' tab was not on screen straight after the look was set, so Back is pressed twice and it is retried"
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 3
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 6
+      tap_desc "$4" || { log "  step: the '${4}' tab is not on screen even after Back"; return 1; }
     fi
     sleep 10
     dump_ui /tmp/ui_v_lib.xml || { log "  step: no dump of the Library page"; return 1; }
