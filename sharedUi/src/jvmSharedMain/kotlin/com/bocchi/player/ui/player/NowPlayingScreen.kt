@@ -124,6 +124,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -154,7 +155,7 @@ import com.bocchi.player.ui.components.ExplicitBadge
 import com.bocchi.player.ui.components.VideoThumbnails
 import com.bocchi.player.ui.components.rememberVinylAngle
 import com.bocchi.player.ui.components.VinylDisc
-import com.bocchi.player.ui.components.VINYL_PEEK
+import com.bocchi.player.ui.components.VINYL_PEEK_DP
 import com.bocchi.player.ui.components.menuAnchor
 import com.bocchi.player.ui.theme.HideStatusBar
 import com.bocchi.player.ui.theme.LocalVinylCover
@@ -3450,12 +3451,12 @@ fun NowPlayingScreen(
                         // theirs. Sizing it off the width alone is what pushed the
                         // credits down across the scrubber on anything but a phone.
                         // With the record behind it, the sleeve leaves the disc
-                        // room at the end edge: centred, with the disc pushed out
-                        // by [VINYL_PEEK] of the sleeve's side, a sleeve of this
-                        // side puts the disc's far edge exactly on the content's
-                        // end edge. Every other look keeps the whole width.
+                        // its width at the end edge: centred, with the disc pushed
+                        // out by [VINYL_PEEK_DP], a sleeve of this side puts the
+                        // disc's far edge exactly on the content's end edge. Every
+                        // other look keeps the whole width.
                         val sideRoom = if (vinylRecordLook) {
-                            maxWidth / (1f + 2f * VINYL_PEEK)
+                            maxWidth - VINYL_PEEK_DP * 2
                         } else {
                             maxWidth
                         }
@@ -3754,29 +3755,34 @@ fun NowPlayingScreen(
                         }
 
                         // His record: the app's own disc, behind the sleeve and
-                        // pushed out towards the end, so a crescent of it shows
-                        // past the cover. Its square is the sleeve's own, measured
-                        // at layout time from the same rect the sleeve is drawn at,
-                        // so the two are one size and move together; it reports no
-                        // height and only the box's width, so nothing above it
-                        // reflows. As the sleeve closes into the bar it fades with
-                        // it, where the mini player's own disc stands in for it.
+                        // pushed out past its end edge by a fixed width, so a
+                        // crescent of it shows. Its side is the cover's own drawn
+                        // side - the cover breathes with the paused shrink, and a
+                        // disc of any other size would either hide behind it or
+                        // ring it - and it is clipped at the cover's edge, so
+                        // every pixel it draws is outside the cover.
+                        //
+                        // It is shown with the player open and fades as the sheet
+                        // reaches the bar: dockT is 1 fully open and falls to 0 at
+                        // the mini player, where that bar's own disc stands in.
                         if (vinylRecordLook && !videoMode) {
                             Box(
                                 modifier = Modifier.layout { measurable, constraints ->
                                     val rect = sleeveRect()
                                     val side = rect.height.roundToInt().coerceAtLeast(0)
+                                    val peek = VINYL_PEEK_DP.roundToPx()
                                     val placeable = measurable.measure(Constraints.fixed(side, side))
                                     // The box's full width, not zero: a zero-wide
                                     // node lands on the parent's right edge in a
                                     // right-to-left layout, and these rects are
-                                    // left-to-right pixels from its left edge.
+                                    // left-to-right pixels from its left edge. Its
+                                    // height stays zero, because the sleeve reports
+                                    // none and this must not give the box one.
                                     layout(constraints.maxWidth, 0) {
-                                        val out = (side * VINYL_PEEK).roundToInt()
                                         val x = if (vinylRtl) {
-                                            rect.left.roundToInt() - out
+                                            rect.left.roundToInt() - peek
                                         } else {
-                                            rect.left.roundToInt() + out
+                                            rect.left.roundToInt() + peek
                                         }
                                         placeable.place(x, rect.top.roundToInt())
                                     }
@@ -3785,9 +3791,20 @@ fun NowPlayingScreen(
                                 VinylDisc(
                                     Modifier
                                         .fillMaxSize()
+                                        // Outside the turn, so the clip stays on
+                                        // the cover's edge while the disc turns
+                                        // inside it.
+                                        .drawWithContent {
+                                            val peek = VINYL_PEEK_DP.toPx()
+                                            if (vinylRtl) {
+                                                clipRect(right = peek) { drawContent() }
+                                            } else {
+                                                clipRect(left = size.width - peek) { drawContent() }
+                                            }
+                                        }
                                         .graphicsLayer {
                                             rotationZ = vinylAngle.value
-                                            alpha = 1f - dockT()
+                                            alpha = dockT()
                                         },
                                 )
                             }

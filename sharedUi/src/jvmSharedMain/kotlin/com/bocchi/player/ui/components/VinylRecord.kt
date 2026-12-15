@@ -111,11 +111,13 @@ private const val VINYL_RIM = 0.22f
 // ---- The three numbers his eye decides, all of them here ----
 
 /**
- * How far the player's record shows past the cover, as a share of the cover's
- * side. The sleeve is sized so that this share of it still lands inside the
- * page's content width - see the player's `wantArt`.
+ * How far the player's record shows past the cover, in dp rather than as a share
+ * of the cover: the cover breathes - the app shrinks it while the track is
+ * paused - and a share of a size that moves is a crescent that moves with it.
+ * A fixed width is the same crescent in every state, and the sleeve is sized
+ * around it: see the player's `wantArt`.
  */
-const val VINYL_PEEK = 0.30f
+val VINYL_PEEK_DP = 56.dp
 
 /**
  * The bar's record. Larger than the cover it hides behind, because at the
