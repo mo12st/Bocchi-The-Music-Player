@@ -152,8 +152,12 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.bocchi.player.ui.components.ExplicitBadge
 import com.bocchi.player.ui.components.VideoThumbnails
+import com.bocchi.player.ui.components.rememberVinylAngle
+import com.bocchi.player.ui.components.VinylDisc
+import com.bocchi.player.ui.components.VINYL_PEEK
 import com.bocchi.player.ui.components.menuAnchor
 import com.bocchi.player.ui.theme.HideStatusBar
+import com.bocchi.player.ui.theme.LocalVinylCover
 import com.bocchi.player.ui.theme.rememberScreenOrientation
 import com.bocchi.player.ui.theme.StatusBarIcons
 import com.bocchi.player.ui.theme.stableStatusBarInsets
@@ -1058,6 +1062,18 @@ fun NowPlayingScreen(
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
     val videoMode = showsMusicVideo(song)
+    // His record, behind the cover. Read here rather than beside the sleeve so the
+    // angle survives every change of state below: it turns only while a track is
+    // playing and keeps where it stopped when one pauses.
+    val vinylRecordLook = LocalVinylCover.current
+    // Read here rather than in the layout: the sleeve's own direction is measured
+    // inside a measure block, which this one cannot see.
+    val vinylRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val vinylAngle = rememberVinylAngle(
+        playing = isPlaying && vinylRecordLook,
+        reduceMotion = reduceAnimation,
+    )
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
@@ -3723,6 +3739,45 @@ fun NowPlayingScreen(
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
 
+                        // His record: the app's own disc, behind the sleeve and
+                        // pushed out towards the end, so a crescent of it shows
+                        // past the cover. Its square is the sleeve's own, measured
+                        // at layout time from the same rect the sleeve is drawn at,
+                        // so the two are one size and move together; it reports no
+                        // height and only the box's width, so nothing above it
+                        // reflows. As the sleeve closes into the bar it fades with
+                        // it, where the mini player's own disc stands in for it.
+                        if (vinylRecordLook && !videoMode) {
+                            Box(
+                                modifier = Modifier.layout { measurable, constraints ->
+                                    val rect = sleeveRect()
+                                    val side = rect.height.roundToInt().coerceAtLeast(0)
+                                    val placeable = measurable.measure(Constraints.fixed(side, side))
+                                    // The box's full width, not zero: a zero-wide
+                                    // node lands on the parent's right edge in a
+                                    // right-to-left layout, and these rects are
+                                    // left-to-right pixels from its left edge.
+                                    layout(constraints.maxWidth, 0) {
+                                        val out = (side * VINYL_PEEK).roundToInt()
+                                        val x = if (vinylRtl) {
+                                            rect.left.roundToInt() - out
+                                        } else {
+                                            rect.left.roundToInt() + out
+                                        }
+                                        placeable.place(x, rect.top.roundToInt())
+                                    }
+                                },
+                            ) {
+                                VinylDisc(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            rotationZ = vinylAngle.value
+                                            alpha = 1f - dockT()
+                                        },
+                                )
+                            }
+                        }
                         // The sleeve proper — card, banner and thumbnail in turn, see
                         // [sleeveRect]. Separate from the slot below, which keeps the
                         // card's place for the stats line and the gestures: a banner

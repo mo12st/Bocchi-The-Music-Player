@@ -88,3 +88,13 @@ val LocalSearchTiles = staticCompositionLocalOf { false }
  * Library page it already had.
  */
 val LocalLibraryFeed = staticCompositionLocalOf { false }
+
+/**
+ * Whether the player puts his record behind the cover: the disc the Home feed's
+ * post already draws, at the sleeve's own size and turning under it, and the
+ * same disc at the mini player's scale.
+ *
+ * The same look decision as [LocalStoriesRow], and every other look keeps the
+ * player it already had.
+ */
+val LocalVinylCover = staticCompositionLocalOf { false }

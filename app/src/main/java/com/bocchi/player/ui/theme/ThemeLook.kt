@@ -106,6 +106,8 @@ class ThemeLook(
     val tabLabels: Boolean? = null,
     /** Whether Home leads with a row of circular artwork above its shelves. */
     val storiesRow: Boolean = false,
+    /** Whether the player sets a record behind the cover; see LocalVinylCover. */
+    val vinylCover: Boolean = false,
 )
 
 /**
@@ -237,6 +239,7 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         shapes = InstagramShapes,
         tabLabels = false,
         storiesRow = true,
+        vinylCover = true,
     )
 
     AppTheme.CYBERPUNK -> tokenLook(AppTheme.CYBERPUNK)

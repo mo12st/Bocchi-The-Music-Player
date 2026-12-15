@@ -47,8 +47,12 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -67,6 +71,9 @@ import com.bocchi.player.ui.player.rememberPlayerSkipMotion
 import com.bocchi.player.ui.player.PlayerPlayPauseGlyph
 import com.bocchi.player.ui.player.rememberPlayerPlayPauseMotion
 import com.bocchi.player.ui.player.AndroidMusicVideo
+import com.bocchi.player.ui.components.VinylDisc
+import com.bocchi.player.ui.components.rememberVinylAngle
+import com.bocchi.player.ui.theme.LocalVinylCover
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
@@ -380,6 +387,14 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation,
     )
+    // His record behind this bar's cover, read here so the angle holds across a
+    // track change. It turns only while this bar's track is playing, and only in
+    // the look that asks for it, so no other look pays for the animation.
+    val vinylRecordLook = LocalVinylCover.current
+    val vinylAngle = rememberVinylAngle(
+        playing = isPlaying && vinylRecordLook && animationsActive,
+        reduceMotion = reduceAnimation,
+    )
     // percent rather than a dp figure, so the corner stays exactly half the
     // height if the row's contents ever change it — which is what keeps a pill
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
@@ -435,6 +450,29 @@ fun MiniPlayer(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
                 label = "miniArtWidth",
             )
+            // His record, at this bar's scale: the cover's own height, pushed out
+            // towards the row's start so a crescent shows past it. Drawn in a slot
+            // of no width and no extra height, so the bar's height, the row's
+            // spacing and every other glyph on it are exactly what they were.
+            if (vinylRecordLook && !showsPicture) {
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                Box(
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val side = MINI_VINYL_SIZE.roundToPx()
+                        val peek = MINI_VINYL_PEEK.roundToPx()
+                        val placeable = measurable.measure(Constraints.fixed(side, side))
+                        layout(0, side) {
+                            placeable.place(if (rtl) -(side - peek) else -peek, 0)
+                        }
+                    },
+                ) {
+                    VinylDisc(
+                        Modifier
+                            .size(MINI_VINYL_SIZE)
+                            .graphicsLayer { rotationZ = vinylAngle.value },
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = 40.dp)
@@ -557,3 +595,9 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+/** The mini player's record: the cover's own height, so the row keeps its height. */
+private val MINI_VINYL_SIZE = 40.dp
+
+/** How far it shows past that cover - inside the row's own 12dp gutter. */
+private val MINI_VINYL_PEEK = 8.dp
