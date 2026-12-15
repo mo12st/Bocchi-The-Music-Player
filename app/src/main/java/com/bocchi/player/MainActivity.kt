@@ -1,6 +1,7 @@
 package com.bocchi.player
 
 import com.bocchi.player.ui.components.InstagramTopBar
+import com.bocchi.player.ui.components.HomeWordmark
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -422,6 +423,7 @@ import com.bocchi.player.ui.replay.ReplayStoryPage
 import com.bocchi.player.ui.replay.rememberReplayState
 import com.bocchi.player.ui.theme.BocchiTheme
 import com.bocchi.player.ui.theme.LocalPageGradient
+import com.bocchi.player.ui.theme.LocalStoriesRow
 import com.bocchi.player.ui.theme.rememberArtworkPalette
 import com.bocchi.player.data.canvas.AppleArtistArtRepository
 import com.bocchi.player.data.canvas.keyColors
@@ -4224,12 +4226,22 @@ private fun BocchiApp(
                             // for it. Instagram has no wordmark on Search - the
                             // field takes that end - so Search keeps its field and
                             // the other three carry the name.
-                            InstagramTopBar(
-                                wordmark = stringResource(R.string.app_name),
-                                avatarUrl = null,
-                                onAvatarClick = {},
-                                showAvatar = false,
-                            )
+                            //
+                            // Home, under the look that opens with the circles,
+                            // wears his own wordmark instead: his name alone in his
+                            // script face, centred, with no accent stop. The other
+                            // tabs keep the app's mark, so nothing but this page
+                            // moves.
+                            if (selectedTab == TAB_HOME && LocalStoriesRow.current) {
+                                HomeWordmark(stringResource(R.string.app_name))
+                            } else {
+                                InstagramTopBar(
+                                    wordmark = stringResource(R.string.app_name),
+                                    avatarUrl = null,
+                                    onAvatarClick = {},
+                                    showAvatar = false,
+                                )
+                            }
                         }
                     } else null,
                     // The field is a control on its pill; the wordmark is drawn
