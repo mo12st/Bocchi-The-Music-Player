@@ -90,26 +90,30 @@ XML
 # restarts, so the old version silently left the app in English and every Arabic
 # frame was an English screen with an Arabic name. This one sets the persisted
 # locale, restarts the framework, and stops the run if the device did not take it.
-set_locale() {  # $1 = ar-EG or en-US, applied to the app, not to the device
-  # The device-locale route was what kept dying: the device reported ar-EG, the app
-  # relaunched, and it still drew English. A per-app locale needs no framework
-  # restart at all, so it is the path used here. The device keeps its own locale.
+set_locale() {  # $1 = ar-EG or en-US
   local loc="$1" got
   adb root >/dev/null 2>&1 || true
   adb wait-for-device
-  adb shell am force-stop $P >/dev/null 2>&1 || true
-  if [ "$loc" = "ar-EG" ]; then
-    got=$(adb shell "cmd locale set-app-locales $P --user 0 --locales ar-EG" 2>&1 | tr -d '\r' | tail -2 | tr '\n' ' ')
-    log "  app locale -> ar-EG: ${got:-no output}"
-  else
-    got=$(adb shell "cmd locale set-app-locales $P --user 0 --locales ''" 2>&1 | tr -d '\r' | tail -2 | tr '\n' ' ')
-    log "  app locale -> cleared: ${got:-no output}"
+  got=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
+  if [ "$got" != "$loc" ]; then
+    log "  locale: '$got' -> '$loc', restarting the framework"
+    adb shell "setprop persist.sys.locale $loc" >/dev/null 2>&1 || true
+    adb shell "setprop ctl.restart zygote" >/dev/null 2>&1 || true
+    sleep 15
+    adb wait-for-device
+    sleep 15
+    got=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
   fi
-  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
-  wait_for_app || true
-  sleep 8
+  if [ "$got" != "$loc" ]; then
+    log "LOCALE FAILED $loc: the device reports '$got'. Stopping, because any frame shot now would be the wrong language under the right name."
+    adb logcat -d > shots/logcat.txt 2>/dev/null || true
+    exit 1
+  fi
   return 0
 }
+
+# What the device says is not what the app draws. Arabic must actually be on the
+# screen, or the run stops here rather than photographing English.
 assert_language() {  # $1 = the locale prep asked for
   local loc="$1" i
   case "$loc" in
