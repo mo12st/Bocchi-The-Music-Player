@@ -1470,10 +1470,43 @@ PYBAR
     return 0
   }
 
+
+# The record behind the sleeve is drawn in near-black, so whether it exists is a
+# count of ink, not an opinion about a picture. vinyl_pixels.py takes a raw
+# capture and the dump that says where the sleeve's rectangle is; a frame whose
+# own gate fails is deleted rather than kept, and says MISMATCH.
+vinyl_check() {  # $1 dump, $2 what is being measured -> numbers in the log, no frame
+  local dump=$1 what=$2 out
+  adb exec-out screencap > /tmp/vinyl.raw || return 1
+  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" 2>&1); then
+    echo "$out" | tee -a "$OUT"
+    log "  $what: the record shows behind the sleeve"
+    return 0
+  fi
+  echo "$out" | tee -a "$OUT"
+  log "  MISMATCH $what: the record does not show behind the sleeve"
+  return 1
+}
+
+vinyl_frame() {  # $1 dump, $2 frame, $3 caption
+  local dump=$1 frame=$2 caption=$3 out
+  adb exec-out screencap -p > "$frame"
+  adb exec-out screencap > /tmp/vinyl.raw || { rm -f "$frame"; return 1; }
+  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" 2>&1); then
+    echo "$out" | tee -a "$OUT"
+    log "  $(basename "$frame"): $caption"
+    return 0
+  fi
+  echo "$out" | tee -a "$OUT"
+  rm -f "$frame"
+  log "  MISMATCH $(basename "$frame"): the record does not show, so the frame was deleted rather than kept"
+  return 1
+}
+
   # ---- A: playing, dark, the disc behind the cover ----------------------
   if play_and_open INSTAGRAM yes en "Library"; then
-    adb exec-out screencap -p > shots/190_vinyl72_player_playing_en.png
-    log "  190_vinyl72_player_playing_en.png: the now-playing screen with a track playing"
+    dump_ui /tmp/ui_v190.xml || true
+    vinyl_frame /tmp/ui_v190.xml shots/190_vinyl72_player_playing_en.png "the now-playing screen with a track playing, the record behind the sleeve" || true
     record vinyl72_player_playing
     motion_pair "playing" /tmp/vq1.png /tmp/vq2.png || true
 
@@ -1483,18 +1516,20 @@ PYBAR
     # Both captures are kept: 191 is the paused screen, 191b is the same screen
     # two seconds later, and the pair is what says whether the record turned.
     if motion_pair "paused" shots/191_vinyl72_player_paused_en.png shots/191b_vinyl72_player_paused_t2_en.png; then
-      log "  191_vinyl72_player_paused_en.png: the same screen paused, and 191b two seconds later is identical"
-      record vinyl72_player_paused
+      log "  191_vinyl72_player_paused_en.png: the same screen paused, and 191b two seconds later is identical, so nothing turned"
     else
-      log "  191_vinyl72_player_paused_en.png: the same screen paused; 191b is the capture two seconds later that shows what still moves"
+      log "  191_vinyl72_player_paused_en.png: the same screen paused; 191b is the capture two seconds later that shows what still moved"
+    fi
+    if dump_ui /tmp/ui_v191.xml; then
+      vinyl_check /tmp/ui_v191.xml "191_vinyl72_player_paused_en.png" || true
       record vinyl72_player_paused
     fi
 
     # ---- C: a track change, the disc still behind the cover ------------
     adb shell input keyevent 87 >/dev/null 2>&1
     sleep 13
-    adb exec-out screencap -p > shots/192_vinyl72_player_next_track_en.png
-    log "  192_vinyl72_player_next_track_en.png: after a track change"
+    dump_ui /tmp/ui_v192.xml || true
+    vinyl_frame /tmp/ui_v192.xml shots/192_vinyl72_player_next_track_en.png "after a track change, the record still behind the sleeve" || true
     record vinyl72_player_next_track
 
     # ---- D: the mini player with the disc ------------------------------
@@ -1526,8 +1561,8 @@ PYBAR
     if [ -z "$LUMA" ] || [ "$LUMA" -lt "$LIGHT_LUMA_MIN" ]; then
       log "  MISMATCH 194: the light look did not take - the page's mean luma is ${LUMA:-unreadable}, under $LIGHT_LUMA_MIN - so no frame was written"
     else
-      adb exec-out screencap -p > shots/194_vinyl72_player_light_en.png
-      log "  194_vinyl72_player_light_en.png: the player on a white page (mean luma $LUMA)"
+      dump_ui /tmp/ui_v194.xml || true
+      vinyl_frame /tmp/ui_v194.xml shots/194_vinyl72_player_light_en.png "the player on a white page (mean luma $LUMA)" || true
       record vinyl72_player_light
     fi
   else
@@ -1536,8 +1571,8 @@ PYBAR
 
   # ---- F: Arabic, right to left -------------------------------------
   if play_and_open INSTAGRAM yes ar-EG "المكتبة"; then
-    adb exec-out screencap -p > shots/195_vinyl72_player_ar.png
-    log "  195_vinyl72_player_ar.png: the player in Arabic, right to left"
+    dump_ui /tmp/ui_v195.xml || true
+    vinyl_frame /tmp/ui_v195.xml shots/195_vinyl72_player_ar.png "the player in Arabic, right to left, the record on the other edge" || true
     record vinyl72_player_ar
   else
     log "  MISSING 195: the player did not open in Arabic"
@@ -1546,8 +1581,8 @@ PYBAR
   # ---- G: large text -------------------------------------------------
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
   if play_and_open INSTAGRAM yes en "Library"; then
-    adb exec-out screencap -p > shots/196_vinyl72_player_large_text_en.png
-    log "  196_vinyl72_player_large_text_en.png: the player at font scale 1.3"
+    dump_ui /tmp/ui_v196.xml || true
+    vinyl_frame /tmp/ui_v196.xml shots/196_vinyl72_player_large_text_en.png "the player at font scale 1.3, the record behind the sleeve" || true
     record vinyl72_player_large_text
   else
     log "  MISSING 196: the player did not open at font scale 1.3, so the large-text frame does not exist"
@@ -1556,8 +1591,8 @@ PYBAR
 
   # ---- H: a track with no artwork, so the disc stands alone ----------
   if play_and_open INSTAGRAM yes en "Library"; then
-    adb exec-out screencap -p > shots/197_vinyl72_player_no_art_en.png
-    log "  197_vinyl72_player_no_art_en.png: a track with no artwork, the disc on its own"
+    dump_ui /tmp/ui_v197.xml || true
+    vinyl_frame /tmp/ui_v197.xml shots/197_vinyl72_player_no_art_en.png "a track with no artwork, the record on its own" || true
     record vinyl72_player_no_art
   else
     log "  MISSING 197: the player did not open for a track with no artwork, so that frame does not exist"
