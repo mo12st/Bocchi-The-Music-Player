@@ -1518,6 +1518,188 @@ PYBAR
   exit 0
 fi
 
+# ---- SHOTS_ONLY=library73: the Library frames 0073 unblocks ------------------
+# Only what the header defect withheld: the grid, the alphabet strip with the
+# Songs shelf chosen, the playing mark in both views and then paused, the light
+# look, the filter open with the field's own top edge measured, and the page with
+# the phone's music gone. Each frame is gated, and the header frame measures where
+# the page's own title sits, because "the inset is applied" is a question about a
+# pixel, not about a description.
+
+if [ "${SHOTS_ONLY:-}" = "library73" ]; then
+  header_top() {  # $1 dump -> the page title's top edge
+    python3 - "$1" <<'PYTOP'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if (n.get("text") or "").strip() == "Library":
+        v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+        if len(v) == 4 and v[3] > v[1]:
+            print(v[1])
+            sys.exit(0)
+sys.exit(1)
+PYTOP
+  }
+
+  # ---- A: the header below the band, on the Songs shelf ----------------
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l73_list.xml; then
+    TOP=$(header_top /tmp/ui_l73_list.xml || true)
+    log "  header: the page title's top edge is at ${TOP:-unknown}px"
+    gate_lib /tmp/ui_l73_list.xml shots/200_library73_dark_list_en.png "Library in list view with its header below the app's band" --list
+    record library73_dark_list
+  fi
+  if tap_text "Songs"; then
+    sleep 8
+    if dump_ui /tmp/ui_l73_songs.xml; then
+      gate_lib /tmp/ui_l73_songs.xml shots/201_library73_songs_en.png "the Songs shelf chosen, its rows" --chip Songs
+      record library73_songs
+    fi
+  else
+    log "  MISMATCH 201: no Songs chip"
+  fi
+
+  # ---- B: the grid, with the toggle now reachable ----------------------
+  if tap_desc "Switch to grid view"; then
+    sleep 9
+    if dump_ui /tmp/ui_l73_grid.xml; then
+      gate_lib /tmp/ui_l73_grid.xml shots/202_library73_dark_grid_en.png "the Songs shelf as covers" --grid
+      record library73_dark_grid
+    fi
+    tap_desc "Switch to list view"
+    sleep 6
+  else
+    log "  MISMATCH 202: the grid toggle is still not reachable"
+  fi
+
+  # ---- C: the alphabet strip, with a songs shelf and Z to A ------------
+  if tap_text "A - Z"; then
+    sleep 6
+    if ! tap_text "Alphabetical (Z to A)"; then tap_text "Z - A" || true; fi
+    sleep 8
+    if dump_ui /tmp/ui_l73_sort.xml; then
+      if python3 - /tmp/ui_l73_sort.xml <<'PYSORT73' | tee -a "$OUT"
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+letters = [t for t in texts if len(t) == 1 and t.isalpha()]
+print("  sort: control reads Z - A: %s" % ("Z - A" in texts))
+print("  sort: strip letters: %s" % (letters or "none"))
+print("  sort: rows now: %s" % " | ".join(t for t in texts if len(t) > 3)[:200])
+sys.exit(0 if "Z - A" in texts and len(letters) >= 2 else 1)
+PYSORT73
+      then
+        adb exec-out screencap -p > shots/203_library73_sort_strip_en.png
+        log "  203_library73_sort_strip_en.png: Z to A with the alphabet strip on the page"
+        record library73_sort_strip
+      else
+        log "  MISMATCH 203: no strip letters with a songs shelf sorted Z to A"
+      fi
+    fi
+  fi
+
+  # ---- D: the playing mark, in list then in grid ----------------------
+  if dump_ui /tmp/ui_l73_rows.xml; then
+    SONG=$(python3 ci/library_page.py /tmp/ui_l73_rows.xml --pick-song || true)
+    log "  playing: tapping the row '${SONG}'"
+    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_l73_rows.xml "$SONG"); then
+      adb shell input tap $xy
+      sleep 15
+      if dump_ui /tmp/ui_l73_playing.xml && grep -q 'content-desc="Now playing"' /tmp/ui_l73_playing.xml; then
+        adb exec-out screencap -p > shots/204_library73_playing_list_en.png
+        log "  204_library73_playing_list_en.png: the playing track marked on its row"
+        record library73_playing_list
+      else
+        log "  MISMATCH 204: no 'Now playing' marker on the list"
+      fi
+      if tap_desc "Switch to grid view"; then
+        sleep 10
+        if dump_ui /tmp/ui_l73_playing_grid.xml && grep -q 'content-desc="Now playing"' /tmp/ui_l73_playing_grid.xml; then
+          adb exec-out screencap -p > shots/205_library73_playing_grid_en.png
+          log "  205_library73_playing_grid_en.png: the mark on the cover in grid view"
+          record library73_playing_grid
+        else
+          log "  MISMATCH 205: no 'Now playing' marker in grid view"
+        fi
+        tap_desc "Switch to list view"
+        sleep 6
+      fi
+      adb shell input keyevent 127 >/dev/null 2>&1
+      sleep 5
+      if dump_ui /tmp/ui_l73_paused.xml; then
+        if grep -q 'content-desc="Now playing"' /tmp/ui_l73_paused.xml; then
+          log "  paused: the marker is still there"
+        else
+          adb exec-out screencap -p > shots/206_library73_paused_en.png
+          log "  206_library73_paused_en.png: paused, no row claims to be playing"
+          record library73_paused
+        fi
+      fi
+    fi
+  fi
+
+  # ---- E: the light look ---------------------------------------------
+  prep_source INSTAGRAM no en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l73_light.xml; then
+    gate_lib /tmp/ui_l73_light.xml shots/207_library73_light_en.png "the same page on a white page" --list
+    record library73_light
+  fi
+
+  # ---- E2: the filter open, where the field was cut by the status bar ---
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l73_field0.xml && xy=$(header_search_xy /tmp/ui_l73_field0.xml); then
+    adb shell input tap $xy
+    sleep 6
+    adb shell input text "Line"
+    sleep 7
+    if dump_ui /tmp/ui_l73_field.xml; then
+      FIELD_TOP=$(python3 - /tmp/ui_l73_field.xml <<'PYFIELD73'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+        if len(v) == 4 and v[3] > v[1]:
+            print(v[1])
+            sys.exit(0)
+sys.exit(1)
+PYFIELD73
+)
+      log "  filter field: its top edge is at ${FIELD_TOP:-unknown}px"
+      gate_lib /tmp/ui_l73_field.xml shots/209_library73_filter_open_en.png "the filter open, its field clear of the status bar" --filter
+      record library73_filter_open
+    fi
+  else
+    log "  MISMATCH 209: could not open the filter"
+  fi
+
+  # ---- F: a phone with no music --------------------------------------
+  adb shell rm -f /sdcard/Music/*.mp3 >/dev/null 2>&1 || true
+  adb shell content delete --uri content://media/external/audio/media --where "\"_data like '/sdcard/Music/%'\"" >/dev/null 2>&1 || true
+  adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+  sleep 8
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 12
+  if dump_ui /tmp/ui_l73_empty.xml; then
+    adb exec-out screencap -p > shots/208_library73_no_music_en.png
+    log "  208_library73_no_music_en.png: the page with the phone's music gone"
+    python3 ci/library_page.py /tmp/ui_l73_empty.xml | tee -a "$OUT"
+    record library73_no_music
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=library73: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
