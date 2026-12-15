@@ -498,11 +498,12 @@ if [ "${SHOTS_ONLY:-}" = "scroll" ]; then
   # the previous run pressed back twice while Home was already showing, walked
   # out to the launcher, and then swiped the app drawer. am start keeps the
   # playback the mini player exists for, which force-stop would not.
-  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
-  sleep 5
-  if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
-    log "  scroll: the app is not in front, so nothing was swiped"
-  fi
+  # A relaunch, not just a bring-to-front: Continue listening and the Replay pill
+  # are built when Home loads its state, so in the session that did the playing
+  # neither exists yet. The populated run had both after this same relaunch, and
+  # the mini player survives it.
+  prep INSTAGRAM yes en
+  sleep 6
   # Tapping the shelf rows leaves the list scrolled past the post, so go back to
   # the top first and then make one measured swipe: the question is what one
   # scroll below the post shows, not what the bottom of the list shows.
