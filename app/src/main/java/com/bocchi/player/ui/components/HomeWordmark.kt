@@ -19,8 +19,12 @@ import com.bocchi.player.R
 
 /**
  * His script face, for the Home wordmark and nothing else. Grand Hotel, SIL Open
- * Font License 1.1 - the notice ships in `docs/licenses/GrandHotel-OFL.txt`, as
- * the app's Cairo face does.
+ * Font License 1.1. The notice travels with the app twice over: committed at
+ * `docs/licenses/GrandHotel-OFL.txt` for readers of the repository, and bundled
+ * at `assets/licenses/GrandHotel-OFL.txt`, which is the copy packaged into every
+ * APK under that same path. Assets rather than `res/raw` because release builds
+ * set `isShrinkResources = true`: an unreferenced raw resource is dropped, an
+ * asset is packaged as it stands.
  */
 private val GrandHotel = FontFamily(Font(R.font.grand_hotel))
 
@@ -37,12 +41,22 @@ private val GrandHotel = FontFamily(Font(R.font.grand_hotel))
  * The room at each end is the account circle's, mirrored, so a long name or a
  * large system font scale ellipsises before the words can reach the avatar
  * instead of sliding under it.
+ *
+ * Centring is not the bar's centring on its own. The bar's accessory slot runs
+ * from the page gutter (16dp) to where the actions begin, which is 8dp before a
+ * 44dp control: 68dp in from the trailing gutter. Its own middle therefore sits
+ * 26dp left of the bar's middle (and 26dp right of it in RTL). Padding the start
+ * by the whole 52dp difference puts the words back on the bar's centre, and it
+ * mirrors by itself because `start` follows the layout direction. The cost is
+ * 52dp of name room, so a long name ellipsises that much sooner.
  */
 @Composable
 fun HomeWordmark(wordmark: String) {
     val latin = remember(wordmark) { wordmark.none { it.code in 0x0600..0x06FF } }
     Box(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = BAR_CENTRE_COMPENSATION),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -64,3 +78,10 @@ fun HomeWordmark(wordmark: String) {
 
 /** The account circle's width plus its gutter: the room the bar reserves at its end. */
 private val WORDMARK_ROOM = 52.dp
+
+/**
+ * What the bar's accessory slot is shorter at its start than at its end: the
+ * gutter (16dp) against the accessory gap (8dp) plus the account circle (44dp).
+ * Half of it is how far the slot's middle sits off the bar's middle.
+ */
+private val BAR_CENTRE_COMPENSATION = 52.dp
