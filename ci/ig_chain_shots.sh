@@ -467,6 +467,216 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
+# 0064 gives Search his field, his chips and his tile grid, and gives Home's post
+# byline room to grow. This run photographs the byline at the default size and at
+# font scale 1.3, then Search in Arabic, dark and light, types a real query, taps
+# a tile, switches source with the logcat open, checks Cyberpunk still has the
+# original Search, and finally takes the network away to see what Search does
+# when the mood request cannot answer.
+
+if [ "${SHOTS_ONLY:-}" = "search" ]; then
+  # --- Home's byline, the accessibility half of 0064 -----------------------
+  prep INSTAGRAM yes en
+  shot shots/110_home_byline_default_en.png "Local" "Home's post byline at the default text size"
+  record home_byline_default
+
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1
+  prep INSTAGRAM yes en
+  sleep 3
+  shot shots/111_home_byline_large_font_en.png "Local" "Home's post byline at font scale 1.3: two lines, neither cut"
+  record home_byline_large_font
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1
+
+  # --- Search in Arabic first, while the locale switch still takes ---------
+  prep INSTAGRAM yes ar-EG
+  tap_desc "بحث"
+  sleep 8
+  shot shots/120_search_dark_ar.png "@ARABIC@" "Search in Arabic under the Instagram look"
+  record search_dark_ar
+
+  # --- Search dark, and the empty page's own parts ------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 8
+  shot shots/121_search_dark_en.png "Spotify" "Search under Instagram, dark: his field, his source chips and the tile grid"
+  record search_dark_en
+
+  prep INSTAGRAM no en
+  tap_desc "Search"
+  sleep 8
+  shot shots/122_search_light_en.png "Spotify" "the same empty Search page on a white page"
+  record search_light_en
+
+  # --- One real mood tile -------------------------------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 8
+  tile=no
+  if dump_ui /tmp/ui_tile.xml; then
+    before=$(python3 ci/ui_texts.py /tmp/ui_tile.xml 2>/dev/null | md5sum)
+    xy=$(python3 - /tmp/ui_tile.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+# The tile grid sits under the field and the chips: take the topmost clickable
+# node that starts below 600px and is at least 200px on a side.
+best = None
+for n in root.iter("node"):
+    if n.get("clickable") != "true":
+        continue
+    b = box(n)
+    if not b or b[1] < 600:
+        continue
+    if (b[2] - b[0]) < 200 or (b[3] - b[1]) < 200:
+        continue
+    if best is None or b[1] < best[1]:
+        best = b
+if best is None:
+    sys.exit(1)
+print((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)
+PY
+) || true
+    if [ -n "${xy:-}" ]; then
+      adb shell input tap $xy
+      sleep 10
+      if dump_ui /tmp/ui_tile_after.xml; then
+        after=$(python3 ci/ui_texts.py /tmp/ui_tile_after.xml 2>/dev/null | md5sum)
+        if [ "$before" != "$after" ]; then
+          adb exec-out screencap -p > shots/123_search_tile_destination_en.png
+          log "  123_search_tile_destination_en.png: a tile opened its own page, the screen changed from the grid"
+          record search_tile_destination
+          tile=yes
+        fi
+      fi
+    fi
+  fi
+  if [ "$tile" = no ]; then
+    log "  MISMATCH 123: no tile tap changed the screen, so no frame was written"
+    dump_ui shots/ui_search_tile_failed.xml || true
+  fi
+
+  # --- A typed query, and the source switch, with the logcat watched ------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 8
+  typed=no
+  if dump_ui /tmp/ui_field.xml; then
+    xy=$(python3 - /tmp/ui_field.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        b = box(n)
+        if b:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+) || true
+    if [ -n "${xy:-}" ]; then
+      adb shell input tap $xy
+      sleep 3
+      adb shell input text "line"
+      sleep 3
+      adb shell input keyevent 66
+      sleep 10
+      typed=yes
+    fi
+  fi
+  if [ "$typed" = yes ]; then
+    shot shots/124_search_typed_en.png "line" "a typed query on Search under Instagram"
+    record search_typed
+    adb logcat -c >/dev/null 2>&1 || true
+    # The first source chip is the device/library one; tapping it asks Search to
+    # answer from this device instead of the catalogue.
+    chip=no
+    if dump_ui /tmp/ui_chips.xml; then
+      before=$(python3 ci/ui_texts.py /tmp/ui_chips.xml 2>/dev/null | md5sum)
+      xy=$(python3 - /tmp/ui_chips.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+# The chips sit in the band under the field: clickable, wider than tall, in the
+# first 600px of the page below the field's own top.
+cands = []
+for n in root.iter("node"):
+    if n.get("clickable") != "true":
+        continue
+    b = box(n)
+    if not b or b[1] < 200 or b[1] > 700:
+        continue
+    if (b[2] - b[0]) < 120 or (b[3] - b[1]) > 200:
+        continue
+    cands.append(b)
+if not cands:
+    sys.exit(1)
+b = min(cands, key=lambda x: x[0])
+print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+PY
+) || true
+      if [ -n "${xy:-}" ]; then
+        adb shell input tap $xy
+        sleep 10
+        adb logcat -d > shots/logcat_source_switch.txt 2>/dev/null || true
+        if dump_ui /tmp/ui_chips_after.xml; then
+          after=$(python3 ci/ui_texts.py /tmp/ui_chips_after.xml 2>/dev/null | md5sum)
+          if [ "$before" != "$after" ]; then
+            adb exec-out screencap -p > shots/125_search_source_switch_en.png
+            log "  125_search_source_switch_en.png: the first source chip changed what Search shows"
+            record search_source_switch
+            chip=yes
+          fi
+        fi
+        log "  source switch: the query appears in the log $(grep -c 'line' shots/logcat_source_switch.txt 2>/dev/null || echo 0) times, network lines $(grep -ci 'http' shots/logcat_source_switch.txt 2>/dev/null || echo 0)"
+      fi
+    fi
+    if [ "$chip" = no ]; then
+      log "  MISMATCH 125: no chip tap changed the screen, so no frame was written"
+      dump_ui shots/ui_search_chip_failed.xml || true
+    fi
+  else
+    log "  MISMATCH 124: could not type into the field, so no typed frame was written"
+    dump_ui shots/ui_search_field_failed.xml || true
+  fi
+
+  # --- The original Search, on a look that does not ask for his -----------
+  prep CYBERPUNK yes en
+  tap_desc "Search"
+  sleep 8
+  shot shots/126_search_cyberpunk_en.png "Search" "Search under Cyberpunk keeps the app's own page"
+  record search_cyberpunk
+
+  # --- And with the network taken away ------------------------------------
+  adb shell svc wifi disable >/dev/null 2>&1 || true
+  adb shell svc data disable >/dev/null 2>&1 || true
+  sleep 5
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 10
+  if dump_ui /tmp/ui_offline.xml; then
+    adb exec-out screencap -p > shots/127_search_offline_en.png
+    log "  127_search_offline_en.png: Search with no network, written whatever it shows so the state is on record"
+    record search_offline
+  else
+    log "  offline: the screen could not be dumped at all"
+    adb logcat -d > shots/logcat_offline.txt 2>/dev/null || true
+  fi
+  adb shell svc wifi enable >/dev/null 2>&1 || true
+  adb shell svc data enable >/dev/null 2>&1 || true
+
+  log ""
+  log "  SHOTS_ONLY=search: the byline, his Search page and a real query, stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=mark: the wordmark, the record's inset, and the marks that ---
 # ---- must not change --------------------------------------------------------
 # 0061 anchors the record on its own edge, 0062 gives Home his wordmark and 0063
