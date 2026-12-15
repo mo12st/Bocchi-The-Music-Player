@@ -727,6 +727,107 @@ prep_screen INSTAGRAM yes en appearance
 scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance page at its top: Theme, Color theme, and the start of the Style row" "@BAR@" Home
 record theme_picker_top_dark_en
 
+# 0054 replaces the sideways Style row with a tile grid, so the picker frames read
+# the grid instead: the whole grid, the selected border on a dark tile and on a
+# light one, and the mode row under it. 'Retro Analog' and 'Dreamy Pastel' are
+# labels only his themes carry, which 'Liquid Glass' was not: that one is also a
+# blur toggle further down the page.
+
+scroll_until "Retro Analog" 6 Home; shot shots/57_theme_grid_dark_en.png "Retro Analog" "the theme grid: twelve tiles, and whether the names fit inside them" "@BAR@" Home
+record theme_grid_dark_en
+
+tap_text "Instagram"; sleep 2
+scroll_until "Instagram" 6 Home; shot shots/58_theme_tile_selected_dark_en.png "Instagram" "the selected border on a dark tile" "@BAR@" Home
+record theme_tile_selected_dark_en
+
+tap_text "Dreamy Pastel"; sleep 2
+scroll_until "Dreamy Pastel" 6 Home; shot shots/59_theme_tile_selected_light_en.png "Dreamy Pastel" "the selected border on a light tile" "@BAR@" Home
+record theme_tile_selected_light_en
+
+scroll_until "dark mode" 8 Home; shot shots/60_theme_mode_row_dark_en.png "dark mode" "the mode row under the grid: System, Light, Dark" "@BAR@" Home
+record theme_mode_row_dark_en
+
+adb shell settings put system font_scale 1.3
+prep INSTAGRAM yes en
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200
+sleep 4
+shot shots/39_home_band_largefont_dark_en.png "Continue listening" "Home 200px in at the largest font scale: does any sliver of lettering show under the strip"
+record home_band_largefont_dark_en
+
+adb shell settings put system font_scale 1.0
+prep INSTAGRAM yes en
+
+# ---- 33 and 34: the two heading positions 0032 changed ---------------------
+
+prep INSTAGRAM yes en
+tap_until "Explore" "Discover" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3 \
+ ; shot shots/33_discover_mixes_dark_en.png "Show all" "Discover at the mixes header: does Show all still read as a control without its pill"
+record discover_mixes
+
+prep INSTAGRAM yes en
+tap_until "Your device" "Search" && tap_text "Search" && sleep 2 \
+  && adb shell input text "bocchi" && sleep 5 \
+ ; shot shots/34_search_results_dark_en.png "Clear search" "Search with a query typed: the results and their rhythm"
+record search_results
+
+# ---- 40 to 56: the twelve looks, and Home under each of his eight ----------
+# Order matters here. The eight Home frames and the two Library frames are what
+# the author is waiting on and they need no locale switch, so they are shot first;
+# the picker frames come after, because the Arabic switch has twice died late in a
+# run and taken everything behind it down with it.
+#
+# The twelve looks are not tiles: they are a Style row that scrolls sideways, about
+# three and a half at a time, so no single frame can hold all twelve.
+
+prep CYBERPUNK yes en
+shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent, card colours and page gradient"
+record home_cyberpunk
+
+prep MONOCHROME yes en
+shot shots/45_home_monochrome_dark_en.png "Continue listening" "Home under Monochrome"
+record home_monochrome
+
+prep AURORA yes en
+shot shots/46_home_aurora_dark_en.png "Continue listening" "Home under Aurora"
+record home_aurora
+
+prep RETRO_ANALOG yes en
+shot shots/47_home_retro_analog_dark_en.png "Continue listening" "Home under Retro Analog"
+record home_retro_analog
+
+prep AMOLED_NEON yes en
+shot shots/48_home_amoled_neon_dark_en.png "Continue listening" "Home under AMOLED Neon"
+record home_amoled_neon
+
+prep DREAMY_PASTEL yes en
+shot shots/49_home_dreamy_pastel_en.png "Continue listening" "Home under Dreamy Pastel with the device in dark: the theme pins light itself"
+record home_dreamy_pastel
+
+prep EDITORIAL yes en
+shot shots/50_home_editorial_en.png "Continue listening" "Home under Editorial with the device in dark: the theme pins light itself"
+record home_editorial
+
+prep LIQUID_GLASS yes en
+shot shots/51_home_liquid_glass_dark_en.png "Continue listening" "Home under Liquid Glass"
+record home_liquid_glass
+
+prep INSTAGRAM yes en
+tap_until "Albums" "Library" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/52_library_metadata_dark_en.png "Line Timing" "a Library row: his title and the metadata line under it"
+record library_metadata_dark_en
+
+prep INSTAGRAM yes ar-EG
+tap_until "الألبومات" "المكتبة" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/53_library_metadata_dark_ar.png "Line Timing" "the same row in Arabic: his title and metadata line, and the section label without tracking"
+record library_metadata_dark_ar
+
+# The picker, Arabic first while the switch is fresh, then English at two sizes.
+prep_screen INSTAGRAM yes ar-EG appearance
+scroll_until "إنستجرام" 4 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic: the same sections and the Style row" "@BAR@" الرئيسية
+record theme_picker_dark_ar
+
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance page at its top: Theme, Color theme, and the start of the Style row" "@BAR@" Home
+record theme_picker_top_dark_en
+
 # The Style row's labels sit under the mini player at this scroll position, which
 # hides the only thing that says which look is which. Lift the page before reading
 # the row, and swipe the row at its new height.
