@@ -501,7 +501,25 @@ if [ "${SHOTS_ONLY:-}" = "local" ]; then
 
   prep CYBERPUNK yes en
   sleep 6
-  local_shot shots/82_home_cyberpunk_stories_dark_en.png "the record's margin and the frame's edge under his palette"
+  # Cyberpunk does not enable the stories row in its look, so this frame is not
+  # gated on circles: it is here for the record's margin and the frame's edge.
+  # What it must prove is that Home drew at all, on Local, with the post on it.
+  cyberpunk_shot() {  # $1 = file, $2 = caption
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_cp_shot.xml; then
+        if grep -qF "Local" /tmp/ui_cp_shot.xml && grep -qF 'content-desc="Play"' /tmp/ui_cp_shot.xml; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): Local in force and the post's own play control on screen -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): no post on screen under Cyberpunk, so no frame was written. $2"
+    return 1
+  }
+  cyberpunk_shot shots/82_home_cyberpunk_stories_dark_en.png "the record's margin and the frame's edge under his palette"
   record home_cyberpunk_stories_dark
 
   # One circle tapped: the page its own source opens must be the local artist's
