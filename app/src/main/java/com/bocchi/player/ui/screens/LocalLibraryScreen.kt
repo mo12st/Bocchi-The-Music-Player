@@ -428,12 +428,19 @@ private fun LocalLibraryFeed(
         // Show all page draws rather than a second one.
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         Box(Modifier.fillMaxSize()) {
+            // The top inset is on the header below, not on the list: this page
+            // draws its own band clearance in the classic branch too, and the
+            // list keeps only the bottom clearance for the mini player and the
+            // tab bar. The account page's feed carries the whole inset in its
+            // list instead, so its header takes none - one of the two, never
+            // both, or the header ends up a band's height too low.
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
             ) {
                 item(key = "feed:header") {
                     LibraryFeedHeader(
+                        modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
                         title = title,
                         subtitle = pluralStringResource(R.plurals.song_count_plural, sorted.size, sorted.size),
                         searching = searching,

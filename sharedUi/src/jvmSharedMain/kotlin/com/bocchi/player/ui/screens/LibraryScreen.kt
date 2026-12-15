@@ -770,6 +770,13 @@ fun LibraryFeedHeader(
     onNewPlaylist: (() -> Unit)? = null,
     /** The page's own sort control, drawn between the name and the icons. */
     sortControl: (@Composable () -> Unit)? = null,
+    /**
+     * The header's own place on the page. The row has no inset of its own: a
+     * page whose list already carries the top inset passes nothing here, and a
+     * page whose list keeps only the bottom clearance passes the top inset
+     * here. One of the two, never both.
+     */
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
@@ -782,7 +789,7 @@ fun LibraryFeedHeader(
         }
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
             .heightIn(min = FEED_HEADER_ROW),
