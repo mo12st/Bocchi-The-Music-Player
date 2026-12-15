@@ -125,6 +125,20 @@ assert_language() {  # $1 = the locale prep asked for
         fi
         sleep 5
       done
+      # The device reports the locale but the app has not recreated yet: restart it
+      # and look again before calling the run off.
+      log "  language: still English after the switch, restarting the app once"
+      adb shell am force-stop $P >/dev/null 2>&1 || true
+      adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
+      wait_for_app || true
+      sleep 10
+      for i in 1 2 3 4; do
+        if dump_ui /tmp/ui_lang.xml && has_arabic /tmp/ui_lang.xml; then
+          log "  language: Arabic on screen after the restart"
+          return 0
+        fi
+        sleep 5
+      done
       log "LOCALE FAILED $loc: the app is still drawing English. Stopping, because a frame shot now would be an English screen under an Arabic name."
       adb logcat -d > shots/logcat.txt 2>/dev/null || true
       exit 1
@@ -666,16 +680,24 @@ prep_screen INSTAGRAM yes en appearance
 scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance picker at its top: the four shipped looks and what fits of his" "@BAR@" Home
 record theme_picker_top_dark_en
 
-scroll_until "Liquid Glass" 14 Home; shot shots/41_theme_picker_end_dark_en.png "Liquid Glass" "the picker scrolled to its end: his eight looks, the last one labelled" "@BAR@" Home
-record theme_picker_end_dark_en
+# The looks live in the Style row, which scrolls sideways: about three and a half
+# fit on screen, so no single frame can hold twelve. These frames cover the row.
+style_swipe() { adb shell input swipe 900 $((H * 77 / 100)) 200 $((H * 77 / 100)) 300; sleep 2; }
+
+style_swipe; shot shots/54_theme_row_1_dark_en.png "Style" "the Style row one swipe in: the looks past the first three" "@BAR@" Home
+record theme_row_1_dark_en
+style_swipe; shot shots/55_theme_row_2_dark_en.png "Style" "the Style row two swipes in" "@BAR@" Home
+record theme_row_2_dark_en
+style_swipe; style_swipe; shot shots/56_theme_row_end_dark_en.png "Style" "the Style row at its end: the last looks he added" "@BAR@" Home
+record theme_row_end_dark_en
 
 prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until "ليكويد جلاس" 14 الرئيسية; shot shots/42_theme_picker_dark_ar.png "ليكويد جلاس" "the same picker in Arabic, scrolled to its end" "@BAR@" الرئيسية
+scroll_until "إنستجرام" 4 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic: the same sections and the Style row" "@BAR@" الرئيسية
 record theme_picker_dark_ar
 
 adb shell settings put system font_scale 1.3
 prep_screen INSTAGRAM yes en appearance
-scroll_until "Liquid Glass" 16 Home; shot shots/43_theme_picker_largefont_dark_en.png "Liquid Glass" "the picker at the largest font scale: nothing clipped, the last look reachable" "@BAR@" Home
+scroll_until "Instagram" 4 Home; shot shots/43_theme_picker_largefont_dark_en.png "Instagram" "the Appearance page at the largest font scale: nothing clipped in the sections above the Style row" "@BAR@" Home
 record theme_picker_largefont_dark_en
 adb shell settings put system font_scale 1.0
 
