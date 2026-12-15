@@ -46,6 +46,18 @@ jobs:
         name: bocchi-prod-release-signed
         path: app/build/outputs/apk/prod/release/*.apk
 
+    # The arm64 split on its own, because the universal APK is 80MB and the whole
+    # artifact is 111MB: a phone cannot open either. This one is 37.8MB, so it
+    # fits a Telegram bot's 50MB file cap and installs with one tap. The splits
+    # themselves come from the abi block in app/build.gradle.kts, so nothing in
+    # the app had to change for it.
+    - name: Upload the arm64 split on its own
+      uses: actions/upload-artifact@v4
+      with:
+        name: bocchi-arm64-release
+        path: app/build/outputs/apk/prod/release/*arm64-v8a*.apk
+        if-no-files-found: error
+
     # Built by the same assembleProdRelease, with the same key. The watch app
     # only pairs with a phone app signed by the same key, so a prod watch APK
     # for these phone builds can only come from here, never a local build.
