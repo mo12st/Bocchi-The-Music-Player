@@ -156,6 +156,7 @@ data class HomePost(
     val onMore: () -> Unit,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: UiState<List<HomeShelf>>,
