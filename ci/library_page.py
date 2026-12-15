@@ -11,6 +11,7 @@ shelf cannot answer.
     library_page.py <dump> --pick-row
     library_page.py <dump> --pick-query
 """
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -42,12 +43,18 @@ def read(path):
     return texts, descs, has_field
 
 
+COUNT = re.compile(r"^\d+\s+(songs?|tracks?|albums?|playlists?|artists?)$", re.I)
+SORT = re.compile(r"^[A-Za-z] ?- ?[A-Za-z]$")
+
+
 def rows(texts):
+    """Texts that can be a row's own title: not a control, not a chip, not the
+    page's count tile and not its sort control."""
     out = []
     for t in texts:
         if t in CONTROLS or t in CHIPS:
             continue
-        if len(t) < 4:
+        if len(t) < 4 or COUNT.match(t) or SORT.match(t):
             continue
         out.append(t)
     return out

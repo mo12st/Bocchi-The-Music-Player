@@ -85,6 +85,44 @@ XML
   adb shell "cat /data/data/$P/shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q app_theme
 }
 
+# The same preferences with the page's own source chosen as well. The Library tab
+# draws the account's page only when the source is the account's; the default is
+# the phone's own files, which is a different page.
+set_look_source() {  # $1 = AppTheme, $2 = ThemeMode, $3 = home_source
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  cat > /tmp/prefs_source.xml <<XML
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="onboarding_complete" value="true" />
+    <string name="app_theme">$1</string>
+    <string name="theme_mode">$2</string>
+    <string name="home_source">$3</string>
+</map>
+XML
+  adb push /tmp/prefs_source.xml /data/local/tmp/prefs_source.xml >/dev/null 2>&1 || return 1
+  adb shell "mkdir -p /data/data/$P/shared_prefs" >/dev/null 2>&1 || true
+  adb shell "cat /data/local/tmp/prefs_source.xml > /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1 || return 1
+  local uid
+  uid=$(adb shell "stat -c %u /data/data/$P" | tr -d '\r')
+  adb shell "chown -R $uid:$uid /data/data/$P/shared_prefs" >/dev/null 2>&1 || true
+  adb shell "chmod 660 /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1 || true
+  adb shell "cat /data/data/$P/shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q home_source
+}
+
+# One launch with a known look, mode, language and source.
+prep_source() {  # $1 look, $2 night yes/no, $3 locale, $4 home_source
+  set_locale "$3" || exit 1
+  set_night "$2"
+  if ! set_look_source "$1" SYSTEM "$4"; then
+    log "  COULD NOT WRITE THE PREFERENCES for $1 with source $4"
+    return 1
+  fi
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 9
+  assert_language "$3"
+}
+
 # The locale, on API 29, for real. `cmd locale set-app-locales` is an API 33
 # command and `settings put system system_locales` only lands after the framework
 # restarts, so the old version silently left the app in English and every Arabic
@@ -863,7 +901,7 @@ PYTXT
   texts_count() { sed -n 's/.*texts: \([0-9]*\).*/\1/p' <<<"$1"; }
 
   # ---- A: dark, list view ------------------------------------------------
-  prep INSTAGRAM yes en
+  prep_source INSTAGRAM yes en youtube
   tap_desc "Library"
   sleep 10
   FIRST_ROW=""
@@ -930,7 +968,7 @@ PYTXT
   fi
 
   # ---- E: a row opens what it opened before, and Back comes back ---------
-  prep INSTAGRAM yes en
+  prep_source INSTAGRAM yes en youtube
   tap_desc "Library"
   sleep 10
   if dump_ui /tmp/ui_lib_rows.xml; then
@@ -988,7 +1026,7 @@ PYMENU
   fi
 
   # ---- G: the Artists shelf draws portraits ------------------------------
-  prep INSTAGRAM yes en
+  prep_source INSTAGRAM yes en youtube
   tap_desc "Library"
   sleep 10
   if tap_text "Artists"; then
@@ -1002,7 +1040,7 @@ PYMENU
   fi
 
   # ---- H: the light look -------------------------------------------------
-  prep INSTAGRAM no en
+  prep_source INSTAGRAM no en youtube
   tap_desc "Library"
   sleep 10
   if dump_ui /tmp/ui_lib_light.xml; then
@@ -1012,8 +1050,8 @@ PYMENU
 
   # ---- I: Arabic, right to left -----------------------------------------
   (
-    prep INSTAGRAM yes ar-EG
-    tap_bar 3 rtl
+    prep_source INSTAGRAM yes ar-EG youtube
+    tap_desc "المكتبة"
     sleep 10
     shot shots/159_library68_dark_ar.png "@ARABIC@" "the Library page in Arabic, right to left"
     record library68_dark_ar
@@ -1021,7 +1059,7 @@ PYMENU
 
   # ---- J: large text ----------------------------------------------------
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
-  prep INSTAGRAM yes en
+  prep_source INSTAGRAM yes en youtube
   tap_desc "Library"
   sleep 11
   if dump_ui /tmp/ui_lib_big.xml; then
