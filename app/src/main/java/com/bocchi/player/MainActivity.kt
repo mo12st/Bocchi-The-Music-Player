@@ -2635,12 +2635,10 @@ private fun BocchiApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    // Home'''s stories row: this device'''s own top artists, from the same summary
-    // Replay and Profile read. Empty until that read lands, which is why the row
-    // is simply absent on a first run rather than a row of grey circles.
-    // Home's stories row, and Radio's mixes for Discover: both lifted out of this
-    // composable with the pages below, so it stays under the JVM's method limit.
-    val homeStories = rememberHomeStories(replay.summary)
+    // Radio's mixes for Discover: lifted out of this composable with the pages
+    // below, so it stays under the JVM's method limit. Home's stories row is
+    // built at Home's own call site, where the source it follows and the
+    // shelves it falls back to are both in scope.
     val mixesItems = rememberMixItems(mixesState)
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
@@ -3740,7 +3738,16 @@ private fun BocchiApp(
                                 showMoods = !hideHomeMoods &&
                                     (homeSource == HOME_SOURCE_YOUTUBE || homeSource == HOME_SOURCE_MIXED),
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
-                                stories = homeStories,
+                                stories = rememberHomeStories(
+                                    summary = replay.summary,
+                                    homeSource = homeSource,
+                                    localSource = HOME_SOURCE_LOCAL,
+                                    mixedSource = HOME_SOURCE_MIXED,
+                                    shelves = (visibleHomeState as? UiState.Success<List<HomeShelf>>)
+                                        ?.data.orEmpty(),
+                                    deviceSongs = (libraryState as? UiState.Success<com.bocchi.player.data.model.LibraryPage>)
+                                        ?.data?.librarySongs.orEmpty(),
+                                ),
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
                             )

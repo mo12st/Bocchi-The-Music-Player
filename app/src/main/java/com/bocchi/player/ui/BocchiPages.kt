@@ -45,6 +45,8 @@ import com.bocchi.player.R
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.ui.theme.LocalAppTokens
 import com.bocchi.player.data.model.KeyedMix
+import com.bocchi.player.data.model.ShelfKind
+import com.bocchi.player.data.model.ShelfLayout
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.model.TopPick
@@ -78,21 +80,58 @@ import com.bocchi.player.ui.screens.ReplayYearBadge
  * is the thing being moved.
  */
 
+/** How many circles the row holds. */
+private const val STORIES_MAX = 12
+
 /**
- * Home's stories row: this device's own top artists, from the same summary the
- * Replay and Profile pages read. Empty until that read lands, which is why the
- * row is absent on a first run rather than a row of grey circles.
+ * Home's stories row: the circles above the post.
+ *
+ * Three sources, in this order and never mixed, so that every circle opens the
+ * page its own source would open:
+ *
+ * 1. What this device has actually played, from the same Replay summary the
+ *    Replay and Profile pages read. Only artists that carry a page id, because
+ *    a circle nobody can open is worse than one that is not drawn.
+ * 2. Nothing played yet, on Local or on Mixed: the device's own tagged artists,
+ *    built by the very function the Library's artist cards are built by, so a
+ *    circle lands on exactly the page that card opens.
+ * 3. Nothing played yet on a catalogue source: that catalogue's own artist
+ *    shelf, when the account has one. Spotify has no artist shelf, so its Home
+ *    draws no row.
+ *
+ * Empty is a real answer at every step. A first run with an empty library gets
+ * no row rather than a row of grey circles, and nothing here is a placeholder.
  */
 @Composable
-fun rememberHomeStories(summary: ReplaySummary?): List<ShelfItem> = remember(summary) {
-    summary?.artists.orEmpty().take(12).map { artist ->
-        ShelfItem(
-            title = artist.title,
-            subtitle = artist.subtitle.orEmpty(),
-            thumbnailUrl = artist.artworkUrl,
-            videoId = null,
-            browseId = artist.browseId,
-        )
+fun rememberHomeStories(
+    summary: ReplaySummary?,
+    homeSource: String,
+    localSource: String,
+    mixedSource: String,
+    shelves: List<HomeShelf>,
+    deviceSongs: List<Song>,
+): List<ShelfItem> = remember(summary, homeSource, localSource, mixedSource, shelves, deviceSongs) {
+    val played = summary?.artists.orEmpty()
+        .filter { it.browseId != null }
+        .take(STORIES_MAX)
+        .map { artist ->
+            ShelfItem(
+                title = artist.title,
+                subtitle = artist.subtitle.orEmpty(),
+                thumbnailUrl = artist.artworkUrl,
+                videoId = null,
+                browseId = artist.browseId,
+            )
+        }
+    when {
+        played.isNotEmpty() -> played
+        homeSource == localSource || homeSource == mixedSource ->
+            LibraryShelves.localArtists(deviceSongs, "", "")?.items.orEmpty().take(STORIES_MAX)
+        else -> shelves
+            .firstOrNull { it.layout == ShelfLayout.CIRCLES || it.kind == ShelfKind.ARTISTS }
+            ?.items.orEmpty()
+            .filter { it.browseId != null }
+            .take(STORIES_MAX)
     }
 }
 
