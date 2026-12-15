@@ -399,7 +399,7 @@ adb shell mkdir -p /sdcard/Music >/dev/null 2>&1 || true
 # carry the same one, so a history run would photograph a single circle and prove
 # nothing about the row's layout. make_music.sh writes eight tagged tracks across
 # four artists, played below through the app's own player.
-if [ "${SHOTS_ONLY:-}" = "history" ] || [ "${SHOTS_ONLY:-}" = "local" ]; then
+if [ "${SHOTS_ONLY:-}" = "history" ] || [ "${SHOTS_ONLY:-}" = "local" ] || [ "${SHOTS_ONLY:-}" = "final" ]; then
   if bash ci/make_music.sh >/dev/null 2>&1; then
     log "  built the eight-track fixture set"
   else
