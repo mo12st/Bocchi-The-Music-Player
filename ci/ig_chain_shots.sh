@@ -399,7 +399,7 @@ adb shell mkdir -p /sdcard/Music >/dev/null 2>&1 || true
 # carry the same one, so a history run would photograph a single circle and prove
 # nothing about the row's layout. make_music.sh writes eight tagged tracks across
 # four artists, played below through the app's own player.
-if [ "${SHOTS_ONLY:-}" = "history" ]; then
+if [ "${SHOTS_ONLY:-}" = "history" ] || [ "${SHOTS_ONLY:-}" = "local" ]; then
   if bash ci/make_music.sh >/dev/null 2>&1; then
     log "  built the eight-track fixture set"
   else
@@ -421,7 +421,9 @@ sleep 10
 
 # The stories row and Profile are drawn from this device's own listening, so
 # the check plays a track first: an empty library would photograph the absence
-# of the feature and read as the feature being absent.
+# of the feature and read as the feature being absent. A run that is about the
+# first-run row has to start with nothing played, so it skips this.
+if [ "${SHOTS_ONLY:-}" != "local" ]; then
 prep INSTAGRAM yes en
 if dump_ui /tmp/ui_warm.xml && xy=$(python3 ci/card_xy.py "Word Timing" /tmp/ui_warm.xml); then
   adb shell input tap $xy
@@ -436,6 +438,9 @@ else
 fi
 adb shell input keyevent 127 >/dev/null 2>&1
 sleep 2
+else
+  log "  warm-up: skipped, this run photographs a Home that has played nothing"
+fi
 
 # ---- SHOTS_ONLY=home: three frames, then stop ------------------------------
 # For a build that only changed Home. Same helpers, same proofs, no other frames.
@@ -455,6 +460,82 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
 
   log ""
   log "  SHOTS_ONLY=home: three frames taken, stopping here"
+  exit 0
+fi
+
+# ---- SHOTS_ONLY=local: the first-run circles, and where one of them goes ----
+# Nothing is played in this run. The circles here come from the device's own
+# tagged artists, which is the source a first run falls back to, so this run
+# answers whether that fallback draws and whether a circle opens the collection
+# its own card opens.
+
+if [ "${SHOTS_ONLY:-}" = "local" ]; then
+  ARTISTS="Nova Lane,The Quiet Sea,Layla Rahman,Kite Runner,Bocchi Fixtures"
+
+  local_shot() {  # $1 = file, $2 = caption
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_local_shot.xml; then
+        if python3 ci/stories_above_post.py /tmp/ui_local_shot.xml "$ARTISTS" >> "$OUT" 2>&1 \
+           && grep -qF "Local" /tmp/ui_local_shot.xml; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): an artist name measured above the post, Local in force -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): no artist name above the post, so no frame was written. $2"
+    return 1
+  }
+
+  prep INSTAGRAM yes en
+  sleep 6
+  local_shot shots/80_home_local_stories_dark_en.png "Home on Local with tagged fixtures and nothing played, Instagram dark"
+  record home_local_stories_dark
+
+  prep INSTAGRAM no en
+  sleep 6
+  local_shot shots/81_home_local_stories_light_en.png "the same first-run row on a white page"
+  record home_local_stories_light
+
+  prep CYBERPUNK yes en
+  sleep 6
+  local_shot shots/82_home_cyberpunk_stories_dark_en.png "the record's margin and the frame's edge under his palette"
+  record home_cyberpunk_stories_dark
+
+  # One circle tapped: the page its own source opens must be the local artist's
+  # collection, which holds that artist's tracks and nobody else's.
+  prep INSTAGRAM yes en
+  sleep 6
+  tapped=no
+  if dump_ui /tmp/ui_local_tap.xml && xy=$(python3 ci/top_match.py /tmp/ui_local_tap.xml "Kite Runner"); then
+    adb shell input tap $xy
+    tapped=yes
+    sleep 10
+  else
+    log "  circles: could not find the Kite Runner circle to tap"
+  fi
+  if [ "$tapped" = "yes" ]; then
+    for i in 1 2 3 4; do
+      if dump_ui /tmp/ui_artist_page.xml && grep -qF "Kite Runner" /tmp/ui_artist_page.xml \
+         && grep -qF "Static Bloom" /tmp/ui_artist_page.xml \
+         && grep -qF "Afterglow" /tmp/ui_artist_page.xml; then
+        adb exec-out screencap -p > shots/83_home_artist_circle_destination_en.png
+        log "  83_home_artist_circle_destination_en.png: the circle opened Kite Runner's local collection, with both of that artist's tracks on it"
+        record artist_circle_destination
+        break
+      fi
+      sleep 5
+    done
+    if [ ! -s shots/83_home_artist_circle_destination_en.png ]; then
+      log "  MISMATCH 83_home_artist_circle_destination_en.png: the tap did not land on Kite Runner's collection, so no frame was written"
+      dump_ui shots/ui_artist_page_failed.xml || true
+    fi
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=local: first-run circles and the destination of one, stopping here"
   exit 0
 fi
 
