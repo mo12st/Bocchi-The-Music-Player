@@ -632,6 +632,168 @@ PYFIELD65
   exit 0
 fi
 
+# ---- SHOTS_ONLY=origin66: where a mood page came from is where back goes -----
+# 0066 records which tab opened the mood page. A tile on Search has to come back
+# to Search, a card on Discover has to come back to Discover, and a playlist
+# opened from inside the mood has to come back to the mood before it comes back
+# to the tab the session started on. Each of those is read off the page that is
+# actually on screen - Search's field and chips, Discover's Explore wording, the
+# mood's playlist rows - rather than off a title, and no frame is written for a
+# page the dump does not prove.
+
+if [ "${SHOTS_ONLY:-}" = "origin66" ]; then
+  ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1; }
+
+  gate() {  # $1 dump, $2 the page it must be, $3 frame, $4 caption
+    local out
+    if out=$(python3 ci/mood_origin.py "$1" "$2" 2>&1); then
+      echo "$out" | tee -a "$OUT"
+      adb exec-out screencap -p > "$3"
+      log "  $(basename "$3"): $4"
+      return 0
+    fi
+    echo "$out" | tee -a "$OUT"
+    log "  MISMATCH $(basename "$3"): the screen was not $2, so no frame was written"
+    return 1
+  }
+
+  # ---- A: a tile on Search comes back to Search ----------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  log "  A cold Search: IME $(ime_state)"
+  shot shots/140_origin66_cold_search_en.png "Spotify" "cold Search under the Instagram look, no keyboard"
+  record origin66_cold_search
+
+  if tap_text "Chill"; then
+    sleep 12
+    if dump_ui /tmp/ui_o66_a1.xml; then
+      gate /tmp/ui_o66_a1.xml mood shots/141_origin66_mood_from_search_en.png "a tile tapped on Search opened the Chill page" \
+        && MOOD_FROM_SEARCH=yes
+      record origin66_mood_from_search
+    fi
+  else
+    log "  MISMATCH: could not tap the Chill tile on Search"
+  fi
+
+  if [ "${MOOD_FROM_SEARCH:-no}" = yes ]; then
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    log "  A back from the mood: IME $(ime_state)"
+    if dump_ui /tmp/ui_o66_a2.xml; then
+      gate /tmp/ui_o66_a2.xml search shots/142_origin66_back_to_search_en.png "back from a tile opened on Search landed on Search"
+      record origin66_back_to_search
+    fi
+  fi
+
+  # ---- B: a card on Discover comes back to Discover -----------------------
+  prep INSTAGRAM yes en
+  tap_desc "Discover"
+  sleep 9
+  if dump_ui /tmp/ui_o66_b0.xml; then
+    gate /tmp/ui_o66_b0.xml discover shots/143_origin66_discover_en.png "the Discover page itself, before any tap"
+    record origin66_discover
+  fi
+  if tap_text "Chill"; then
+    sleep 12
+    if dump_ui /tmp/ui_o66_b1.xml; then
+      gate /tmp/ui_o66_b1.xml mood shots/144_origin66_mood_from_discover_en.png "a card tapped on Discover opened the Chill page" \
+        && MOOD_FROM_DISCOVER=yes
+      record origin66_mood_from_discover
+    fi
+  else
+    log "  MISMATCH: could not tap the Chill card on Discover"
+  fi
+  if [ "${MOOD_FROM_DISCOVER:-no}" = yes ]; then
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    log "  B back from the mood: IME $(ime_state)"
+    if dump_ui /tmp/ui_o66_b2.xml; then
+      gate /tmp/ui_o66_b2.xml discover shots/145_origin66_back_to_discover_en.png "back from a card opened on Discover landed on Discover"
+      record origin66_back_to_discover
+    fi
+  fi
+
+  # ---- C: a playlist inside the mood, then back twice ---------------------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  if tap_text "Chill"; then
+    sleep 12
+    if dump_ui /tmp/ui_o66_c1.xml && python3 ci/mood_origin.py /tmp/ui_o66_c1.xml mood >/dev/null 2>&1; then
+      if tap_text "Coffee Shop Blend"; then
+        sleep 12
+        if dump_ui /tmp/ui_o66_c2.xml; then
+          gate /tmp/ui_o66_c2.xml detail shots/146_origin66_playlist_detail_en.png "a playlist opened from inside the mood page" \
+            && NESTED=yes
+          record origin66_playlist_detail
+        fi
+      else
+        log "  nested: could not tap a playlist row"
+      fi
+    else
+      log "  nested: the mood page did not open with playlist rows in this run, so the nested path is a gap"
+    fi
+  fi
+  if [ "${NESTED:-no}" = yes ]; then
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    if dump_ui /tmp/ui_o66_c3.xml; then
+      gate /tmp/ui_o66_c3.xml mood shots/147_origin66_back_to_mood_en.png "back from the playlist returned to the mood page"
+      record origin66_back_to_mood
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    log "  C back from the mood: IME $(ime_state)"
+    if dump_ui /tmp/ui_o66_c4.xml; then
+      gate /tmp/ui_o66_c4.xml search shots/148_origin66_nested_back_to_search_en.png "back from the mood returned to Search, where the session started"
+      record origin66_nested_back_to_search
+    fi
+  fi
+
+  # ---- D: local results still answer on this build ------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  if dump_ui /tmp/ui_o66_d0.xml; then
+    xy=$(python3 - /tmp/ui_o66_d0.xml <<'PYFIELD66'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        b = box(n)
+        if b:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            sys.exit(0)
+sys.exit(1)
+PYFIELD66
+) || true
+    if [ -n "${xy:-}" ]; then
+      adb shell input tap $xy
+      sleep 5
+      log "  D field focus: IME $(ime_state)"
+    fi
+  fi
+  if tap_text "Your device"; then
+    sleep 6
+    adb shell input text "line"
+    sleep 2
+    adb shell input keyevent 66
+    sleep 12
+    shot shots/149_origin66_device_results_en.png "Line Timing" "a Device query still returns the phone's own tracks"
+    record origin66_device_results
+  else
+    log "  MISMATCH 149: could not select the Device chip"
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=origin66: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
