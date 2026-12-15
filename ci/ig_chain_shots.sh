@@ -394,7 +394,21 @@ record() {  # $1 = name for the dump
 # ---- fixtures, so Home and Profile have real numbers on them ---------------
 
 adb shell mkdir -p /sdcard/Music >/dev/null 2>&1 || true
-for f in music/word.mp3 music/arabic.mp3 music/line.mp3; do
+# A history run needs more than one artist. The stories row is one circle per top
+# artist from this device's Replay summary, and the three lyric fixtures all
+# carry the same one, so a history run would photograph a single circle and prove
+# nothing about the row's layout. make_music.sh writes eight tagged tracks across
+# four artists, played below through the app's own player.
+if [ "${SHOTS_ONLY:-}" = "history" ]; then
+  if bash ci/make_music.sh >/dev/null 2>&1; then
+    log "  built the eight-track fixture set"
+  else
+    log "  COULD NOT BUILD the eight-track fixture set"
+  fi
+fi
+for f in music/word.mp3 music/arabic.mp3 music/line.mp3 \
+         music/1.mp3 music/2.mp3 music/3.mp3 music/4.mp3 \
+         music/5.mp3 music/6.mp3 music/7.mp3 music/8.mp3; do
   [ -f "$f" ] || continue
   adb push "$f" /sdcard/Music/ >/dev/null 2>&1 && log "  pushed $(basename "$f")"
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
@@ -441,6 +455,108 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
 
   log ""
   log "  SHOTS_ONLY=home: three frames taken, stopping here"
+  exit 0
+fi
+
+# ---- SHOTS_ONLY=history: the circles, and the end of the list ---------------
+# Two questions the three-frame run could not answer: does the artist row the
+# mockup opens with actually draw, and does the end of Home's list clear the
+# floating bar. The first needs real listening, because the row is built from
+# this device's own Replay summary and not from anything a script can seed; the
+# second needs the list walked to its end and measured against the bar's pixels.
+
+if [ "${SHOTS_ONLY:-}" = "history" ]; then
+  ARTISTS="Nova Lane,The Quiet Sea,Layla Rahman,Kite Runner,Bocchi Fixtures"
+
+  # A real listen, through the app's own player: the feed post first, then three
+  # shelf rows by different artists. Each one is left playing long enough for the
+  # stats sampler to record it.
+  prep INSTAGRAM yes en
+  if dump_ui /tmp/ui_hist.xml && xy=$(python3 ci/desc_xy.py /tmp/ui_hist.xml "Play"); then
+    adb shell input tap $xy
+    sleep 12
+    if adb shell dumpsys media_session 2>/dev/null | grep -q "state=PLAYING\|state=3"; then
+      log "  history: the feed post is playing"
+    else
+      log "  history: NOTHING PLAYING from the feed post"
+    fi
+  else
+    log "  history: could not find the feed post's play control"
+  fi
+  # Playing from the post can open the now-playing sheet, and a shelf row cannot
+  # be reached through it: go back to Home before the shelf taps below.
+  for i in 1 2; do
+    if dump_ui /tmp/ui_home_back.xml && grep -qF "Your music, on your phone" /tmp/ui_home_back.xml; then
+      break
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 3
+  done
+  for t in "Midnight Drive" "Cairo Nights" "Static Bloom"; do
+    if scroll_until "$t" 6 Home && tap_text "$t"; then
+      sleep 12
+      if adb shell dumpsys media_session 2>/dev/null | grep -q "state=PLAYING\|state=3"; then
+        log "  history: playing after tapping $t"
+      else
+        log "  history: nothing playing after tapping $t"
+      fi
+    else
+      log "  history: could not reach or tap $t"
+    fi
+  done
+  adb shell input keyevent 127 >/dev/null 2>&1
+  sleep 3
+
+  # A frame is written only when an artist's own name is measured above the post.
+  history_shot() {  # $1 = file, $2 = caption
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_hist_shot.xml; then
+        if python3 ci/stories_above_post.py /tmp/ui_hist_shot.xml "$ARTISTS" >> "$OUT" 2>&1; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): an artist name measured above the post -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): no artist name above the post, so no frame was written. $2"
+    return 1
+  }
+
+  prep INSTAGRAM yes en
+  sleep 4
+  history_shot shots/73_home_stories_dark_en.png "Home in the Instagram look, dark, with the circles his mockup opens on"
+  record home_stories_history_dark
+
+  prep INSTAGRAM no en
+  sleep 4
+  history_shot shots/74_home_stories_light_en.png "the same circles on a white page"
+  record home_stories_history_light
+
+  # The end of the list, measured against the bar's own top edge.
+  prep INSTAGRAM yes en
+  sleep 4
+  if to_bottom 12; then
+    log "  history: walked Home to the end of its list"
+  else
+    log "  history: could not walk Home to the end of its list"
+  fi
+  if dump_ui /tmp/ui_end.xml; then
+    if python3 ci/bar_clearance.py /tmp/ui_end.xml | tee -a "$OUT"; then
+      adb exec-out screencap -p > shots/75_home_bottom_en.png
+      log "  75_home_bottom_en.png: the last row of Home clears the floating bar -- at the end of the list"
+    else
+      adb exec-out screencap -p > shots/76_home_bottom_behind_bar_en.png
+      log "  76_home_bottom_behind_bar_en.png: the last row of Home does NOT clear the bar -- at the end of the list"
+    fi
+  else
+    log "  (no ui dump at the end of the list)"
+  fi
+  record home_bottom
+
+  log ""
+  log "  SHOTS_ONLY=history: circles and the end of the list, stopping here"
   exit 0
 fi
 
