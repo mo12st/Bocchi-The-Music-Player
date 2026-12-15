@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,7 +62,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -1695,11 +1693,6 @@ private val POST_LABEL = 110.dp
 /** His record sits 17dp in from the frame's end, not in the middle of it. */
 private val POST_RECORD_END = 17.dp
 
-/**
- * How far the halo wrapper hangs past the frame's end so that the record inside
- * it lands 17dp in: half the halo's extra width, less the margin itself.
- */
-private val POST_RECORD_OVERHANG = (POST_GLOW - POST_DISC) / 2 - POST_RECORD_END
 private val POST_CHIP = 16.dp
 
 /** A record is black. His own mockup draws this one at #111. */
@@ -1778,9 +1771,6 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
                 .fillMaxWidth()
                 .padding(horizontal = POST_BLEED)
                 .height(POST_ART)
-                // The halo round the record is wider than the record, and it is
-                // allowed to reach the frame's edge; nothing else is.
-                .clipToBounds()
                 // His frame is a hard-edged picture on a flat page, so it needs
                 // no edge of its own. A look that paints its page with the same
                 // two stops the frame uses loses the block entirely without one,
@@ -1794,68 +1784,64 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
                     .matchParentSize()
                     .background(Brush.linearGradient(gradient.ifEmpty { listOf(scheme.surfaceVariant, scheme.surfaceVariant) })),
             )
+            // The halo, placed by the record's centre rather than by the
+            // record's margin: it is 40dp wider than the record, so both share
+            // one end line and the record keeps its own edge. Nothing here is
+            // nudged by a raw offset, so it mirrors in Arabic with the rest.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    // The 17dp belongs to the record's own edge, not to this
-                    // wrapper's: the record is centred inside it, so half of the
-                    // halo's extra width sits on the end side and would push the
-                    // record further in. Hanging the wrapper out by exactly that
-                    // half puts the record's edge where his mockup has it.
-                    .offset(x = POST_RECORD_OVERHANG)
+                    .size(POST_GLOW)
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.40f), Color.Transparent))),
+            )
+            // The record, anchored to the frame's end at 17dp. The end padding
+            // is on the record itself, so 17dp is measured to the edge of the
+            // 300dp disc and not to anything drawn around it.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
                     .padding(end = POST_RECORD_END)
-                    .size(POST_GLOW),
+                    .size(POST_DISC)
+                    .clip(CircleShape)
+                    .background(RecordInk),
                 contentAlignment = Alignment.Center,
             ) {
+                // The grooves, three hairlines at a few percent of white.
                 Box(
                     Modifier
-                        .matchParentSize()
-                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.40f), Color.Transparent))),
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
                 )
                 Box(
-                    modifier = Modifier
-                        .size(POST_DISC)
+                    Modifier
+                        .fillMaxSize()
+                        .padding(34.dp)
                         .clip(CircleShape)
-                        .background(RecordInk),
-                    contentAlignment = Alignment.Center,
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(58.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                )
+                // The label is the real artwork, where his mockup draws the
+                // record's own bands: the one place the post shows what it is.
+                Box(
+                    modifier = Modifier
+                        .size(POST_LABEL)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceVariant),
                 ) {
-                    // The grooves, three hairlines at a few percent of white.
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(10.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
+                    AsyncImage(
+                        model = post.artworkUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
                     )
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(34.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(58.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
-                    )
-                    // The label is the real artwork, where his mockup draws the
-                    // record's own bands: the one place the post shows what it is.
-                    Box(
-                        modifier = Modifier
-                            .size(POST_LABEL)
-                            .clip(CircleShape)
-                            .background(scheme.surfaceVariant),
-                    ) {
-                        AsyncImage(
-                            model = post.artworkUrl.artworkAt(CARD_ART_PX),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize(),
-                        )
-                    }
                 }
             }
             if (post.duration != null) {
