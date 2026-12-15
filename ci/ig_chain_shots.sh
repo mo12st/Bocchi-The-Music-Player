@@ -1441,23 +1441,30 @@ PYBAR
   # A song row plays and an album row opens the album, so the run goes through the
   # album page: its numbered rows are tracks, and one tap starts one.
   play_and_open() {  # $1 look, $2 night, $3 locale, $4 the Library tab's label
+    # Every step says which one gave up. A bare "return 1" is why 196 and 197 were
+    # missing with nothing in the log to say why: the tab tap failed silently
+    # after the locale switch and the frames simply did not exist.
     prep_source "$1" "$2" "$3" local
-    tap_desc "$4" || return 1
+    if ! tap_desc "$4"; then
+      log "  the '${4}' tab was not tappable straight after the look was set, so it is retried once"
+      sleep 8
+      tap_desc "$4" || { log "  step: the '${4}' tab is not on screen"; return 1; }
+    fi
     sleep 10
-    dump_ui /tmp/ui_v_lib.xml || return 1
+    dump_ui /tmp/ui_v_lib.xml || { log "  step: no dump of the Library page"; return 1; }
     local album song xy
     album=$(python3 ci/library_page.py /tmp/ui_v_lib.xml --pick-row || true)
     log "  opening '${album}'"
-    xy=$(text_xy /tmp/ui_v_lib.xml "$album") || return 1
+    xy=$(text_xy /tmp/ui_v_lib.xml "$album") || { log "  step: no album row to open"; return 1; }
     adb shell input tap $xy
     sleep 13
-    dump_ui /tmp/ui_v_album.xml || return 1
+    dump_ui /tmp/ui_v_album.xml || { log "  step: no dump of the album page"; return 1; }
     song=$(python3 ci/library_page.py /tmp/ui_v_album.xml --pick-song || true)
     log "  playing '${song}'"
-    xy=$(text_xy /tmp/ui_v_album.xml "$song") || return 1
+    xy=$(text_xy /tmp/ui_v_album.xml "$song") || { log "  step: no song row on the album page"; return 1; }
     adb shell input tap $xy
     sleep 16
-    dump_ui /tmp/ui_v_mini.xml || return 1
+    dump_ui /tmp/ui_v_mini.xml || { log "  step: no dump of the mini player"; return 1; }
     xy=$(bar_title_xy /tmp/ui_v_mini.xml "$song" 2>>"$OUT") || {
       # the bar's title can be truncated or re-cased: tap the bar itself, just
       # above the tab bar, and let the next dump say whether the player is up
@@ -1466,7 +1473,7 @@ PYBAR
     }
     adb shell input tap $xy
     sleep 10
-    dump_ui /tmp/ui_v_player.xml || return 1
+    dump_ui /tmp/ui_v_player.xml || { log "  step: no dump after tapping the bar"; return 1; }
     if grep -q 'content-desc="Library"' /tmp/ui_v_player.xml; then
       log "  the tab bar is still on screen, so this is not the player"
       return 1
