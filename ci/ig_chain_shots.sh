@@ -1634,6 +1634,36 @@ PYSORT73
     record library73_light
   fi
 
+  # ---- E2: the filter open, where the field was cut by the status bar ---
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l73_field0.xml && xy=$(header_search_xy /tmp/ui_l73_field0.xml); then
+    adb shell input tap $xy
+    sleep 6
+    adb shell input text "Line"
+    sleep 7
+    if dump_ui /tmp/ui_l73_field.xml; then
+      FIELD_TOP=$(python3 - /tmp/ui_l73_field.xml <<'PYFIELD73'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+        if len(v) == 4 and v[3] > v[1]:
+            print(v[1])
+            sys.exit(0)
+sys.exit(1)
+PYFIELD73
+)
+      log "  filter field: its top edge is at ${FIELD_TOP:-unknown}px"
+      gate_lib /tmp/ui_l73_field.xml shots/209_library73_filter_open_en.png "the filter open, its field clear of the status bar" --filter
+      record library73_filter_open
+    fi
+  else
+    log "  MISMATCH 209: could not open the filter"
+  fi
+
   # ---- F: a phone with no music --------------------------------------
   adb shell rm -f /sdcard/Music/*.mp3 >/dev/null 2>&1 || true
   adb shell content delete --uri content://media/external/audio/media --where "\"_data like '/sdcard/Music/%'\"" >/dev/null 2>&1 || true
