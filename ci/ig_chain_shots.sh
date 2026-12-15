@@ -669,40 +669,17 @@ tap_until "Your device" "Search" && tap_text "Search" && sleep 2 \
  ; shot shots/34_search_results_dark_en.png "Clear search" "Search with a query typed: the results and their rhythm"
 record search_results
 
-# ---- 40 to 51: the twelve looks ------------------------------------------
-# His eight arrive as real themes in the Appearance picker. Two picker frames say
-# whether all twelve fit on one screen or the row scrolls; the rest photograph
-# Home under each of his eight so they can be compared side by side.
-# Dreamy Pastel and Editorial pin light through isDark, so they are shot with the
-# device in dark on purpose: what they draw is their own choice, not the device's.
-
-prep_screen INSTAGRAM yes en appearance
-scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance picker at its top: the four shipped looks and what fits of his" "@BAR@" Home
-record theme_picker_top_dark_en
-
-# The looks live in the Style row, which scrolls sideways: about three and a half
-# fit on screen, so no single frame can hold twelve. These frames cover the row.
-style_swipe() { adb shell input swipe 900 $((H * 77 / 100)) 200 $((H * 77 / 100)) 300; sleep 2; }
-
-style_swipe; shot shots/54_theme_row_1_dark_en.png "Style" "the Style row one swipe in: the looks past the first three" "@BAR@" Home
-record theme_row_1_dark_en
-style_swipe; shot shots/55_theme_row_2_dark_en.png "Style" "the Style row two swipes in" "@BAR@" Home
-record theme_row_2_dark_en
-style_swipe; style_swipe; shot shots/56_theme_row_end_dark_en.png "Style" "the Style row at its end: the last looks he added" "@BAR@" Home
-record theme_row_end_dark_en
-
-prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until "إنستجرام" 4 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic: the same sections and the Style row" "@BAR@" الرئيسية
-record theme_picker_dark_ar
-
-adb shell settings put system font_scale 1.3
-prep_screen INSTAGRAM yes en appearance
-scroll_until "Instagram" 4 Home; shot shots/43_theme_picker_largefont_dark_en.png "Instagram" "the Appearance page at the largest font scale: nothing clipped in the sections above the Style row" "@BAR@" Home
-record theme_picker_largefont_dark_en
-adb shell settings put system font_scale 1.0
+# ---- 40 to 56: the twelve looks, and Home under each of his eight ----------
+# Order matters here. The eight Home frames and the two Library frames are what
+# the author is waiting on and they need no locale switch, so they are shot first;
+# the picker frames come after, because the Arabic switch has twice died late in a
+# run and taken everything behind it down with it.
+#
+# The twelve looks are not tiles: they are a Style row that scrolls sideways, about
+# three and a half at a time, so no single frame can hold all twelve.
 
 prep CYBERPUNK yes en
-shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent and card colours, not his page gradient"
+shot shots/44_home_cyberpunk_dark_en.png "Continue listening" "Home under Cyberpunk: his accent, card colours and page gradient"
 record home_cyberpunk
 
 prep MONOCHROME yes en
@@ -734,18 +711,38 @@ shot shots/51_home_liquid_glass_dark_en.png "Continue listening" "Home under Liq
 record home_liquid_glass
 
 prep INSTAGRAM yes en
-
-# ---- 52 and 53: a Library row's metadata line, both languages --------------
-# 0053 sets the row's title and its metadata line from his scale, so the pair is
-# photographed at the same scroll with the same track under both languages.
-
-prep INSTAGRAM yes en
 tap_until "Albums" "Library" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/52_library_metadata_dark_en.png "Line Timing" "a Library row: his title and the metadata line under it"
 record library_metadata_dark_en
 
 prep INSTAGRAM yes ar-EG
 tap_until "الألبومات" "المكتبة" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/53_library_metadata_dark_ar.png "Line Timing" "the same row in Arabic: his title and metadata line, and the section label without tracking"
 record library_metadata_dark_ar
+
+# The picker, Arabic first while the switch is fresh, then English at two sizes.
+prep_screen INSTAGRAM yes ar-EG appearance
+scroll_until "إنستجرام" 4 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic: the same sections and the Style row" "@BAR@" الرئيسية
+record theme_picker_dark_ar
+
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance page at its top: Theme, Color theme, and the start of the Style row" "@BAR@" Home
+record theme_picker_top_dark_en
+
+style_swipe() { adb shell input swipe 900 $((H * 77 / 100)) 200 $((H * 77 / 100)) 300; sleep 2; }
+
+style_swipe; shot shots/54_theme_row_1_dark_en.png "Style" "the Style row one swipe in: the looks past the first three" "@BAR@" Home
+record theme_row_1_dark_en
+style_swipe; shot shots/55_theme_row_2_dark_en.png "Style" "the Style row two swipes in" "@BAR@" Home
+record theme_row_2_dark_en
+style_swipe; style_swipe; shot shots/56_theme_row_end_dark_en.png "Style" "the Style row at its end: the last looks he added" "@BAR@" Home
+record theme_row_end_dark_en
+
+adb shell settings put system font_scale 1.3
+prep_screen INSTAGRAM yes en appearance
+scroll_until "Instagram" 4 Home; shot shots/43_theme_picker_largefont_dark_en.png "Instagram" "the Appearance page at the largest font scale: nothing clipped in the sections above the Style row" "@BAR@" Home
+record theme_picker_largefont_dark_en
+adb shell settings put system font_scale 1.0
+
+prep INSTAGRAM yes en
 
 # ---- the record -----------------------------------------------------------
 
