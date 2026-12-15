@@ -61,6 +61,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,6 +90,7 @@ import com.bocchi.player.ui.theme.LocalLibraryFeed
 import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.PullToRefresh
+import com.bocchi.player.ui.components.SearchPlayingBars
 import com.bocchi.player.ui.components.SHELF_CARD_WIDTH
 import com.bocchi.player.ui.components.libraryGrid
 import com.bocchi.player.ui.components.librarySkeleton
@@ -926,10 +929,18 @@ fun LibraryFeedHeader(
 fun LibraryFeedRow(
     item: ShelfItem,
     circular: Boolean,
+    /**
+     * The playing track, matched by the caller on the id it plays by - the same
+     * match its own tap uses, so a filtered or reordered list cannot mark the
+     * wrong song. False everywhere a row is not a track.
+     */
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val playingLabel = stringResource(Res.string.now_playing)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -956,6 +967,15 @@ fun LibraryFeedRow(
                     modifier = Modifier.matchParentSize(),
                 )
             }
+            // The app's own playing glyph, over the cover, exactly where a
+            // track row draws it.
+            if (isCurrent && isPlaying) {
+                SearchPlayingBars(
+                    Modifier
+                        .align(Alignment.Center)
+                        .semantics { contentDescription = playingLabel },
+                )
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -963,7 +983,8 @@ fun LibraryFeedRow(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
                 fontWeight = FontWeight.SemiBold,
-                color = scheme.onBackground,
+                // The look's accent, the same ink a playing track row uses.
+                color = if (isCurrent) scheme.primary else scheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1000,10 +1021,14 @@ fun LibraryFeedTile(
     item: ShelfItem,
     width: androidx.compose.ui.unit.Dp,
     circular: Boolean,
+    /** The same match as the row's: the id the caller plays by, never a title. */
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val playingLabel = stringResource(Res.string.now_playing)
     Column(
         modifier = Modifier
             .width(width)
@@ -1025,13 +1050,20 @@ fun LibraryFeedTile(
                     modifier = Modifier.matchParentSize(),
                 )
             }
+            if (isCurrent && isPlaying) {
+                SearchPlayingBars(
+                    Modifier
+                        .align(Alignment.Center)
+                        .semantics { contentDescription = playingLabel },
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = scheme.onBackground,
+            color = if (isCurrent) scheme.primary else scheme.onBackground,
             // Two lines here rather than the row's one: a cover is narrower than
             // the row's words, and a name cut after one line reads as a different
             // release.

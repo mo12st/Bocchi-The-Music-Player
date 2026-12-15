@@ -118,6 +118,8 @@ fun LocalLibraryScreen(
             sort = sort,
             onSortChange = onSortChange,
             listState = listState,
+            currentSong = currentSong,
+            isPlaying = isPlaying,
             onSongClick = onSongClick,
             onSongLongPress = onSongLongPress,
             onShelfItemClick = onShelfItemClick,
@@ -357,6 +359,8 @@ private fun LocalLibraryFeed(
     sort: LocalMusicSort,
     onSortChange: (LocalMusicSort) -> Unit,
     listState: LazyListState,
+    currentSong: Song?,
+    isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onShelfItemClick: (ShelfItem) -> Unit,
@@ -399,6 +403,12 @@ private fun LocalLibraryFeed(
         }
     }
     val artists = section?.kind == ShelfKind.ARTISTS
+    // The playing track, matched on the id the tap plays by, so a filtered or
+    // re-sorted list still marks the song that is actually playing.
+    val isCurrent: (ShelfItem) -> Boolean = { item ->
+        val playing = currentSong
+        playing != null && item.videoId != null && item.videoId == playing.videoId
+    }
     val onRowClick: (ShelfItem) -> Unit = if (section?.isSongs == true) {
         { item ->
             val at = sorted.indexOfFirst { it.videoId == item.videoId }
@@ -495,6 +505,8 @@ private fun LocalLibraryFeed(
                                         item = item,
                                         width = grid.cardWidth,
                                         circular = artists,
+                                        isCurrent = isCurrent(item),
+                                        isPlaying = isPlaying && isCurrent(item),
                                         onClick = { onRowClick(item) },
                                         onLongPress = { onRowLongPress(item) },
                                     )
@@ -515,6 +527,8 @@ private fun LocalLibraryFeed(
                         LibraryFeedRow(
                             item = item,
                             circular = artists,
+                            isCurrent = isCurrent(item),
+                            isPlaying = isPlaying && isCurrent(item),
                             onClick = { onRowClick(item) },
                             onLongPress = { onRowLongPress(item) },
                         )
