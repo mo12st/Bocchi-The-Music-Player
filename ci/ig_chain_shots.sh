@@ -858,6 +858,54 @@ gate_lib() {  # $1 dump, $2 frame, $3 caption, then library_page.py flags
   return 1
 }
 
+# A light frame that is not light is not a light frame. The label on a frame is a
+# claim like any other, and the mean luma of the page is what settles it: the dark
+# look measures in the sixties, so anything under this is the wrong page wearing
+# the word "light".
+LIGHT_LUMA_MIN=140
+
+luma_of() {  # a fresh capture's mean luma over the content band, as one integer
+  adb exec-out screencap > /tmp/luma.raw 2>/dev/null || return 1
+  python3 ci/screencap_stats.py /tmp/luma.raw
+}
+
+gate_light() {  # $1 dump, $2 frame, $3 caption, then library_page.py flags
+  local dump=$1 frame=$2 caption=$3 out luma
+  shift 3
+  if ! out=$(python3 ci/library_page.py "$dump" "$@" 2>&1); then
+    echo "$out" | tee -a "$OUT"
+    log "  MISMATCH $(basename "$frame"): the page did not meet [$*], so no frame was written"
+    return 1
+  fi
+  echo "$out" | tee -a "$OUT"
+  luma=$(luma_of || true)
+  if [ -z "$luma" ] || [ "$luma" -lt "$LIGHT_LUMA_MIN" ]; then
+    log "  MISMATCH $(basename "$frame"): the page met [$*] but its mean luma is ${luma:-unreadable}, under $LIGHT_LUMA_MIN, so it is not a light page and no frame was written"
+    return 1
+  fi
+  adb exec-out screencap -p > "$frame"
+  log "  $(basename "$frame"): $caption (mean luma $luma)"
+  return 0
+}
+
+# Two captures two seconds apart, both kept, and the difference counted. A pair
+# where only one capture survives cannot prove stillness, and "something moved"
+# without a count and a rectangle is a sentence nobody can check.
+motion_pair() {  # $1 what is being watched, $2 first frame to keep, $3 second frame to keep
+  local what=$1 first=$2 second=$3 verdict
+  adb exec-out screencap > /tmp/mp1.raw || return 1
+  sleep 2
+  adb exec-out screencap > /tmp/mp2.raw || return 1
+  adb exec-out screencap -p > "$first"
+  adb exec-out screencap -p > "$second"
+  if verdict=$(python3 ci/screencap_diff.py /tmp/mp1.raw /tmp/mp2.raw 2>&1); then
+    log "  $what: $verdict"
+    return 0
+  fi
+  log "  MISMATCH $what: $verdict"
+  return 1
+}
+
 # The header's magnifier carries the same description as the Search tab, so it
 # is found by position: the one in the header, not the one in the bar.
 header_search_xy() {  # $1 dump
@@ -1427,29 +1475,20 @@ PYBAR
     adb exec-out screencap -p > shots/190_vinyl72_player_playing_en.png
     log "  190_vinyl72_player_playing_en.png: the now-playing screen with a track playing"
     record vinyl72_player_playing
-    adb exec-out screencap -p > /tmp/vq1.png
-    sleep 2
-    adb exec-out screencap -p > /tmp/vq2.png
-    if cmp -s /tmp/vq1.png /tmp/vq2.png; then
-      log "  playing: two captures two seconds apart are identical, so nothing is turning"
-    else
-      log "  playing: two captures two seconds apart differ, so the screen is moving"
-    fi
+    motion_pair "playing" /tmp/vq1.png /tmp/vq2.png || true
 
     # ---- B: paused, the disc stopped ----------------------------------
     adb shell input keyevent 127 >/dev/null 2>&1
     sleep 4
-    adb exec-out screencap -p > /tmp/vp1.png
-    sleep 2
-    adb exec-out screencap -p > /tmp/vp2.png
-    if cmp -s /tmp/vp1.png /tmp/vp2.png; then
-      log "  paused: two captures two seconds apart are identical, so nothing is turning"
+    # Both captures are kept: 191 is the paused screen, 191b is the same screen
+    # two seconds later, and the pair is what says whether the record turned.
+    if motion_pair "paused" shots/191_vinyl72_player_paused_en.png shots/191b_vinyl72_player_paused_t2_en.png; then
+      log "  191_vinyl72_player_paused_en.png: the same screen paused, and 191b two seconds later is identical"
+      record vinyl72_player_paused
     else
-      log "  paused: two captures two seconds apart DIFFER, so something is still moving"
+      log "  191_vinyl72_player_paused_en.png: the same screen paused; 191b is the capture two seconds later that shows what still moves"
+      record vinyl72_player_paused
     fi
-    adb exec-out screencap -p > shots/191_vinyl72_player_paused_en.png
-    log "  191_vinyl72_player_paused_en.png: the same screen paused"
-    record vinyl72_player_paused
 
     # ---- C: a track change, the disc still behind the cover ------------
     adb shell input keyevent 87 >/dev/null 2>&1
@@ -1483,9 +1522,16 @@ PYBAR
 
   # ---- E: light ------------------------------------------------------
   if play_and_open INSTAGRAM no en "Library"; then
-    adb exec-out screencap -p > shots/194_vinyl72_player_light_en.png
-    log "  194_vinyl72_player_light_en.png: the player on a white page"
-    record vinyl72_player_light
+    LUMA=$(luma_of || true)
+    if [ -z "$LUMA" ] || [ "$LUMA" -lt "$LIGHT_LUMA_MIN" ]; then
+      log "  MISMATCH 194: the light look did not take - the page's mean luma is ${LUMA:-unreadable}, under $LIGHT_LUMA_MIN - so no frame was written"
+    else
+      adb exec-out screencap -p > shots/194_vinyl72_player_light_en.png
+      log "  194_vinyl72_player_light_en.png: the player on a white page (mean luma $LUMA)"
+      record vinyl72_player_light
+    fi
+  else
+    log "  MISSING 194: the player did not open in the light look"
   fi
 
   # ---- F: Arabic, right to left -------------------------------------
@@ -1494,7 +1540,7 @@ PYBAR
     log "  195_vinyl72_player_ar.png: the player in Arabic, right to left"
     record vinyl72_player_ar
   else
-    log "  arabic: the player did not open in Arabic, so that frame is a gap"
+    log "  MISSING 195: the player did not open in Arabic"
   fi
 
   # ---- G: large text -------------------------------------------------
@@ -1503,6 +1549,8 @@ PYBAR
     adb exec-out screencap -p > shots/196_vinyl72_player_large_text_en.png
     log "  196_vinyl72_player_large_text_en.png: the player at font scale 1.3"
     record vinyl72_player_large_text
+  else
+    log "  MISSING 196: the player did not open at font scale 1.3, so the large-text frame does not exist"
   fi
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 
@@ -1511,6 +1559,8 @@ PYBAR
     adb exec-out screencap -p > shots/197_vinyl72_player_no_art_en.png
     log "  197_vinyl72_player_no_art_en.png: a track with no artwork, the disc on its own"
     record vinyl72_player_no_art
+  else
+    log "  MISSING 197: the player did not open for a track with no artwork, so that frame does not exist"
   fi
 
   log ""
@@ -1646,7 +1696,7 @@ PYSORT73
   tap_desc "Library"
   sleep 10
   if dump_ui /tmp/ui_l73_light.xml; then
-    gate_lib /tmp/ui_l73_light.xml shots/207_library73_light_en.png "the same page on a white page" --list
+    gate_light /tmp/ui_l73_light.xml shots/207_library73_light_en.png "the same page on a white page" --list
     record library73_light
   fi
 
