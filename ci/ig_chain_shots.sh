@@ -423,6 +423,17 @@ fi
 adb shell input keyevent 127 >/dev/null 2>&1
 sleep 2
 
+# ---- 42 first: the Arabic Appearance page, while the emulator is fresh -----
+# The device-locale switch stops taking after 40-odd frames of emulator work, and
+# this page is the one Arabic frame that has never been captured, so it is the
+# first thing the run does. Everything after it runs in English.
+
+prep_screen INSTAGRAM yes ar-EG appearance
+scroll_until "إنستجرام" 5 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic" "@BAR@" الرئيسية
+record theme_picker_dark_ar
+
+prep INSTAGRAM yes en
+
 # ---- 1 to 3: the bar, five destinations, with and without labels ----------
 
 prep INSTAGRAM yes en
@@ -744,10 +755,6 @@ adb shell settings put system font_scale 1.0
 prep INSTAGRAM yes ar-EG
 tap_until "الألبومات" "المكتبة" && adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 && sleep 3; shot shots/53_library_metadata_dark_ar.png "Line Timing" "the same row in Arabic: his title and metadata line, and the section label without tracking"
 record library_metadata_dark_ar
-
-prep_screen INSTAGRAM yes ar-EG appearance
-scroll_until "إنستجرام" 5 الرئيسية; shot shots/42_theme_picker_dark_ar.png "إنستجرام" "the Appearance page in Arabic" "@BAR@" الرئيسية
-record theme_picker_dark_ar
 
 prep INSTAGRAM yes en
 
