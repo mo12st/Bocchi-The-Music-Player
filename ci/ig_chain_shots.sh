@@ -463,6 +463,105 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=scroll: the two entries below the post, clear and tappable ---
+# 0059 moved Continue listening and the Replay pill under the post. On the first
+# screen the mini player covers the first and the nav bar covers the second, so
+# this run scrolls once and asks two questions: are they clear of the chrome
+# there, and do their own controls still work from where they now sit.
+
+if [ "${SHOTS_ONLY:-}" = "scroll" ]; then
+  prep INSTAGRAM yes en
+  if dump_ui /tmp/ui_scroll_play.xml && xy=$(python3 ci/desc_xy.py /tmp/ui_scroll_play.xml "Play"); then
+    adb shell input tap $xy
+    sleep 12
+    log "  scroll: started a track so the mini player is up"
+  else
+    log "  scroll: could not find the post's play control"
+  fi
+  for i in 1 2; do
+    if dump_ui /tmp/ui_scroll_home.xml && grep -qF "Local" /tmp/ui_scroll_home.xml; then
+      break
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 3
+  done
+
+  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 5)) 300
+  sleep 4
+
+  clear=no
+  for i in 1 2 3; do
+    if dump_ui /tmp/ui_scroll_shot.xml \
+       && python3 ci/above_chrome.py /tmp/ui_scroll_shot.xml "Continue listening" "Open your Replay" >> "$OUT" 2>&1; then
+      adb exec-out screencap -p > shots/96_below_post_clear_en.png
+      log "  96_below_post_clear_en.png: Continue listening and the Replay pill both clear of the chrome after one scroll"
+      clear=yes
+      break
+    fi
+    sleep 4
+  done
+  if [ "$clear" = no ]; then
+    log "  MISMATCH 96: they do not clear the chrome after one scroll"
+    dump_ui shots/ui_below_post_not_clear.xml || true
+  fi
+  record below_post_scroll
+
+  # The banner's own play control, from where it now sits.
+  if dump_ui /tmp/ui_banner_tap.xml; then
+    xy=$(python3 - /tmp/ui_banner_tap.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+heading = None
+for n in root.iter("node"):
+    if "Continue listening" in (n.get("text") or ""):
+        b = box(n)
+        if b and (heading is None or b[1] < heading):
+            heading = b[1]
+plays = [b for n in root.iter("node") if "Play" in (n.get("content-desc") or "") for b in [box(n)] if b]
+plays = [b for b in plays if heading is not None and b[1] > heading]
+if not plays:
+    sys.exit(1)
+b = min(plays, key=lambda x: x[1])
+print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+PY
+) || true
+    if [ -n "${xy:-}" ]; then
+      adb shell input tap $xy
+      sleep 8
+      if adb shell dumpsys media_session 2>/dev/null | grep -q "state=PLAYING\|state=3"; then
+        log "  banner: its play control is reachable where it now sits and playback is running"
+      else
+        log "  banner: tapped its play control and nothing is playing"
+      fi
+    else
+      log "  banner: could not find a play control below the heading"
+    fi
+  fi
+
+  # The Replay pill's tap, from where it now sits.
+  if dump_ui /tmp/ui_replay_tap.xml && xy=$(python3 ci/desc_xy.py /tmp/ui_replay_tap.xml "Open your Replay"); then
+    adb shell input tap $xy
+    sleep 8
+    if dump_ui /tmp/ui_replay_page.xml && grep -qi "replay" /tmp/ui_replay_page.xml; then
+      adb exec-out screencap -p > shots/97_replay_pill_opened_en.png
+      log "  97_replay_pill_opened_en.png: the Replay pill's tap opened its page from below the post"
+      record replay_pill_opened
+    else
+      log "  MISMATCH 97: the Replay pill's tap did not open a Replay page"
+      dump_ui shots/ui_replay_failed.xml || true
+    fi
+  else
+    log "  replay: could not find the pill to tap"
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=scroll: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=final: the whole Home check on one build --------------------
 # Three questions, in the order they must be asked, on one device in one run:
 # a cold Local launch with tagged tracks and nothing played (the fallback row),
