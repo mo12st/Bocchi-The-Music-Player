@@ -1464,6 +1464,19 @@ PYBAR
     adb exec-out screencap -p > shots/193_vinyl72_mini_player_en.png
     log "  193_vinyl72_mini_player_en.png: the mini player at the bottom with the disc"
     record vinyl72_mini_player
+
+    # ---- D2: the bar on the Library page itself -------------------------
+    # The same page is photographed on the build before this patch, so the bar's
+    # own outer rectangle and its cover's rectangle are compared like for like
+    # rather than across two different pages.
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    tap_desc "Library"
+    sleep 9
+    dump_ui /tmp/ui_v_bar_page.xml || true
+    adb exec-out screencap -p > shots/199_vinyl72_bar_on_library_en.png
+    log "  199_vinyl72_bar_on_library_en.png: the bar on the Library page, for the rectangle comparison"
+    record vinyl72_bar_on_library
   else
     log "  MISMATCH 190: could not start a song and open the player"
   fi
