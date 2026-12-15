@@ -557,6 +557,49 @@ if [ "${SHOTS_ONLY:-}" = "local" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=localafterlib: does the fallback need the Library visited? ---
+# 0058's first-run row reads the device's artists out of the Library page state,
+# and that state starts empty. This run visits the Library tab first and comes
+# back to Home, so the answer separates "the row is broken" from "the row needs
+# the Library to have loaded".
+
+if [ "${SHOTS_ONLY:-}" = "localafterlib" ]; then
+  ARTISTS="Nova Lane,The Quiet Sea,Layla Rahman,Kite Runner,Bocchi Fixtures"
+  prep INSTAGRAM yes en
+  sleep 6
+  if tap_desc "Library"; then
+    log "  probe: opened the Library tab"
+  else
+    log "  probe: could not find the Library destination"
+  fi
+  sleep 12
+  if dump_ui /tmp/ui_lib_probe.xml; then
+    python3 ci/ui_texts.py /tmp/ui_lib_probe.xml 2>/dev/null | head -3 | tee -a "$OUT"
+  fi
+  if tap_desc "Home"; then
+    log "  probe: back on Home"
+  else
+    log "  probe: could not find the Home destination"
+  fi
+  sleep 8
+  for i in 1 2 3; do
+    if dump_ui /tmp/ui_probe_shot.xml && python3 ci/stories_above_post.py /tmp/ui_probe_shot.xml "$ARTISTS" >> "$OUT" 2>&1; then
+      adb exec-out screencap -p > shots/84_home_after_library_dark_en.png
+      log "  84_home_after_library_dark_en.png: the circles, after the Library tab was opened once"
+      record home_after_library
+      break
+    fi
+    sleep 6
+  done
+  if [ ! -s shots/84_home_after_library_dark_en.png ]; then
+    log "  MISMATCH 84: still no circles above the post after visiting the Library"
+    record home_after_library_failed
+  fi
+  log ""
+  log "  SHOTS_ONLY=localafterlib: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=history: the circles, and the end of the list ---------------
 # Two questions the three-frame run could not answer: does the artist row the
 # mockup opens with actually draw, and does the end of Home's list clear the
