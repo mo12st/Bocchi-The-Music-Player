@@ -994,6 +994,12 @@ private fun BocchiApp(
         dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
     )
 
+    // The device's own tracks, as Home's Local load read them. Read here rather
+    // than from the Library page's state, which is the catalogue's library and
+    // is never fetched while signed out - which is why the circles were empty
+    // on a fresh Local run.
+    val deviceSongs by viewModel.deviceSongs.collectAsStateWithLifecycle()
+
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
     val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
         val loaded = homeState as? UiState.Success
@@ -3745,8 +3751,7 @@ private fun BocchiApp(
                                     mixedSource = HOME_SOURCE_MIXED,
                                     shelves = (visibleHomeState as? UiState.Success<List<HomeShelf>>)
                                         ?.data.orEmpty(),
-                                    deviceSongs = (libraryState as? UiState.Success<com.bocchi.player.data.model.LibraryPage>)
-                                        ?.data?.librarySongs.orEmpty(),
+                                    deviceSongs = deviceSongs,
                                 ),
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,

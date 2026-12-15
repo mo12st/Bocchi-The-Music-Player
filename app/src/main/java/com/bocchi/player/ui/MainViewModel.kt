@@ -282,6 +282,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearAddonSearchHistory() = SearchHistory.clearAddonQueries()
 
+    /**
+     * The device's own tracks, as the Local Home load read them.
+     *
+     * Home's circles and anything else that needs the files' tags before the
+     * Library page has ever been opened read this rather than a second scan: it
+     * is filled by the very read that builds the Local feed, and it is empty
+     * until that has run. The Library page's own state is not a substitute - it
+     * is the catalogue's library, and it is never fetched at all while the app
+     * is signed out.
+     */
+    private val _deviceSongs = MutableStateFlow<List<Song>>(emptyList())
+    val deviceSongs: StateFlow<List<Song>> = _deviceSongs.asStateFlow()
+
     /** Every track in the Local Music folder, read when the Library source is picked. */
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
 
@@ -2097,6 +2110,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val songs = runCatching { LocalMediaRepository.getLocalMusicEnriched(ctx) }.getOrDefault(emptyList())
+            // Handed to the page-level readers as well as used here, so Home's
+            // circles can name the device's artists without reading the files
+            // again and without waiting for the Library page to be opened.
+            _deviceSongs.value = songs
             localLibraryIds = songs.map { it.videoId }.toSet()
             // Names and covers the library could not supply, asked for in the
             // background: the page is already drawn by the time an answer comes

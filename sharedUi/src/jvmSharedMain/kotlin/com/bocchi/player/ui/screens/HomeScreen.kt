@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +63,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -1690,6 +1692,12 @@ private val POST_LABEL = 110.dp
 
 /** His record sits 17dp in from the frame's end, not in the middle of it. */
 private val POST_RECORD_END = 17.dp
+
+/**
+ * How far the halo wrapper hangs past the frame's end so that the record inside
+ * it lands 17dp in: half the halo's extra width, less the margin itself.
+ */
+private val POST_RECORD_OVERHANG = (POST_GLOW - POST_DISC) / 2 - POST_RECORD_END
 private val POST_CHIP = 16.dp
 
 /** A record is black. His own mockup draws this one at #111. */
@@ -1768,6 +1776,9 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
                 .fillMaxWidth()
                 .padding(horizontal = POST_BLEED)
                 .height(POST_ART)
+                // The halo round the record is wider than the record, and it is
+                // allowed to reach the frame's edge; nothing else is.
+                .clipToBounds()
                 // His frame is a hard-edged picture on a flat page, so it needs
                 // no edge of its own. A look that paints its page with the same
                 // two stops the frame uses loses the block entirely without one,
@@ -1784,6 +1795,12 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
+                    // The 17dp belongs to the record's own edge, not to this
+                    // wrapper's: the record is centred inside it, so half of the
+                    // halo's extra width sits on the end side and would push the
+                    // record further in. Hanging the wrapper out by exactly that
+                    // half puts the record's edge where his mockup has it.
+                    .offset(x = POST_RECORD_OVERHANG)
                     .padding(end = POST_RECORD_END)
                     .size(POST_GLOW),
                 contentAlignment = Alignment.Center,
