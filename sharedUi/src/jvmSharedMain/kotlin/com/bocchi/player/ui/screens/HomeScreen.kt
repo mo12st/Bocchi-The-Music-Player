@@ -264,13 +264,29 @@ fun HomeScreen(
             // on the way out.
             contentPadding = contentPadding,
         ) {
+            // His feed leads with the circles and the post, and every other look
+            // keeps the app's own order: the heading carries the Replay pill and
+            // a track already in progress comes before anything else. One
+            // condition decides the whole order, so no page is ever half of each.
             if (title != null) {
-                item { HomeTitle(title, homeSource, onHomeSourceChange, replayYear) }
+                if (storiesRow) {
+                    item(key = "source-line") {
+                        HomeSourceLine(
+                            homeSource = homeSource,
+                            onHomeSourceChange = onHomeSourceChange,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+                        )
+                    }
+                } else {
+                    item(key = "title") { HomeTitle(title, homeSource, onHomeSourceChange, replayYear) }
+                }
             }
             // The banner is for the services. Local needs no account, so asking
-            // for one above the listener's own files would be noise.
+            // for one above the listener's own files would be noise. It stays
+            // above the circles either way: it is the state the page is in, not
+            // something to scroll to.
             if (!signedIn && onSignIn != null && homeSource != HOME_SOURCE_LOCAL) {
-                item {
+                item(key = "sign-in") {
                     // Read in this item, so a scroll starting or ending
                     // recomposes the banner alone.
                     SignInBanner(
@@ -280,7 +296,7 @@ fun HomeScreen(
                     )
                 }
             }
-            if (continueItem != null && onContinueClick != null) {
+            if (!storiesRow && continueItem != null && onContinueClick != null) {
                 item(key = "continue-listening") {
                     ContinueListeningBanner(item = continueItem, onClick = onContinueClick)
                 }
@@ -295,6 +311,23 @@ fun HomeScreen(
             // opens on the block his mockup opens on.
             if (post != null) {
                 item(key = "feed-post") { HomeFeedPost(post = post, gradient = lookGradient) }
+            }
+            if (storiesRow) {
+                // Directly under the post, with the actions they had above it:
+                // the track to pick up again, then the seasonal pill.
+                if (continueItem != null && onContinueClick != null) {
+                    item(key = "continue-listening") {
+                        ContinueListeningBanner(item = continueItem, onClick = onContinueClick)
+                    }
+                }
+                if (replayYear != null) {
+                    item(key = "replay") {
+                        ReplayPill(
+                            replayYear = replayYear,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, top = 8.dp),
+                        )
+                    }
+                }
             }
             if (onTopPickClick != null) {
                 when {
@@ -553,11 +586,51 @@ private fun HomeTitle(
     replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
 ) {
+    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp)) {
+        // The Replay pill keeps the line the wordmark used to hold, and the
+        // source name sits below it. A look whose feed leads with the circles
+        // draws the two apart instead, so that its own content comes first -
+        // see the order the feed is built in.
+        if (replayYear != null) ReplayPill(replayYear)
+        HomeSourceLine(homeSource = homeSource, onHomeSourceChange = onHomeSourceChange)
+    }
+}
+
+/**
+ * The seasonal Replay pill on its own, so a feed can put it under its post the
+ * way his page puts its own content first, while every other look keeps it in
+ * the heading where it has always been.
+ */
+@Composable
+private fun ReplayPill(replayYear: ReplayYearBadge, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.displayLarge
     val density = LocalDensity.current
     val logoHeight = with(density) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    // The source name is the picker, the way his crop has it: one tap there
-    // opens the three sources.
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            // The account circle floats at the bar's trailing end, over this
+            // same band. Reserve its width so the year pill never runs
+            // underneath it, in either direction, since it is the layout's end,
+            // not the reader's.
+            .padding(end = AVATAR_ROOM),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ReplayYearButton(replayYear, height = logoHeight * 1.1f)
+    }
+}
+
+/**
+ * Which catalogue Home is reading, and the way to change it: the name is the
+ * picker, and one tap opens the four sources. Its own composable because the
+ * feed puts it above the circles while the pill below them.
+ */
+@Composable
+private fun HomeSourceLine(
+    homeSource: String,
+    onHomeSourceChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var pickSource by remember { mutableStateOf(false) }
     val sourceLabel = when (homeSource) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
@@ -565,76 +638,50 @@ private fun HomeTitle(
         HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp)) {
-        // The Replay pill keeps the line the wordmark used to hold, and the
-        // subtitle and source name sit below it. The row is only drawn when
-        // there is a pill to put in it, so a heading with nothing above the
-        // subtitle does not leave a band of empty space.
-        if (replayYear != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // The account circle floats at the bar's trailing end, over
-                    // this same band. Reserve its width so the year pill never
-                    // runs underneath it, in either direction, since it is the
-                    // layout's end, not the reader's.
-                    .padding(end = AVATAR_ROOM),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ReplayYearButton(replayYear, height = logoHeight * 1.1f)
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(LocalCardRadius.current))
+                .clickable { pickSource = true }
+                .padding(top = 4.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The switch and nothing else: his page has no line between the bar
+            // and the circles, and a greeting above them pushed the post down by
+            // a whole row. The source name still says which catalogue is in
+            // force and is still the way to change it.
+            Text(
+                text = sourceLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Icon(
+                imageVector = Icons.Rounded.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
+            SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_LOCAL)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_SPOTIFY)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_YOUTUBE)
+            }
+            SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
+                pickSource = false
+                onHomeSourceChange(HOME_SOURCE_MIXED)
             }
         }
-        Box {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(LocalCardRadius.current))
-                    .clickable { pickSource = true }
-                    .padding(top = 4.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The switch and nothing else: his page has no line between
-                // the bar and the circles, and a greeting above them pushed the
-                // post down by a whole row. The source name still says which
-                // catalogue is in force and is still the way to change it.
-                Text(
-                    text = sourceLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Icon(
-                    imageVector = Icons.Rounded.ArrowDropDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
-                SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
-                    pickSource = false
-                    onHomeSourceChange(HOME_SOURCE_LOCAL)
-                }
-                SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
-                    pickSource = false
-                    onHomeSourceChange(HOME_SOURCE_SPOTIFY)
-                }
-                SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
-                    pickSource = false
-                    onHomeSourceChange(HOME_SOURCE_YOUTUBE)
-                }
-                SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
-                    pickSource = false
-                    onHomeSourceChange(HOME_SOURCE_MIXED)
-                }
-            }
-        }
-        // "Listen now" is hidden for now.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
     }
 }
 
