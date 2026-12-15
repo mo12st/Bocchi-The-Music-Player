@@ -476,6 +476,18 @@ fi
 # when the mood request cannot answer.
 
 if [ "${SHOTS_ONLY:-}" = "search" ]; then
+  # --- Arabic first, on the emulator before anything else has touched it ----
+  # The locale switch stops taking once a run has restarted the framework a few
+  # times, so Arabic is the first thing this run does. It runs in a subshell: a
+  # failed locale switch stops that attempt, not the rest of the checks.
+  (
+    prep INSTAGRAM yes ar-EG
+    tap_desc "بحث"
+    sleep 8
+    shot shots/120_search_dark_ar.png "@ARABIC@" "Search in Arabic under the Instagram look"
+    record search_dark_ar
+  ) || log "  arabic: the locale switch did not take in this run, so Arabic is a gap, not a frame"
+
   # --- Home's byline, the accessibility half of 0064 -----------------------
   prep INSTAGRAM yes en
   shot shots/110_home_byline_default_en.png "Local" "Home's post byline at the default text size"
@@ -487,13 +499,6 @@ if [ "${SHOTS_ONLY:-}" = "search" ]; then
   shot shots/111_home_byline_large_font_en.png "Local" "Home's post byline at font scale 1.3: two lines, neither cut"
   record home_byline_large_font
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1
-
-  # --- Search in Arabic first, while the locale switch still takes ---------
-  prep INSTAGRAM yes ar-EG
-  tap_desc "بحث"
-  sleep 8
-  shot shots/120_search_dark_ar.png "@ARABIC@" "Search in Arabic under the Instagram look"
-  record search_dark_ar
 
   # --- Search dark, and the empty page's own parts ------------------------
   prep INSTAGRAM yes en
