@@ -558,13 +558,45 @@ PY
     dump_ui shots/ui_search_tile_failed.xml || true
   fi
 
-  # --- A typed query, and the source switch, with the logcat watched ------
+  # --- Device, chosen by its own label, then a fresh query typed into it ---
+  # The chip is picked by the name it shows, not by position, and the selection
+  # is confirmed before anything is typed: the chip row disables the selected
+  # chip, so a selected one is the only one that is not clickable.
   prep INSTAGRAM yes en
   tap_desc "Search"
   sleep 8
-  typed=no
-  if dump_ui /tmp/ui_field.xml; then
-    xy=$(python3 - /tmp/ui_field.xml <<'PY'
+  device=no
+  if tap_text "Your device"; then
+    sleep 8
+    if dump_ui /tmp/ui_device.xml; then
+      sel=$(python3 - /tmp/ui_device.xml <<'PYDEV'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if (n.get("text") or "").strip() == "Your device":
+        print("selected" if n.get("clickable") == "false" else "not-selected")
+        sys.exit(0)
+print("missing")
+PYDEV
+)
+      log "  device chip: $sel (the row disables whichever chip is selected)"
+      if [ "$sel" = "selected" ]; then device=yes; fi
+    fi
+  else
+    log "  device chip: no chip carrying the label 'Your device' on the page"
+  fi
+
+  if [ "$device" = yes ]; then
+    # What the page does with nothing typed: its own log window, before the query.
+    adb logcat -c >/dev/null 2>&1 || true
+    sleep 6
+    adb logcat -d > shots/logcat_device_idle.txt 2>/dev/null || true
+    log "  device idle window (nothing typed): $(grep -ci 'http' shots/logcat_device_idle.txt 2>/dev/null || true) lines with http, $(grep -c 'line' shots/logcat_device_idle.txt 2>/dev/null || true) lines mentioning 'line'"
+    grep -i 'http' shots/logcat_device_idle.txt 2>/dev/null | head -3 | tee -a "$OUT" || true
+
+    typed=no
+    if dump_ui /tmp/ui_field.xml; then
+      xy=$(python3 - /tmp/ui_field.xml <<'PYFIELD'
 import re, sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 def box(n):
@@ -577,74 +609,33 @@ for n in root.iter("node"):
             print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
             sys.exit(0)
 sys.exit(1)
-PY
-) || true
-    if [ -n "${xy:-}" ]; then
-      adb shell input tap $xy
-      sleep 3
-      adb shell input text "line"
-      sleep 3
-      adb shell input keyevent 66
-      sleep 10
-      typed=yes
-    fi
-  fi
-  if [ "$typed" = yes ]; then
-    shot shots/124_search_typed_en.png "line" "a typed query on Search under Instagram"
-    record search_typed
-    adb logcat -c >/dev/null 2>&1 || true
-    # The first source chip is the device/library one; tapping it asks Search to
-    # answer from this device instead of the catalogue.
-    chip=no
-    if dump_ui /tmp/ui_chips.xml; then
-      before=$(python3 ci/ui_texts.py /tmp/ui_chips.xml 2>/dev/null | md5sum)
-      xy=$(python3 - /tmp/ui_chips.xml <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-def box(n):
-    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
-    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
-# The chips sit in the band under the field: clickable, wider than tall, in the
-# first 600px of the page below the field's own top.
-cands = []
-for n in root.iter("node"):
-    if n.get("clickable") != "true":
-        continue
-    b = box(n)
-    if not b or b[1] < 200 or b[1] > 700:
-        continue
-    if (b[2] - b[0]) < 120 or (b[3] - b[1]) > 200:
-        continue
-    cands.append(b)
-if not cands:
-    sys.exit(1)
-b = min(cands, key=lambda x: x[0])
-print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
-PY
+PYFIELD
 ) || true
       if [ -n "${xy:-}" ]; then
         adb shell input tap $xy
-        sleep 10
-        adb logcat -d > shots/logcat_source_switch.txt 2>/dev/null || true
-        if dump_ui /tmp/ui_chips_after.xml; then
-          after=$(python3 ci/ui_texts.py /tmp/ui_chips_after.xml 2>/dev/null | md5sum)
-          if [ "$before" != "$after" ]; then
-            adb exec-out screencap -p > shots/125_search_source_switch_en.png
-            log "  125_search_source_switch_en.png: the first source chip changed what Search shows"
-            record search_source_switch
-            chip=yes
-          fi
-        fi
-        log "  source switch: the query appears in the log $(grep -c 'line' shots/logcat_source_switch.txt 2>/dev/null || echo 0) times, network lines $(grep -ci 'http' shots/logcat_source_switch.txt 2>/dev/null || echo 0)"
+        sleep 3
+        # A clean window that holds the typed query and nothing from before it.
+        adb logcat -c >/dev/null 2>&1 || true
+        adb shell input text "line"
+        sleep 2
+        adb shell input keyevent 66
+        sleep 12
+        adb logcat -d > shots/logcat_device_typed.txt 2>/dev/null || true
+        log "  device typed window ('line' into the Device source): $(grep -ci 'http' shots/logcat_device_typed.txt 2>/dev/null || true) lines with http, $(grep -c 'line' shots/logcat_device_typed.txt 2>/dev/null || true) lines mentioning 'line'"
+        grep -i 'http' shots/logcat_device_typed.txt 2>/dev/null | head -3 | tee -a "$OUT" || true
+        typed=yes
       fi
     fi
-    if [ "$chip" = no ]; then
-      log "  MISMATCH 125: no chip tap changed the screen, so no frame was written"
-      dump_ui shots/ui_search_chip_failed.xml || true
+    if [ "$typed" = yes ]; then
+      shot shots/124_search_typed_device_en.png "line" "a fresh query typed after the Device chip was chosen by its own label"
+      record search_typed_device
+    else
+      log "  MISMATCH 124: could not type into the field, so no typed frame was written"
+      dump_ui shots/ui_search_field_failed.xml || true
     fi
   else
-    log "  MISMATCH 124: could not type into the field, so no typed frame was written"
-    dump_ui shots/ui_search_field_failed.xml || true
+    log "  MISMATCH 124: Device was not confirmed selected, so nothing was typed and no frame was written"
+    dump_ui shots/ui_search_device_failed.xml || true
   fi
 
   # --- The original Search, on a look that does not ask for his -----------
