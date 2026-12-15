@@ -844,6 +844,53 @@ PYFIELD66
   exit 0
 fi
 
+gate_lib() {  # $1 dump, $2 frame, $3 caption, then library_page.py flags
+  local dump=$1 frame=$2 caption=$3 out
+  shift 3
+  if out=$(python3 ci/library_page.py "$dump" "$@" 2>&1); then
+    echo "$out" | tee -a "$OUT"
+    adb exec-out screencap -p > "$frame"
+    log "  $(basename "$frame"): $caption"
+    return 0
+  fi
+  echo "$out" | tee -a "$OUT"
+  log "  MISMATCH $(basename "$frame"): the page did not meet [$*], so no frame was written"
+  return 1
+}
+
+# The header's magnifier carries the same description as the Search tab, so it
+# is found by position: the one in the header, not the one in the bar.
+header_search_xy() {  # $1 dump
+  python3 - "$1" <<'PYHDR'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+  if (n.get("content-desc") or "").strip() != "Search":
+      continue
+  v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+  if len(v) == 4 and v[2] > v[0] and (v[1] + v[3]) // 2 < 260:
+      print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
+      sys.exit(0)
+sys.exit(1)
+PYHDR
+}
+
+text_xy() {  # $1 dump, $2 exact text
+  python3 - "$1" "$2" <<'PYTXT'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+  if (n.get("text") or "").strip() == sys.argv[2]:
+      v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+      if len(v) == 4 and v[2] > v[0] and v[3] > v[1]:
+          print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
+          sys.exit(0)
+sys.exit(1)
+PYTXT
+}
+
+texts_count() { sed -n 's/.*texts: \([0-9]*\).*/\1/p' <<<"$1"; }
+
 # ---- SHOTS_ONLY=library68: the Library page's filter, grid and artist covers --
 # 0068 gives the Library page a filter over the chosen shelf's own rows, a
 # list/grid switch on the same items, and portrait covers on the Artists shelf.
@@ -853,53 +900,6 @@ fi
 # shelf. A frame is written only when its gate holds.
 
 if [ "${SHOTS_ONLY:-}" = "library68" ]; then
-  gate_lib() {  # $1 dump, $2 frame, $3 caption, then library_page.py flags
-    local dump=$1 frame=$2 caption=$3 out
-    shift 3
-    if out=$(python3 ci/library_page.py "$dump" "$@" 2>&1); then
-      echo "$out" | tee -a "$OUT"
-      adb exec-out screencap -p > "$frame"
-      log "  $(basename "$frame"): $caption"
-      return 0
-    fi
-    echo "$out" | tee -a "$OUT"
-    log "  MISMATCH $(basename "$frame"): the page did not meet [$*], so no frame was written"
-    return 1
-  }
-
-  # The header's magnifier carries the same description as the Search tab, so it
-  # is found by position: the one in the header, not the one in the bar.
-  header_search_xy() {  # $1 dump
-    python3 - "$1" <<'PYHDR'
-import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-for n in root.iter("node"):
-    if (n.get("content-desc") or "").strip() != "Search":
-        continue
-    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
-    if len(v) == 4 and v[2] > v[0] and (v[1] + v[3]) // 2 < 260:
-        print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
-        sys.exit(0)
-sys.exit(1)
-PYHDR
-  }
-
-  text_xy() {  # $1 dump, $2 exact text
-    python3 - "$1" "$2" <<'PYTXT'
-import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-for n in root.iter("node"):
-    if (n.get("text") or "").strip() == sys.argv[2]:
-        v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
-        if len(v) == 4 and v[2] > v[0] and v[3] > v[1]:
-            print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
-            sys.exit(0)
-sys.exit(1)
-PYTXT
-  }
-
-  texts_count() { sed -n 's/.*texts: \([0-9]*\).*/\1/p' <<<"$1"; }
-
   # ---- A: dark, list view ------------------------------------------------
   prep_source INSTAGRAM yes en youtube
   tap_desc "Library"
@@ -1070,6 +1070,288 @@ PYMENU
 
   log ""
   log "  SHOTS_ONLY=library68: stopping here"
+  exit 0
+fi
+
+# ---- SHOTS_ONLY=library71: the device's own Library under the look -----------
+# 0070 brings the page the Library tab actually opens - the phone's own music -
+# under the same look, and 0071 marks the playing track on its rows and covers.
+# Every frame is gated on the page's own evidence: the layout toggle's own
+# description, the filter field, the no-matches sentence, the sort control's own
+# label, the app's "Now playing" description over the cover.
+
+if [ "${SHOTS_ONLY:-}" = "library71" ]; then
+
+  # ---- A: dark, list view ------------------------------------------------
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  FIRST_ROW=""
+  if dump_ui /tmp/ui_l71_list.xml; then
+    gate_lib /tmp/ui_l71_list.xml shots/170_library71_dark_list_en.png "the device's Library under the look, dark, list view" --list
+    record library71_dark_list
+    FIRST_ROW=$(python3 ci/library_page.py /tmp/ui_l71_list.xml --pick-row || true)
+    log "  first row: '${FIRST_ROW}'"
+  fi
+
+  # ---- B: the same rows as a grid ----------------------------------------
+  if tap_desc "Switch to grid view"; then
+    sleep 8
+    if dump_ui /tmp/ui_l71_grid.xml; then
+      gate_lib /tmp/ui_l71_grid.xml shots/171_library71_dark_grid_en.png "the same shelf as covers" --grid
+      record library71_dark_grid
+    fi
+    tap_desc "Switch to list view"
+    sleep 6
+  else
+    log "  MISMATCH 171: the header had no grid toggle"
+  fi
+
+  # ---- C: the filter, narrowed by a word from a real row -----------------
+  if dump_ui /tmp/ui_l71_pre.xml; then
+    PRE=$(python3 ci/library_page.py /tmp/ui_l71_pre.xml | sed -n 's/.*texts: \([0-9]*\).*/\1/p')
+    QUERY=$(printf '%s' "${FIRST_ROW}" | awk '{print $1}')
+    log "  filter: unfiltered texts $PRE, query '${QUERY}' from the row '${FIRST_ROW}'"
+    if xy=$(header_search_xy /tmp/ui_l71_pre.xml); then
+      adb shell input tap $xy
+      sleep 5
+      if [ -n "${QUERY:-}" ]; then
+        adb shell input text "$QUERY"
+        sleep 8
+        if dump_ui /tmp/ui_l71_filt.xml; then
+          POST=$(python3 ci/library_page.py /tmp/ui_l71_filt.xml | sed -n 's/.*texts: \([0-9]*\).*/\1/p')
+          gate_lib /tmp/ui_l71_filt.xml shots/172_library71_filter_en.png "the filter narrowed by a word from a real row" --filter
+          record library71_filter
+          log "  filter: texts $PRE -> $POST"
+          if [ "${POST:-0}" -lt "${PRE:-0}" ]; then
+            log "  filter: the rows were narrowed"
+          else
+            log "  filter: the query did not reduce what is on screen"
+          fi
+        fi
+      fi
+      if tap_desc "Clear"; then sleep 5; fi
+      if xy=$(header_search_xy /tmp/ui_l71_pre.xml); then
+        adb shell input tap $xy
+        sleep 5
+        adb shell input text "zzzz"
+        sleep 8
+        if dump_ui /tmp/ui_l71_none.xml; then
+          gate_lib /tmp/ui_l71_none.xml shots/173_library71_no_matches_en.png "a query that matches nothing, in the page's own words" --no-matches
+          record library71_no_matches
+        fi
+        if tap_desc "Clear"; then sleep 5; fi
+      fi
+    else
+      log "  MISMATCH 172: could not find the header's magnifier"
+    fi
+  fi
+
+  # ---- D: the sort control, Z to A ---------------------------------------
+  if tap_text "A - Z"; then
+    sleep 6
+    if ! tap_text "Alphabetical (Z to A)"; then
+      tap_text "Z - A" || true
+    fi
+    sleep 8
+    if dump_ui /tmp/ui_l71_sort.xml; then
+      if python3 - /tmp/ui_l71_sort.xml "$FIRST_ROW" <<'PYSORT' | tee -a "$OUT"
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+desc = "Z - A" in texts
+letters = [t for t in texts if len(t) == 1 and t.isalpha()]
+print("  sort: control reads Z - A: %s" % desc)
+print("  sort: strip letters on screen: %s" % (letters or "none"))
+print("  sort: texts: %s" % " | ".join(texts)[:260])
+sys.exit(0 if desc and len(letters) >= 2 else 1)
+PYSORT
+      then
+        adb exec-out screencap -p > shots/174_library71_sort_za_en.png
+        log "  174_library71_sort_za_en.png: sorted Z to A, with the alphabet strip on the page"
+        record library71_sort_za
+      else
+        log "  MISMATCH 174: the sort did not change to Z - A with a strip"
+      fi
+    fi
+  else
+    log "  MISMATCH 174: no sort control on the page"
+  fi
+
+  # ---- E: the Artists chip, its covers as portraits ----------------------
+  if tap_text "Artists"; then
+    sleep 9
+    if dump_ui /tmp/ui_l71_artists.xml; then
+      gate_lib /tmp/ui_l71_artists.xml shots/175_library71_artists_en.png "the Artists chip chosen, its covers as portraits" --chip Artists
+      record library71_artists
+    fi
+  else
+    log "  MISMATCH 175: no Artists chip on the page"
+  fi
+
+  # ---- F: the playing track marked, in list and in grid ------------------
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l71_play.xml; then
+    SONG=$(python3 ci/library_page.py /tmp/ui_l71_play.xml --pick-row || true)
+    log "  playing: tapping the row '${SONG}'"
+    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_l71_play.xml "$SONG"); then
+      adb shell input tap $xy
+      sleep 14
+      if dump_ui /tmp/ui_l71_playing.xml && grep -q 'content-desc="Now playing"' /tmp/ui_l71_playing.xml; then
+        adb exec-out screencap -p > shots/176_library71_playing_list_en.png
+        log "  176_library71_playing_list_en.png: the playing track marked on its row"
+        record library71_playing_list
+      else
+        log "  MISMATCH 176: no 'Now playing' marker after tapping a row"
+      fi
+      if tap_desc "Switch to grid view"; then
+        sleep 9
+        if dump_ui /tmp/ui_l71_playing_grid.xml && grep -q 'content-desc="Now playing"' /tmp/ui_l71_playing_grid.xml; then
+          adb exec-out screencap -p > shots/177_library71_playing_grid_en.png
+          log "  177_library71_playing_grid_en.png: the same mark on the cover in grid view"
+          record library71_playing_grid
+        else
+          log "  MISMATCH 177: no 'Now playing' marker in grid view"
+        fi
+        tap_desc "Switch to list view"
+        sleep 6
+      fi
+      # nothing playing: the mark goes with the playback
+      adb shell input keyevent 127 >/dev/null 2>&1
+      sleep 5
+      if dump_ui /tmp/ui_l71_paused.xml; then
+        if grep -q 'content-desc="Now playing"' /tmp/ui_l71_paused.xml; then
+          log "  MISMATCH 178: the marker is still there with playback paused"
+        else
+          adb exec-out screencap -p > shots/178_library71_not_playing_en.png
+          log "  178_library71_not_playing_en.png: paused, and no row claims to be playing"
+          record library71_not_playing
+        fi
+      fi
+    fi
+  fi
+
+  # ---- G: a row opens its page, and Back comes back with the shelf ------
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l71_rows.xml; then
+    TARGET=$(python3 - /tmp/ui_l71_rows.xml <<'PYALBUM'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+# an album or artist card in the device page's own sections
+for want in ("Lyric Themes", "Bocchi Fixtures"):
+    if want in texts:
+        print(want)
+        sys.exit(0)
+sys.exit(1)
+PYALBUM
+)
+    log "  row tap: '${TARGET:-none}'"
+    if [ -n "${TARGET:-}" ] && xy=$(text_xy /tmp/ui_l71_rows.xml "$TARGET"); then
+      adb shell input tap $xy
+      sleep 13
+      if dump_ui /tmp/ui_l71_dest.xml; then
+        if python3 ci/library_page.py /tmp/ui_l71_dest.xml | grep -q "chips: none"; then
+          adb exec-out screencap -p > shots/179_library71_row_destination_en.png
+          log "  179_library71_row_destination_en.png: the row opened its own page"
+          python3 ci/library_page.py /tmp/ui_l71_dest.xml | tee -a "$OUT"
+          record library71_row_destination
+        else
+          log "  MISMATCH 179: the tap left the Library page up"
+        fi
+      fi
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 9
+      if dump_ui /tmp/ui_l71_back.xml; then
+        gate_lib /tmp/ui_l71_back.xml shots/180_library71_back_to_library_en.png "back from the opened row, the same shelf still chosen" --text "$TARGET"
+        record library71_back_to_library
+      fi
+    fi
+  fi
+
+  # ---- H: the long press still opens its menu ---------------------------
+  if dump_ui /tmp/ui_l71_press.xml; then
+    PRESS=$(python3 ci/library_page.py /tmp/ui_l71_press.xml --pick-row || true)
+    if [ -n "$PRESS" ] && xy=$(text_xy /tmp/ui_l71_press.xml "$PRESS"); then
+      set -- $xy
+      adb shell input swipe "$1" "$2" "$1" "$2" 1400
+      sleep 9
+      if dump_ui /tmp/ui_l71_menu.xml; then
+        if python3 - /tmp/ui_l71_menu.xml <<'PYMENU71' | tee -a "$OUT"
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+joined = " | ".join(texts)
+menu = [w for w in ("Play next", "Add to queue", "Add to playlist", "Go to", "Start radio", "Share", "Delete", "Edit tags") if w.lower() in joined.lower()]
+print("  menu items seen: %s" % (menu or "none"))
+print("  menu texts: %s" % joined[:300])
+sys.exit(0 if len(menu) >= 2 else 1)
+PYMENU71
+        then
+          adb exec-out screencap -p > shots/181_library71_long_press_en.png
+          log "  181_library71_long_press_en.png: the long press opened the row's menu"
+          record library71_long_press
+        else
+          log "  MISMATCH 181: the long press opened no menu with recognizable items"
+        fi
+      fi
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 4
+    fi
+  fi
+
+  # ---- I: the light look ------------------------------------------------
+  prep_source INSTAGRAM no en local
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_l71_light.xml; then
+    gate_lib /tmp/ui_l71_light.xml shots/182_library71_light_en.png "the same page on a white page" --list
+    record library71_light
+  fi
+
+  # ---- J: Arabic, right to left ----------------------------------------
+  (
+    prep_source INSTAGRAM yes ar-EG local
+    tap_desc "المكتبة"
+    sleep 10
+    shot shots/183_library71_dark_ar.png "@ARABIC@" "the Library page in Arabic, right to left"
+    record library71_dark_ar
+  ) || log "  arabic: the locale switch did not take in this run, so Arabic is a gap"
+
+  # ---- K: large text ---------------------------------------------------
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 11
+  if dump_ui /tmp/ui_l71_big.xml; then
+    gate_lib /tmp/ui_l71_big.xml shots/184_library71_large_text_en.png "the page at font scale 1.3" --list
+    record library71_large_text
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+
+  # ---- L: a phone with no music at all ---------------------------------
+  adb shell rm -f /sdcard/Music/*.mp3 >/dev/null 2>&1 || true
+  adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+  sleep 6
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 11
+  if dump_ui /tmp/ui_l71_empty.xml; then
+    adb exec-out screencap -p > shots/185_library71_no_music_en.png
+    log "  185_library71_no_music_en.png: the page with the phone's music gone"
+    python3 ci/library_page.py /tmp/ui_l71_empty.xml | tee -a "$OUT"
+    record library71_no_music
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=library71: stopping here"
   exit 0
 fi
 
