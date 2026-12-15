@@ -399,7 +399,11 @@ adb shell mkdir -p /sdcard/Music >/dev/null 2>&1 || true
 # carry the same one, so a history run would photograph a single circle and prove
 # nothing about the row's layout. make_music.sh writes eight tagged tracks across
 # four artists, played below through the app's own player.
-if [ "${SHOTS_ONLY:-}" = "history" ] || [ "${SHOTS_ONLY:-}" = "local" ] || [ "${SHOTS_ONLY:-}" = "final" ]; then
+case "${SHOTS_ONLY:-}" in
+history|local|final|scroll) MULTI_ARTIST=yes ;;
+  *) MULTI_ARTIST=no ;;
+esac
+if [ "$MULTI_ARTIST" = "yes" ]; then
   if bash ci/make_music.sh >/dev/null 2>&1; then
     log "  built the eight-track fixture set"
   else
@@ -478,6 +482,18 @@ if [ "${SHOTS_ONLY:-}" = "scroll" ]; then
   else
     log "  scroll: could not find the post's play control"
   fi
+  # Continue listening and the Replay pill only exist on a Home that has some
+  # listening behind it, so this plays the same three tracks the populated run
+  # does before it scrolls.
+  for t in "Midnight Drive" "Cairo Nights" "Static Bloom"; do
+    if scroll_until "$t" 6 Home && tap_text "$t"; then
+      sleep 12
+      log "  scroll: played $t"
+    else
+      log "  scroll: could not reach or tap $t"
+    fi
+  done
+  sleep 4
   for i in 1 2; do
     if dump_ui /tmp/ui_scroll_home.xml && grep -qF "Local" /tmp/ui_scroll_home.xml; then
       break
