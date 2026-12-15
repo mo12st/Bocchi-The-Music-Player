@@ -467,6 +467,171 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=search65: the band, the cold page, and where a tile goes ------
+# 0065 clears the bar's band off the chips, opens Search without the keyboard, and
+# routes a tile to the Discover tab where its page is actually drawn. This run
+# checks each of those as a fact rather than a look: the IME state, the chips'
+# own bounds, the destination's content and the absence of the grid behind it, and
+# the back path.
+
+if [ "${SHOTS_ONLY:-}" = "search65" ]; then
+  (
+    prep INSTAGRAM yes ar-EG
+    tap_desc "بحث"
+    sleep 8
+    shot shots/130_search65_dark_ar.png "@ARABIC@" "Search in Arabic, cold, under the Instagram look"
+    record search65_dark_ar
+  ) || log "  arabic: the locale switch did not take in this run, so Arabic is a gap"
+
+  ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1; }
+
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  log "  cold search: IME $(ime_state)"
+  if dump_ui /tmp/ui_cold.xml; then
+    python3 - /tmp/ui_cold.xml <<'PYBAND' >> "$OUT" 2>&1
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip()
+    if t in ("YouTube", "Your device", "Spotify", "Addons"):
+        b = box(n)
+        if b:
+            print("  chip %-12r y %4d..%-4d x %4d..%-4d" % (t, b[1], b[3], b[0], b[2]))
+PYBAND
+  fi
+  shot shots/131_search65_cold_dark_en.png "Spotify" "Search cold in the Instagram look, dark: no keyboard, chips and grid"
+  record search65_cold_dark
+
+  prep INSTAGRAM no en
+  tap_desc "Search"
+  sleep 9
+  log "  cold search light: IME $(ime_state)"
+  shot shots/132_search65_cold_light_en.png "Spotify" "the same cold Search page on a white page"
+  record search65_cold_light
+
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  tapped=no
+  if tap_text "Chill"; then
+    tapped=yes
+    sleep 12
+  fi
+  if [ "$tapped" = yes ] && dump_ui /tmp/ui_dest.xml; then
+    dest=$(python3 - /tmp/ui_dest.xml <<'PYDEST'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+joined = " | ".join(texts)
+others = [t for t in ("Gaming", "Sleep", "Workout", "Romance", "Sad", "Focus") if t in texts]
+has_title = "Chill" in texts
+empty = any(k in joined.lower() for k in ("nothing", "no results", "couldn't", "offline", "error", "try again"))
+print("destination title 'Chill' on screen: %s" % has_title)
+print("other grid labels still on screen: %s" % (others or "none"))
+print("explicit empty/error wording on screen: %s" % empty)
+print("texts: %s" % joined[:400])
+sys.exit(0 if has_title and len(others) <= 1 else 1)
+PYDEST
+)
+    echo "$dest" | tee -a "$OUT"
+    if printf '%s' "$dest" | grep -q "title 'Chill' on screen: True" && printf '%s' "$dest" | grep -q "other grid labels still on screen: none"; then
+      adb exec-out screencap -p > shots/133_search65_tile_destination_en.png
+      log "  133_search65_tile_destination_en.png: the tile opened a page titled Chill with the grid gone"
+      record search65_tile_destination
+    else
+      log "  MISMATCH 133: the tap did not leave the grid for a titled page, so no frame was written"
+      dump_ui shots/ui_search65_dest_failed.xml || true
+    fi
+  else
+    log "  MISMATCH 133: could not tap a labelled tile, so no frame was written"
+  fi
+
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 6
+  if dump_ui /tmp/ui_back.xml; then
+    back=$(python3 - /tmp/ui_back.xml <<'PYBACK'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+grid = [t for t in ("Chill", "Gaming", "Sleep", "Workout", "Focus", "Party") if t in texts]
+print("grid labels after back: %s" % (grid or "none"))
+sys.exit(0 if len(grid) >= 3 else 1)
+PYBACK
+)
+    echo "$back" | tee -a "$OUT"
+    if printf '%s' "$back" | grep -q "grid labels after back: \["; then
+      adb exec-out screencap -p > shots/134_search65_back_to_grid_en.png
+      log "  134_search65_back_to_grid_en.png: back returned to Search's grid"
+      record search65_back
+    else
+      log "  MISMATCH 134: back did not return to the grid"
+      dump_ui shots/ui_search65_back_failed.xml || true
+    fi
+  fi
+
+  prep INSTAGRAM yes en
+  tap_desc "Search"
+  sleep 9
+  focused=no
+  if dump_ui /tmp/ui_field65.xml; then
+    xy=$(python3 - /tmp/ui_field65.xml <<'PYFIELD65'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def box(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return v if len(v) == 4 and v[2] > v[0] and v[3] > v[1] else None
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        b = box(n)
+        if b:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            sys.exit(0)
+sys.exit(1)
+PYFIELD65
+) || true
+    if [ -n "${xy:-}" ]; then
+      adb shell input tap $xy
+      sleep 5
+      log "  field focus: IME $(ime_state)"
+      adb exec-out screencap -p > shots/135_search65_field_focused_en.png
+      log "  135_search65_field_focused_en.png: the field focused on a deliberate tap"
+      record search65_field_focused
+      focused=yes
+    fi
+  fi
+  if [ "$focused" = yes ]; then
+    if tap_text "Your device"; then
+      sleep 6
+      if dump_ui /tmp/ui_dev65.xml && grep -q "Your device" /tmp/ui_dev65.xml; then
+        adb shell input text "line"
+        sleep 2
+        adb shell input keyevent 66
+        sleep 12
+        shot shots/136_search65_device_results_en.png "line" "Device chosen and a query typed into the focused field"
+        record search65_device_results
+      fi
+    else
+      log "  device: could not tap the chip"
+    fi
+  fi
+
+  prep CYBERPUNK yes en
+  tap_desc "Search"
+  sleep 9
+  shot shots/137_search65_cyberpunk_en.png "Search" "Search under Cyberpunk keeps the app's own page"
+  record search65_cyberpunk
+
+  log ""
+  log "  SHOTS_ONLY=search65: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
