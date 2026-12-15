@@ -39,17 +39,26 @@ def load_raw(path):
 
 
 def sleeve_rect(dump):
+    """The sleeve, which is the square that repeats.
+
+    The record's own box is a square too, and once it shows it is the larger of
+    the two - 628 against the sleeve's 540 - so taking the biggest square found
+    the record and then failed the frame for having ink inside it. The sleeve is
+    drawn as several nested views on the same rectangle (card, banner,
+    thumbnail), so the sleeve is the square that appears more than once.
+    """
     root = ET.parse(dump).getroot()
-    best = None
+    seen = {}
     for n in root.iter("node"):
         v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
         if len(v) != 4:
             continue
         w, h = v[2] - v[0], v[3] - v[1]
         if w >= 200 and abs(w - h) <= 2 and v[1] < 1300:
-            if best is None or w > best[2] - best[0]:
-                best = tuple(v)
-    return best
+            seen[tuple(v)] = seen.get(tuple(v), 0) + 1
+    if not seen:
+        return None
+    return max(seen, key=lambda r: (seen[r], -(r[2] - r[0])))
 
 
 def ink(x, y):
@@ -57,11 +66,17 @@ def ink(x, y):
     return BLOB[i] < INK and BLOB[i + 1] < INK and BLOB[i + 2] < INK
 
 
-def band(x_from, x_to, y_from, y_to):
-    """Near-black pixels in a rectangle, and the widest run of them on any row."""
+def band(x_from, x_to, y_from, y_to, edge):
+    """Near-black in a rectangle: how many, the widest run, and how far it reaches.
+
+    The widest single run is short wherever a groove crosses it, so the reach -
+    the furthest ink from the sleeve's own edge - is the number that says how far
+    the record is pushed out.
+    """
     count = 0
     widest = 0
     widest_row = -1
+    reach = 0
     step = 1 if x_to >= x_from else -1
     for y in range(y_from, y_to):
         run = 0
@@ -72,12 +87,14 @@ def band(x_from, x_to, y_from, y_to):
                 run += 1
                 if run > best_run:
                     best_run = run
+                if abs(x - edge) > reach:
+                    reach = abs(x - edge)
             else:
                 run = 0
         if best_run > widest:
             widest = best_run
             widest_row = y
-    return count, widest, widest_row
+    return count, widest, widest_row, reach
 
 
 def main():
@@ -101,12 +118,14 @@ def main():
     print("sleeve: [%d,%d][%d,%d] = %dx%d" % (x1, y1, x2, y2, x2 - x1, y2 - y1))
     print("band: %dpx (%.0fdp at density %.2f) either side of the sleeve" % (band_px, args.peek_dp, args.density))
 
-    inside, inside_widest, _ = band(x1 + 2, x2 - 2, y1 + 2, y2 - 2)
-    left = band(max(0, x1 - band_px), x1, y1, y2)
-    right = band(x2, min(W, x2 + band_px), y1, y2)
+    inside, _, _, _ = band(x1 + 2, x2 - 2, y1 + 2, y2 - 2, x1)
+    left = band(max(0, x1 - band_px), x1, y1, y2, x1)
+    right = band(x2, min(W, x2 + band_px), y1, y2, x2)
     print("inside the sleeve: near-black %d (must be 0, the cover covers it)" % inside)
-    print("left of the sleeve:  near-black %d, widest run %dpx at row %d" % left)
-    print("right of the sleeve: near-black %d, widest run %dpx at row %d" % right)
+    print("left of the sleeve:  near-black %d, widest run %dpx at row %d, reaching %dpx (%.0fdp) past the edge"
+          % (left[0], left[1], left[2], left[3], left[3] / args.density))
+    print("right of the sleeve: near-black %d, widest run %dpx at row %d, reaching %dpx (%.0fdp) past the edge"
+          % (right[0], right[1], right[2], right[3], right[3] / args.density))
 
     ok = True
     if inside:
