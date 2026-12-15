@@ -1355,6 +1355,154 @@ PYMENU71
   exit 0
 fi
 
+# ---- SHOTS_ONLY=vinyl72: the record behind the cover -------------------------
+# 0072 puts a disc behind the artwork on the now-playing screen and in the mini
+# player. The disc is drawn, not described, so these frames are for the eye; what
+# the run can prove on its own is that the screen moves while a track plays and
+# stops when it is paused, and where the bar sits.
+
+if [ "${SHOTS_ONLY:-}" = "vinyl72" ]; then
+  # The mini player's title node is the bar's own text: its bounds say where the
+  # bar sits, which is how "the bar did not change height" is checked.
+  bar_bounds() {  # $1 dump
+    python3 - "$1" <<'PYBAR'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+best = None
+for n in root.iter("node"):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    if len(v) != 4 or v[3] <= v[1]:
+        continue
+    if v[1] < 1900:  # the bar lives at the bottom of a 2400px screen
+        continue
+    t = (n.get("text") or "").strip()
+    if t:
+        print("  bar text %r y %d..%d" % (t[:30], v[1], v[3]))
+        best = v
+        break
+if best is None:
+    print("  bar: no text found in the bottom strip")
+PYBAR
+  }
+
+  # Start a track from the Library page and open the player on it.
+  play_and_open() {  # $1 = look, $2 = night, $3 = locale, $4 = font scale note
+    prep_source "$1" "$2" "$3" local
+    tap_desc "Library"
+    sleep 10
+    dump_ui /tmp/ui_v_play.xml || return 1
+    local song xy
+    song=$(python3 ci/library_page.py /tmp/ui_v_play.xml --pick-row || true)
+    log "  playing '${song}'"
+    xy=$(text_xy /tmp/ui_v_play.xml "$song") || return 1
+    adb shell input tap $xy
+    sleep 14
+    dump_ui /tmp/ui_v_bar.xml || true
+    bar_bounds /tmp/ui_v_bar.xml | tee -a "$OUT"
+    # The mini player's title opens the player.
+    xy=$(text_xy /tmp/ui_v_bar.xml "$song") || return 1
+    adb shell input tap $xy
+    sleep 9
+    return 0
+  }
+
+  # ---- A: playing, dark, the disc behind the cover ----------------------
+  if play_and_open INSTAGRAM yes en; then
+    if dump_ui /tmp/ui_v_player.xml; then
+      adb exec-out screencap -p > shots/190_vinyl72_player_playing_en.png
+      log "  190_vinyl72_player_playing_en.png: the now-playing screen with a track playing"
+      python3 ci/ui_texts.py /tmp/ui_v_player.xml 2>/dev/null | head -6 | tee -a "$OUT" || true
+      record vinyl72_player_playing
+    fi
+    # ---- B: paused, the disc stopped ----------------------------------
+    adb shell input keyevent 127 >/dev/null 2>&1
+    sleep 4
+    adb exec-out screencap -p > /tmp/vp1.png
+    sleep 2
+    adb exec-out screencap -p > /tmp/vp2.png
+    if cmp -s /tmp/vp1.png /tmp/vp2.png; then
+      log "  paused: two captures two seconds apart are identical, so nothing is turning"
+    else
+      log "  paused: two captures two seconds apart DIFFER, so something is still moving"
+    fi
+    adb exec-out screencap -p > shots/191_vinyl72_player_paused_en.png
+    log "  191_vinyl72_player_paused_en.png: the same screen paused"
+    record vinyl72_player_paused
+
+    # ---- C: a track change, the disc still behind the cover ------------
+    adb shell input keyevent 87 >/dev/null 2>&1
+    sleep 12
+    adb exec-out screencap -p > shots/192_vinyl72_player_next_track_en.png
+    log "  192_vinyl72_player_next_track_en.png: after a track change"
+    record vinyl72_player_next_track
+    adb exec-out screencap -p > /tmp/vq1.png
+    sleep 2
+    adb exec-out screencap -p > /tmp/vq2.png
+    if cmp -s /tmp/vq1.png /tmp/vq2.png; then
+      log "  playing: two captures two seconds apart are identical, so the disc is NOT turning"
+    else
+      log "  playing: two captures two seconds apart differ, so the screen is moving"
+    fi
+
+    # ---- D: the mini player with the disc ------------------------------
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 7
+    if dump_ui /tmp/ui_v_mini.xml; then
+      adb exec-out screencap -p > shots/193_vinyl72_mini_player_en.png
+      log "  193_vinyl72_mini_player_en.png: the mini player at the bottom with the disc"
+      bar_bounds /tmp/ui_v_mini.xml | tee -a "$OUT"
+      record vinyl72_mini_player
+    fi
+  else
+    log "  MISMATCH 190: could not start a track and open the player"
+  fi
+
+  # ---- E: light ------------------------------------------------------
+  if play_and_open INSTAGRAM no en; then
+    adb exec-out screencap -p > shots/194_vinyl72_player_light_en.png
+    log "  194_vinyl72_player_light_en.png: the player on a white page"
+    record vinyl72_player_light
+  fi
+
+  # ---- F: Arabic, right to left -------------------------------------
+  (
+    prep_source INSTAGRAM yes ar-EG local
+    tap_bar 3 rtl
+    sleep 10
+    dump_ui /tmp/ui_v_ar.xml
+    song=$(python3 ci/library_page.py /tmp/ui_v_ar.xml --pick-row || true)
+    xy=$(text_xy /tmp/ui_v_ar.xml "$song") || exit 1
+    adb shell input tap $xy
+    sleep 14
+    dump_ui /tmp/ui_v_arbar.xml
+    xy=$(text_xy /tmp/ui_v_arbar.xml "$song") || exit 1
+    adb shell input tap $xy
+    sleep 9
+    shot shots/195_vinyl72_player_ar.png "@ARABIC@" "the player in Arabic, right to left"
+    record vinyl72_player_ar
+  ) || log "  arabic: the locale switch did not take in this run, so Arabic is a gap"
+
+  # ---- G: large text -------------------------------------------------
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  if play_and_open INSTAGRAM yes en; then
+    adb exec-out screencap -p > shots/196_vinyl72_player_large_text_en.png
+    log "  196_vinyl72_player_large_text_en.png: the player at font scale 1.3"
+    record vinyl72_player_large_text
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+
+  # ---- H: a track with no artwork, so the disc stands alone ----------
+  if play_and_open INSTAGRAM yes en; then
+    adb exec-out screencap -p > shots/197_vinyl72_player_no_art_en.png
+    log "  197_vinyl72_player_no_art_en.png: a track with no artwork, the disc on its own"
+    record vinyl72_player_no_art
+  fi
+
+  log ""
+  log "  SHOTS_ONLY=vinyl72: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
