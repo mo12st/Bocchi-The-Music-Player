@@ -806,6 +806,235 @@ PYFIELD66
   exit 0
 fi
 
+# ---- SHOTS_ONLY=library68: the Library page's filter, grid and artist covers --
+# 0068 gives the Library page a filter over the chosen shelf's own rows, a
+# list/grid switch on the same items, and portrait covers on the Artists shelf.
+# Every frame here is gated on the page's own evidence: the layout toggle's own
+# description says which view is up, the filter field and the no-matches sentence
+# say what the filter did, and the row that is tapped has to come back to the same
+# shelf. A frame is written only when its gate holds.
+
+if [ "${SHOTS_ONLY:-}" = "library68" ]; then
+  gate_lib() {  # $1 dump, $2 frame, $3 caption, then library_page.py flags
+    local dump=$1 frame=$2 caption=$3 out
+    shift 3
+    if out=$(python3 ci/library_page.py "$dump" "$@" 2>&1); then
+      echo "$out" | tee -a "$OUT"
+      adb exec-out screencap -p > "$frame"
+      log "  $(basename "$frame"): $caption"
+      return 0
+    fi
+    echo "$out" | tee -a "$OUT"
+    log "  MISMATCH $(basename "$frame"): the page did not meet [$*], so no frame was written"
+    return 1
+  }
+
+  # The header's magnifier carries the same description as the Search tab, so it
+  # is found by position: the one in the header, not the one in the bar.
+  header_search_xy() {  # $1 dump
+    python3 - "$1" <<'PYHDR'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if (n.get("content-desc") or "").strip() != "Search":
+        continue
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    if len(v) == 4 and v[2] > v[0] and (v[1] + v[3]) // 2 < 260:
+        print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
+        sys.exit(0)
+sys.exit(1)
+PYHDR
+  }
+
+  text_xy() {  # $1 dump, $2 exact text
+    python3 - "$1" "$2" <<'PYTXT'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if (n.get("text") or "").strip() == sys.argv[2]:
+        v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+        if len(v) == 4 and v[2] > v[0] and v[3] > v[1]:
+            print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
+            sys.exit(0)
+sys.exit(1)
+PYTXT
+  }
+
+  texts_count() { sed -n 's/.*texts: \([0-9]*\).*/\1/p' <<<"$1"; }
+
+  # ---- A: dark, list view ------------------------------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Library"
+  sleep 10
+  FIRST_ROW=""
+  if dump_ui /tmp/ui_lib_list.xml; then
+    gate_lib /tmp/ui_lib_list.xml shots/150_library68_dark_list_en.png "Library in the Instagram look, dark, list view" --list --chips 2
+    record library68_dark_list
+    FIRST_ROW=$(python3 ci/library_page.py /tmp/ui_lib_list.xml --pick-row || true)
+    log "  first row: '${FIRST_ROW}'"
+  fi
+
+  # ---- B: the same shelf as a grid ---------------------------------------
+  if tap_desc "Switch to grid view"; then
+    sleep 7
+    if dump_ui /tmp/ui_lib_grid.xml; then
+      gate_lib /tmp/ui_lib_grid.xml shots/151_library68_dark_grid_en.png "the same shelf switched to grid view" --grid --chips 2
+      record library68_dark_grid
+    fi
+  else
+    log "  MISMATCH 151: the header had no grid toggle"
+  fi
+
+  # ---- C: the filter, narrowing the rows ---------------------------------
+  tap_desc "Switch to list view"
+  sleep 6
+  if dump_ui /tmp/ui_lib_pre.xml; then
+    PRE=$(python3 ci/library_page.py /tmp/ui_lib_pre.xml | sed -n 's/.*texts: \([0-9]*\).*/\1/p')
+    QUERY=$(python3 ci/library_page.py /tmp/ui_lib_pre.xml --pick-query || true)
+    log "  filter: unfiltered texts $PRE, query '${QUERY}'"
+    if xy=$(header_search_xy /tmp/ui_lib_pre.xml); then
+      adb shell input tap $xy
+      sleep 5
+      if [ -n "${QUERY:-}" ]; then
+        adb shell input text "$QUERY"
+        sleep 7
+        if dump_ui /tmp/ui_lib_filt.xml; then
+          POST=$(python3 ci/library_page.py /tmp/ui_lib_filt.xml | sed -n 's/.*texts: \([0-9]*\).*/\1/p')
+          if gate_lib /tmp/ui_lib_filt.xml shots/152_library68_filter_en.png "the filter open with a query over the shelf's own rows" --filter; then
+            record library68_filter
+          fi
+          log "  filter: filtered texts $POST (was $PRE)"
+          if [ "${POST:-0}" -lt "${PRE:-0}" ]; then
+            log "  filter: the rows were narrowed by the query"
+          else
+            log "  filter: the query did not reduce what is on screen"
+          fi
+        fi
+      fi
+      # ---- D: a query nothing matches ------------------------------------
+      if tap_desc "Clear"; then sleep 4; fi
+      if xy=$(header_search_xy /tmp/ui_lib_filt.xml 2>/dev/null || header_search_xy /tmp/ui_lib_pre.xml); then
+        adb shell input tap $xy
+        sleep 5
+        adb shell input text "zzzz"
+        sleep 7
+        if dump_ui /tmp/ui_lib_none.xml; then
+          gate_lib /tmp/ui_lib_none.xml shots/153_library68_no_matches_en.png "a query that matches nothing, in the page's own words" --no-matches --filter
+          record library68_no_matches
+        fi
+        if tap_desc "Clear"; then sleep 4; fi
+      fi
+    else
+      log "  MISMATCH 152: could not find the header's magnifier"
+    fi
+  fi
+
+  # ---- E: a row opens what it opened before, and Back comes back ---------
+  prep INSTAGRAM yes en
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_lib_rows.xml; then
+    ROW=$(python3 ci/library_page.py /tmp/ui_lib_rows.xml --pick-row || true)
+    log "  row tap: '$ROW'"
+    if [ -n "$ROW" ] && xy=$(text_xy /tmp/ui_lib_rows.xml "$ROW"); then
+      adb shell input tap $xy
+      sleep 12
+      if dump_ui /tmp/ui_lib_dest.xml; then
+        if python3 ci/library_page.py /tmp/ui_lib_dest.xml | grep -q "chips: none"; then
+          adb exec-out screencap -p > shots/154_library68_row_destination_en.png
+          log "  154_library68_row_destination_en.png: the row opened its own page"
+          python3 ci/library_page.py /tmp/ui_lib_dest.xml | tee -a "$OUT"
+          record library68_row_destination
+        else
+          log "  MISMATCH 154: tapping the row left the Library page up"
+        fi
+      fi
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 8
+      if dump_ui /tmp/ui_lib_back.xml; then
+        gate_lib /tmp/ui_lib_back.xml shots/155_library68_back_to_library_en.png "back from the opened row, the same shelf still chosen" --chips 2 --text "$ROW"
+        record library68_back_to_library
+      fi
+
+      # ---- F: the long press still opens the same menu -------------------
+      if xy=$(text_xy /tmp/ui_lib_rows.xml "$ROW"); then
+        set -- $xy
+        adb shell input swipe "$1" "$2" "$1" "$2" 1400
+        sleep 8
+        if dump_ui /tmp/ui_lib_menu.xml; then
+          if python3 - /tmp/ui_lib_menu.xml <<'PYMENU' | tee -a "$OUT"
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+texts = [(n.get("text") or "").strip() for n in root.iter("node")]
+texts = [t for t in texts if t]
+joined = " | ".join(texts)
+menu = [w for w in ("Play next", "Add to queue", "Add to playlist", "Go to", "Start radio", "Download", "Share", "Delete") if w.lower() in joined.lower()]
+print("  menu items seen: %s" % (menu or "none"))
+print("  menu texts: %s" % joined[:300])
+sys.exit(0 if len(menu) >= 2 else 1)
+PYMENU
+          then
+            adb exec-out screencap -p > shots/156_library68_long_press_en.png
+            log "  156_library68_long_press_en.png: the long press opened a menu"
+            record library68_long_press
+          else
+            log "  MISMATCH 156: the long press opened no menu with recognizable items"
+          fi
+        fi
+        adb shell input keyevent 4 >/dev/null 2>&1
+        sleep 4
+      fi
+    fi
+  fi
+
+  # ---- G: the Artists shelf draws portraits ------------------------------
+  prep INSTAGRAM yes en
+  tap_desc "Library"
+  sleep 10
+  if tap_text "Artists"; then
+    sleep 9
+    if dump_ui /tmp/ui_lib_artists.xml; then
+      gate_lib /tmp/ui_lib_artists.xml shots/157_library68_artists_en.png "the Artists chip chosen, its rows as portraits" --chip Artists
+      record library68_artists
+    fi
+  else
+    log "  MISMATCH 157: no Artists chip on the page"
+  fi
+
+  # ---- H: the light look -------------------------------------------------
+  prep INSTAGRAM no en
+  tap_desc "Library"
+  sleep 10
+  if dump_ui /tmp/ui_lib_light.xml; then
+    gate_lib /tmp/ui_lib_light.xml shots/158_library68_light_en.png "the same page on a white page" --chips 2
+    record library68_light
+  fi
+
+  # ---- I: Arabic, right to left -----------------------------------------
+  (
+    prep INSTAGRAM yes ar-EG
+    tap_bar 3 rtl
+    sleep 10
+    shot shots/159_library68_dark_ar.png "@ARABIC@" "the Library page in Arabic, right to left"
+    record library68_dark_ar
+  ) || log "  arabic: the locale switch did not take in this run, so Arabic is a gap"
+
+  # ---- J: large text ----------------------------------------------------
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  prep INSTAGRAM yes en
+  tap_desc "Library"
+  sleep 11
+  if dump_ui /tmp/ui_lib_big.xml; then
+    gate_lib /tmp/ui_lib_big.xml shots/160_library68_large_text_en.png "the page at font scale 1.3" --chips 2
+    record library68_large_text
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+
+  log ""
+  log "  SHOTS_ONLY=library68: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
