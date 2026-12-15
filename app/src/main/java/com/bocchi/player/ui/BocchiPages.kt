@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.bocchi.player.R
 import com.bocchi.player.data.model.HomeShelf
+import com.bocchi.player.ui.theme.LocalAppTokens
 import com.bocchi.player.data.model.KeyedMix
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
@@ -53,6 +54,7 @@ import com.bocchi.player.data.stats.ReplaySummary
 import com.bocchi.player.ui.components.BottomTab
 import com.bocchi.player.ui.components.MixesEntryCard
 import com.bocchi.player.ui.screens.ExploreScreen
+import com.bocchi.player.ui.screens.HomePost
 import com.bocchi.player.ui.screens.HomeScreen
 import com.bocchi.player.ui.screens.LibraryLink
 import com.bocchi.player.ui.screens.LibraryReplayEntry
@@ -181,6 +183,13 @@ fun HomePage(
     artworkMotion: Boolean,
     replayYear: ReplayYearBadge?,
 ) {
+    // The feed's first post: the first item of the first shelf that has one,
+    // so the block at the top of Home is whatever the catalogue leads with and
+    // not a card invented for the top of the page.
+    val leadShelf = (state as? UiState.Success)?.data?.firstOrNull { it.items.isNotEmpty() }
+    val leadItem = leadShelf?.items?.firstOrNull()
+    // The look's own gradient, which this module can read and :shared cannot.
+    val lookGradient = LocalAppTokens.current?.gradient.orEmpty()
     HomeScreen(
         state = state,
         listState = listState,
@@ -228,6 +237,22 @@ fun HomePage(
         onMoodsShowAll = onMoodsShowAll,
         stories = stories,
         onStoryClick = { story -> onOpenDetail(story) },
+        post = if (leadShelf != null && leadItem != null) {
+            HomePost(
+                title = leadItem.title,
+                subtitle = leadItem.subtitle.ifBlank { leadShelf.title },
+                artworkUrl = leadItem.thumbnailUrl,
+                // His chip is the track's running time. An item that is not a
+                // track has none, and the chip is left off rather than filled
+                // with a number that means nothing.
+                duration = toSong(leadItem)?.durationText,
+                onPlay = { toSong(leadItem)?.let { song -> onPlaySong(song, leadShelf.title) } },
+                onMore = { onShelfLongPress(leadItem) },
+            )
+        } else {
+            null
+        },
+        lookGradient = lookGradient,
         artworkMotion = artworkMotion,
         replayYear = replayYear,
         onTopPickLongPress = { pick ->

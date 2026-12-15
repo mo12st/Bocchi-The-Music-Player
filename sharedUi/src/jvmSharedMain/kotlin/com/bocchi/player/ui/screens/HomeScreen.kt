@@ -81,6 +81,12 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.bocchi.player.ui.icons.BocchiIcons
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -132,6 +138,24 @@ private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Bool
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * One item from the feed, drawn as the post his mockup opens Home with.
+ *
+ * It carries only what the app actually has: a title, its byline, its artwork
+ * and its own running time where the item resolves to a track. There is no
+ * play count and no like, comment or save, because none of those exist in this
+ * app, and a control that does nothing is worse than a row with one in it.
+ */
+data class HomePost(
+    val title: String,
+    val subtitle: String,
+    val artworkUrl: String?,
+    /** The track's own running time, or null when the item is not a track. */
+    val duration: String?,
+    val onPlay: () -> Unit,
+    val onMore: () -> Unit,
+)
+
 @Composable
 fun HomeScreen(
     state: UiState<List<HomeShelf>>,
@@ -198,6 +222,17 @@ fun HomeScreen(
     stories: List<ShelfItem> = emptyList(),
     /** A tapped circle. Null means the row is not drawn at all. */
     onStoryClick: ((ShelfItem) -> Unit)? = null,
+    /**
+     * The feed's first post, under the stories and above the shelves. Null
+     * draws none, which is what a Home with nothing in it gets.
+     */
+    post: HomePost? = null,
+    /**
+     * The look's own token gradient, handed down because this module sees the
+     * colour scheme and not the look behind it. Empty falls back to the card
+     * colour, so a look that names no gradient still draws the block.
+     */
+    lookGradient: List<Color> = emptyList(),
 ) {
     // Read here, in the composable, and passed down as a plain Boolean: the
     // LazyColumn's content lambda is a LazyListScope, not a composable scope, and
@@ -252,8 +287,14 @@ fun HomeScreen(
             }
             if (stories.isNotEmpty() && onStoryClick != null && storiesRow) {
                 item(key = "stories") {
-                    StoriesRow(stories = stories, onStoryClick = onStoryClick)
+                    StoriesRow(stories = stories, onStoryClick = onStoryClick, ring = lookGradient)
                 }
+            }
+            // His order: the bar, the circles, then the post. The post sits
+            // outside the stories' condition, so a Home with no stories still
+            // opens on the block his mockup opens on.
+            if (post != null) {
+                item(key = "feed-post") { HomeFeedPost(post = post, gradient = lookGradient) }
             }
             if (onTopPickClick != null) {
                 when {
@@ -1523,34 +1564,66 @@ private fun usesArabicScript(text: String): Boolean = text.any { it in '\u0600'.
  * landed rather than filled with placeholders.
  */
 @Composable
-private fun StoriesRow(stories: List<ShelfItem>, onStoryClick: (ShelfItem) -> Unit) {
+private fun StoriesRow(
+    stories: List<ShelfItem>,
+    onStoryClick: (ShelfItem) -> Unit,
+    ring: List<Color>,
+) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.padding(bottom = 12.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
     ) {
         items(stories) { story ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(STORIES_WIDTH)
+                    .width(STORIES_RING)
                     .clip(RoundedCornerShape(ScreenRadii.Card))
                     .clickable { onStoryClick(story) },
             ) {
+                // His ring: the circle is the ring, with the page's own colour
+                // punched out of it and the artwork inside that. A look with a
+                // gradient rings in it; one without rings in its card colour.
                 Box(
                     modifier = Modifier
-                        .size(STORIES_ART)
+                        .size(STORIES_RING)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(
+                            if (ring.size >= 2) {
+                                Brush.linearGradient(ring)
+                            } else {
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                                )
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    AsyncImage(
-                        model = story.thumbnailUrl.artworkAt(STORIES_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
+                    Box(
+                        modifier = Modifier
+                            .size(STORIES_GAP)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background),
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(STORIES_ART)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        AsyncImage(
+                            model = story.thumbnailUrl.artworkAt(STORIES_ART_PX),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     text = story.title,
                     style = MaterialTheme.typography.labelSmall,
@@ -1565,6 +1638,208 @@ private fun StoriesRow(stories: List<ShelfItem>, onStoryClick: (ShelfItem) -> Un
 }
 
 /** How big one circle in Home's stories row is, and how wide its column is. */
-private val STORIES_ART = 64.dp
-private val STORIES_WIDTH = 72.dp
+private val STORIES_RING = 68.dp
+private val STORIES_GAP = 62.dp
+private val STORIES_ART = 56.dp
 private const val STORIES_ART_PX = 160
+
+/** His post, in the numbers his mockup draws it with. */
+private val POST_BYLINE_ROW = 44.dp
+private val POST_AVATAR = 32.dp
+private const val POST_AVATAR_PX = 96
+private val POST_ACTION = 44.dp
+private val POST_ART = 340.dp
+private val POST_BLEED = 6.dp
+private val POST_DISC = 300.dp
+private val POST_GLOW = 340.dp
+private val POST_LABEL = 110.dp
+private val POST_CHIP = 16.dp
+
+/** A record is black. His own mockup draws this one at #111. */
+private val RecordInk = Color(0xFF111111)
+
+/**
+ * The feed's post, in the shape his mockup gives it: a byline, the artwork as
+ * the label of a record inside a full-width frame, the running time on the
+ * frame, one action row, and the caption under it.
+ *
+ * The frame's backdrop is the look's own gradient and the glow around the
+ * record is the same gradient's far stop, so the block is this block in all
+ * eight of his themes and only the colours move. The record is black in every
+ * one of them, because a record is black.
+ */
+@Composable
+private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = gradient.lastOrNull() ?: scheme.primary
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER)
+                .height(POST_BYLINE_ROW),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(POST_AVATAR)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceVariant),
+            ) {
+                AsyncImage(
+                    model = post.artworkUrl.artworkAt(POST_AVATAR_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = post.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = post.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(POST_ACTION)
+                    .clip(CircleShape)
+                    .clickable(onClick = post.onMore),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(Res.string.more),
+                    tint = scheme.onBackground,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = POST_BLEED)
+                .height(POST_ART)
+                .clickable(onClick = post.onPlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Brush.linearGradient(gradient.ifEmpty { listOf(scheme.surfaceVariant, scheme.surfaceVariant) })),
+            )
+            Box(
+                Modifier
+                    .size(POST_GLOW)
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.40f), Color.Transparent))),
+            )
+            Box(
+                modifier = Modifier
+                    .size(POST_DISC)
+                    .clip(CircleShape)
+                    .background(RecordInk),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The grooves, three hairlines at a few percent of white.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(34.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(58.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                )
+                // The label is the real artwork, where his mockup draws the
+                // record's own bands: the one place the post shows what it is.
+                Box(
+                    modifier = Modifier
+                        .size(POST_LABEL)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceVariant),
+                ) {
+                    AsyncImage(
+                        model = post.artworkUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
+            if (post.duration != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(POST_CHIP))
+                        .background(scheme.surface.copy(alpha = 0.85f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = post.duration,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurface,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER)
+                .height(POST_BYLINE_ROW),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(POST_ACTION)
+                    .clip(CircleShape)
+                    .clickable(onClick = post.onPlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(Res.string.play),
+                    tint = scheme.onBackground,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(post.subtitle) }
+                append("  ")
+                append(post.title)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onBackground,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER)
+                .padding(bottom = 16.dp),
+        )
+    }
+}
