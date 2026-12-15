@@ -42,6 +42,17 @@ fun VinylDisc(modifier: Modifier = Modifier) {
         // The spindle hole, so a disc with no cover over it still reads as a
         // record rather than a black circle.
         drawCircle(Color.Black, radius = radius * 0.04f, center = Offset(center.x, center.y))
+        // The rim, drawn last so it sits on the disc's own edge. The Home post's
+        // record rests on a card, where its edge is the card's own contrast; the
+        // mini player's bar is #131218, and #111111 on it reads as nothing at
+        // all. A hairline of white at the edge is the rim a record has, and it
+        // is what separates the two.
+        drawCircle(
+            color = Color.White.copy(alpha = VINYL_RIM),
+            radius = radius - 0.5.dp.toPx(),
+            center = center,
+            style = Stroke(width = 1.dp.toPx()),
+        )
     }
 }
 
@@ -92,11 +103,29 @@ internal val VinylInk = Color(0xFF111111)
 private val VinylGrooves = listOf(0.93f to 0.06f, 0.77f to 0.08f, 0.61f to 0.10f)
 
 /**
- * How far the record is pushed out from under the cover, as a share of the
- * cover's own height: enough for a crescent to read as a record, not so far
- * that it stops being behind the cover.
+ * The disc's rim, as a strength of white: one hairline at the disc's edge, which
+ * is what keeps the record visible on the mini player's near-black bar.
  */
-internal const val VINYL_PEEK = 0.30f
+private const val VINYL_RIM = 0.22f
+
+// ---- The three numbers his eye decides, all of them here ----
+
+/**
+ * How far the player's record shows past the cover, as a share of the cover's
+ * side. The sleeve is sized so that this share of it still lands inside the
+ * page's content width - see the player's `wantArt`.
+ */
+const val VINYL_PEEK = 0.30f
+
+/**
+ * The bar's record. Larger than the cover it hides behind, because at the
+ * cover's own size there is too little of it to read; still small enough to sit
+ * inside the bar without touching its rounded end.
+ */
+val VINYL_BAR_SIZE = 48.dp
+
+/** How far the bar's record shows past the cover, at the widest point of the crescent. */
+val VINYL_BAR_PEEK = 10.dp
 
 /**
  * One turn, slow enough to read as a record rather than a spinner: a real 33

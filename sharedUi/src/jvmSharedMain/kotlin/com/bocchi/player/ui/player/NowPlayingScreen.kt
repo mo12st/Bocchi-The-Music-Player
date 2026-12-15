@@ -1620,7 +1620,11 @@ fun NowPlayingScreen(
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
     // A music video sits in the card's place at its own 16:9, never full bleed.
-    val heroMode = !videoMode && (
+    // His look puts the record behind the cover, and a record needs a cover to
+    // be behind: this look's artwork is the square sleeve the other looks draw,
+    // never the banner, whatever the full-bleed preference says. The artwork's
+    // colour behind the page is the mesh, which does not answer to this.
+    val heroMode = !videoMode && !vinylRecordLook && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
@@ -3445,7 +3449,17 @@ fun NowPlayingScreen(
                         // over once the credits row and the gap above it have had
                         // theirs. Sizing it off the width alone is what pushed the
                         // credits down across the scrubber on anything but a phone.
-                        val wantArt = minOf(maxWidth, roomy - ART_TITLE_GAP - HEADER_HEIGHT)
+                        // With the record behind it, the sleeve leaves the disc
+                        // room at the end edge: centred, with the disc pushed out
+                        // by [VINYL_PEEK] of the sleeve's side, a sleeve of this
+                        // side puts the disc's far edge exactly on the content's
+                        // end edge. Every other look keeps the whole width.
+                        val sideRoom = if (vinylRecordLook) {
+                            maxWidth / (1f + 2f * VINYL_PEEK)
+                        } else {
+                            maxWidth
+                        }
+                        val wantArt = minOf(sideRoom, roomy - ART_TITLE_GAP - HEADER_HEIGHT)
                         // Held to what the box has actually got, for the single frame it
                         // takes the gaps below to catch up with a change in their own
                         // height: a sleeve a few dp under for one frame is a better

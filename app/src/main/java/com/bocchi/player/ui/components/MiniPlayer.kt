@@ -458,17 +458,25 @@ fun MiniPlayer(
                 val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                 Box(
                     modifier = Modifier.layout { measurable, constraints ->
-                        val side = MINI_VINYL_SIZE.roundToPx()
-                        val peek = MINI_VINYL_PEEK.roundToPx()
+                        // The disc is drawn larger than the cover, so that more of
+                        // it shows than a sliver; the slot still reports the
+                        // cover's own height, because the bar's height is the
+                        // cover's and neither it nor the title may move.
+                        val side = VINYL_BAR_SIZE.roundToPx()
+                        val slot = MINI_VINYL_SLOT.roundToPx()
+                        val peek = VINYL_BAR_PEEK.roundToPx()
                         val placeable = measurable.measure(Constraints.fixed(side, side))
-                        layout(0, side) {
-                            placeable.place(if (rtl) -(side - peek) else -peek, 0)
+                        layout(0, slot) {
+                            placeable.place(
+                                if (rtl) -(side - peek) else -peek,
+                                -(side - slot) / 2,
+                            )
                         }
                     },
                 ) {
                     VinylDisc(
                         Modifier
-                            .size(MINI_VINYL_SIZE)
+                            .size(VINYL_BAR_SIZE)
                             .graphicsLayer { rotationZ = vinylAngle.value },
                     )
                 }
@@ -596,8 +604,8 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 
 private val NEXT_GLYPH_SIZE = 25.dp
 
-/** The mini player's record: the cover's own height, so the row keeps its height. */
-private val MINI_VINYL_SIZE = 40.dp
-
-/** How far it shows past that cover - inside the row's own 12dp gutter. */
-private val MINI_VINYL_PEEK = 8.dp
+/**
+ * The cover's own height, which is what the record's slot reports: the disc is
+ * drawn larger than this, but the row keeps the height it had.
+ */
+private val MINI_VINYL_SLOT = 40.dp
