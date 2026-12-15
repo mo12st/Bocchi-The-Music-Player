@@ -16,13 +16,17 @@ import sys
 import xml.etree.ElementTree as ET
 
 CONTROLS = {
-    "Library", "Search", "Clear", "New playlist", "Search this list",
+    "Library", "المكتبة", "بحث", "مسح", "قائمة جديدة", "دوّر في القائمة دي",
+    "Play", "Shuffle", "تشغيل", "خلط", "Search", "Clear", "New playlist", "Search this list",
     "Switch to grid view", "Switch to list view", "Show all", "Home", "Discover",
     "Profile", "Bocchi", ".", "Replay", "See all",
 }
 CHIPS = {
     "Playlists", "Albums", "Artists", "On device", "Liked Music", "Songs",
     "Downloads", "Local Music", "Subscriptions", "Podcasts",
+    # the same shelves in Arabic, so the page's own labels are never mistaken for
+    # a row's title
+    "القوائم", "الألبومات", "الفنانين", "الأغاني", "المحلي", "على الجهاز",
 }
 TOGGLES = ("Switch to grid view", "Switch to list view")
 NO_MATCHES = "Nothing here matches"
@@ -66,6 +70,18 @@ def main():
     texts, descs, has_field = read(dump)
     candidates = rows(texts)
 
+    if "--pick-song" in args:
+        # A track row: the first candidate after a bare track number, which is how
+        # an album page numbers its rows.
+        seen_number = False
+        for t in texts:
+            if re.fullmatch(r"\d+", t):
+                seen_number = True
+                continue
+            if seen_number and t not in CONTROLS and t not in CHIPS and len(t) >= 4:
+                print(t)
+                return
+        sys.exit(1)
     if "--pick-row" in args:
         if not candidates:
             sys.exit(1)

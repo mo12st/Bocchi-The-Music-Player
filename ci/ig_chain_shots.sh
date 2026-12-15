@@ -1386,27 +1386,31 @@ sys.exit(1)
 PYBAR
   }
 
-  # Put the page on the Songs shelf, play a song, and open the player from the bar.
-  play_and_open() {  # $1 look, $2 night, $3 locale, $4 the Library tab's label, $5 the Songs chip's label
+  # A song row plays and an album row opens the album, so the run goes through the
+  # album page: its numbered rows are tracks, and one tap starts one.
+  play_and_open() {  # $1 look, $2 night, $3 locale, $4 the Library tab's label
     prep_source "$1" "$2" "$3" local
     tap_desc "$4" || return 1
     sleep 10
-    if ! tap_text "$5"; then
-      log "  no Songs chip labelled '$5' on the page"
-      return 1
-    fi
-    sleep 9
-    dump_ui /tmp/ui_v_songs.xml || return 1
-    local song xy
-    song=$(python3 ci/library_page.py /tmp/ui_v_songs.xml --pick-row || true)
+    dump_ui /tmp/ui_v_lib.xml || return 1
+    local album song xy
+    album=$(python3 ci/library_page.py /tmp/ui_v_lib.xml --pick-row || true)
+    log "  opening '${album}'"
+    xy=$(text_xy /tmp/ui_v_lib.xml "$album") || return 1
+    adb shell input tap $xy
+    sleep 13
+    dump_ui /tmp/ui_v_album.xml || return 1
+    song=$(python3 ci/library_page.py /tmp/ui_v_album.xml --pick-song || true)
     log "  playing '${song}'"
-    xy=$(text_xy /tmp/ui_v_songs.xml "$song") || return 1
+    xy=$(text_xy /tmp/ui_v_album.xml "$song") || return 1
     adb shell input tap $xy
     sleep 16
     dump_ui /tmp/ui_v_mini.xml || return 1
     xy=$(bar_title_xy /tmp/ui_v_mini.xml "$song" 2>>"$OUT") || {
-      log "  no mini player showing '${song}' after the tap"
-      return 1
+      # the bar's title can be truncated or re-cased: tap the bar itself, just
+      # above the tab bar, and let the next dump say whether the player is up
+      log "  the bar did not show '${song}' by name, so the bar is tapped where it sits"
+      xy="$((W / 2)) 1935"
     }
     adb shell input tap $xy
     sleep 10
@@ -1419,7 +1423,7 @@ PYBAR
   }
 
   # ---- A: playing, dark, the disc behind the cover ----------------------
-  if play_and_open INSTAGRAM yes en "Library" "Songs"; then
+  if play_and_open INSTAGRAM yes en "Library"; then
     adb exec-out screencap -p > shots/190_vinyl72_player_playing_en.png
     log "  190_vinyl72_player_playing_en.png: the now-playing screen with a track playing"
     record vinyl72_player_playing
@@ -1465,14 +1469,14 @@ PYBAR
   fi
 
   # ---- E: light ------------------------------------------------------
-  if play_and_open INSTAGRAM no en "Library" "Songs"; then
+  if play_and_open INSTAGRAM no en "Library"; then
     adb exec-out screencap -p > shots/194_vinyl72_player_light_en.png
     log "  194_vinyl72_player_light_en.png: the player on a white page"
     record vinyl72_player_light
   fi
 
   # ---- F: Arabic, right to left -------------------------------------
-  if play_and_open INSTAGRAM yes ar-EG "المكتبة" "الأغاني"; then
+  if play_and_open INSTAGRAM yes ar-EG "المكتبة"; then
     adb exec-out screencap -p > shots/195_vinyl72_player_ar.png
     log "  195_vinyl72_player_ar.png: the player in Arabic, right to left"
     record vinyl72_player_ar
@@ -1482,7 +1486,7 @@ PYBAR
 
   # ---- G: large text -------------------------------------------------
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
-  if play_and_open INSTAGRAM yes en "Library" "Songs"; then
+  if play_and_open INSTAGRAM yes en "Library"; then
     adb exec-out screencap -p > shots/196_vinyl72_player_large_text_en.png
     log "  196_vinyl72_player_large_text_en.png: the player at font scale 1.3"
     record vinyl72_player_large_text
@@ -1490,7 +1494,7 @@ PYBAR
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 
   # ---- H: a track with no artwork, so the disc stands alone ----------
-  if play_and_open INSTAGRAM yes en "Library" "Songs"; then
+  if play_and_open INSTAGRAM yes en "Library"; then
     adb exec-out screencap -p > shots/197_vinyl72_player_no_art_en.png
     log "  197_vinyl72_player_no_art_en.png: a track with no artwork, the disc on its own"
     record vinyl72_player_no_art
