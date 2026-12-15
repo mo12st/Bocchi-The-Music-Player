@@ -500,19 +500,22 @@ if [ "${SHOTS_ONLY:-}" = "scroll" ]; then
   # playback the mini player exists for, which force-stop would not.
   adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
   sleep 5
-  if dump_ui /tmp/ui_scroll_home.xml && grep -qF "Local" /tmp/ui_scroll_home.xml; then
-    log "  scroll: Home is in front"
-  else
-    log "  scroll: Home is NOT showing after bringing the app to the front"
-    adb logcat -d > shots/logcat.txt 2>/dev/null || true
+  if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
+    log "  scroll: the app is not in front, so nothing was swiped"
   fi
-
-  if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
-    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 5)) 300
-    sleep 4
-  else
-    log "  scroll: the app is not in front, so no swipe was made"
-  fi
+  # Tapping the shelf rows leaves the list scrolled past the post, so go back to
+  # the top first and then make one measured swipe: the question is what one
+  # scroll below the post shows, not what the bottom of the list shows.
+  for i in $(seq 1 10); do
+    if dump_ui /tmp/ui_scroll_top.xml && grep -qF "Local" /tmp/ui_scroll_top.xml; then
+      log "  scroll: back at the top of Home"
+      break
+    fi
+    adb shell input swipe $((W / 2)) $((H / 4)) $((W / 2)) $((H * 3 / 4)) 250
+    sleep 2
+  done
+  adb shell input swipe $((W / 2)) $((H * 2 / 3)) $((W / 2)) $((H * 2 / 5)) 300
+  sleep 4
 
   clear=no
   for i in 1 2 3; do
