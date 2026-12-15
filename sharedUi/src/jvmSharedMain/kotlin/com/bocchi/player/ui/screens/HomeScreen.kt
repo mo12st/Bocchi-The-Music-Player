@@ -17,7 +17,6 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
-import com.bocchi.player.sharedui.resources.home_greeting
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -566,7 +565,7 @@ private fun HomeTitle(
         HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
+    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp)) {
         // The Replay pill keeps the line the wordmark used to hold, and the
         // subtitle and source name sit below it. The row is only drawn when
         // there is a pill to put in it, so a heading with nothing above the
@@ -593,23 +592,10 @@ private fun HomeTitle(
                     .padding(top = 4.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Gives way first when the line is tight, so the source name
-                // beside it is never the thing that gets split mid-word.
-                Text(
-                    text = stringResource(Res.string.home_greeting),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "·",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(6.dp))
+                // The switch and nothing else: his page has no line between
+                // the bar and the circles, and a greeting above them pushed the
+                // post down by a whole row. The source name still says which
+                // catalogue is in force and is still the way to change it.
                 Text(
                     text = sourceLabel,
                     style = MaterialTheme.typography.labelLarge,
@@ -1654,6 +1640,9 @@ private val POST_BLEED = 6.dp
 private val POST_DISC = 300.dp
 private val POST_GLOW = 340.dp
 private val POST_LABEL = 110.dp
+
+/** His record sits 17dp in from the frame's end, not in the middle of it. */
+private val POST_RECORD_END = 17.dp
 private val POST_CHIP = 16.dp
 
 /** A record is black. His own mockup draws this one at #111. */
@@ -1732,6 +1721,11 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
                 .fillMaxWidth()
                 .padding(horizontal = POST_BLEED)
                 .height(POST_ART)
+                // His frame is a hard-edged picture on a flat page, so it needs
+                // no edge of its own. A look that paints its page with the same
+                // two stops the frame uses loses the block entirely without one,
+                // so it carries the look's own hairline.
+                .border(1.dp, scheme.outline)
                 .clickable(onClick = post.onPlay),
             contentAlignment = Alignment.Center,
         ) {
@@ -1741,53 +1735,61 @@ private fun HomeFeedPost(post: HomePost, gradient: List<Color>, modifier: Modifi
                     .background(Brush.linearGradient(gradient.ifEmpty { listOf(scheme.surfaceVariant, scheme.surfaceVariant) })),
             )
             Box(
-                Modifier
-                    .size(POST_GLOW)
-                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.40f), Color.Transparent))),
-            )
-            Box(
                 modifier = Modifier
-                    .size(POST_DISC)
-                    .clip(CircleShape)
-                    .background(RecordInk),
+                    .align(Alignment.CenterEnd)
+                    .padding(end = POST_RECORD_END)
+                    .size(POST_GLOW),
                 contentAlignment = Alignment.Center,
             ) {
-                // The grooves, three hairlines at a few percent of white.
                 Box(
                     Modifier
-                        .fillMaxSize()
-                        .padding(10.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
+                        .matchParentSize()
+                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.40f), Color.Transparent))),
                 )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(34.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(58.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
-                )
-                // The label is the real artwork, where his mockup draws the
-                // record's own bands: the one place the post shows what it is.
                 Box(
                     modifier = Modifier
-                        .size(POST_LABEL)
+                        .size(POST_DISC)
                         .clip(CircleShape)
-                        .background(scheme.surfaceVariant),
+                        .background(RecordInk),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    AsyncImage(
-                        model = post.artworkUrl.artworkAt(CARD_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
+                    // The grooves, three hairlines at a few percent of white.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
                     )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(34.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(58.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                    )
+                    // The label is the real artwork, where his mockup draws the
+                    // record's own bands: the one place the post shows what it is.
+                    Box(
+                        modifier = Modifier
+                            .size(POST_LABEL)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceVariant),
+                    ) {
+                        AsyncImage(
+                            model = post.artworkUrl.artworkAt(CARD_ART_PX),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                 }
             }
             if (post.duration != null) {
