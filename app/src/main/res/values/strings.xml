@@ -1722,6 +1722,8 @@
     <string name="app_theme_dreamy_pastel">Dreamy Pastel</string>
     <string name="app_theme_editorial">Editorial</string>
     <string name="app_theme_liquid_glass">Liquid Glass</string>
+    <string name="appearance_effects">Effects</string>
+    <string name="appearance_seekbar_style">Seekbar style</string>
     <string name="profile">Profile</string>
     <string name="discover">Discover</string>
     <string name="listening_since">Listening since %1$s</string>

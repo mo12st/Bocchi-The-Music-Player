@@ -133,6 +133,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -209,6 +210,7 @@ import com.bocchi.player.ui.player.rememberLyricsInk
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
+import com.bocchi.player.design.BocchiTokens
 import com.bocchi.player.ui.theme.lookFor
 import com.bocchi.player.ui.theme.LocalLookDark
 import com.bocchi.player.ui.theme.surfacesFor
@@ -1318,369 +1320,461 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
-            // First in Appearance, because it is the one row here that leads to
-            // something rather than setting something: the plugins used to live
-            // as a single row further down, and a feature nobody finds is not
-            // one the app has.
-            val pluginsTitle = stringResource(R.string.plugins_page_title)
-            row(pluginsTitle, "plugin", "plugins", "addon", "nyan", "cat", "spectrum", "tape", "progress", "bar") {
-                SettingsRow(
-                    icon = Icons.Rounded.Extension,
-                    title = pluginsTitle,
-                    subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
-                    onClick = onPlugins,
-                )
+        if (shows(SettingsCategory.APPEARANCE)) {
+            // His Appearance page, in his order. The page's own heading is
+            // drawn above this by the sheet; below it are his blocks, and every
+            // control in them is one the app already had and still sets.
+
+            // The looks as tiles: four across, each filled with the look's own
+            // gradient and named inside it, the selected one marked by two
+            // pixels of its own accent. That marking is the picker, so the row
+            // above it that used to name the chosen look is gone.
+            val styleLabel = stringResource(R.string.app_theme)
+            SearchableSettingsGroup(
+                search,
+                header = styleLabel,
+                overline = styleLabel,
+                topSpacing = 0.dp,
+                card = false,
+            ) {
+                row(
+                    styleLabel, "theme", "look", "classic", "night", "paper", "glass",
+                    "poster", "orb", "block", "round", "square", "surfaces", "corners",
+                    "type", "instagram", "social", "feed", "stories", "gradient",
+                    "cyberpunk", "monochrome", "aurora", "retro", "amoled", "pastel",
+                    "editorial", "liquid",
+                ) {
+                    ThemeTileGrid(selected = appTheme)
+                }
             }
-            val themeTitle = stringResource(R.string.theme)
-            row(themeTitle, "dark mode", "light mode") {
-                SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
-                SegmentedControl(
-                    options = ThemeMode.entries.map { it.localizedLabel() },
-                    selectedIndex = ThemeMode.entries.indexOf(theme),
-                    onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
+
+            // The mode control under the grid, on the app's three real modes.
+            // His third slot is AMOLED, which here is a palette and not a mode:
+            // a mode that only existed for one palette would be a fourth state
+            // nothing in the theme code answers for, and AMOLED already has its
+            // own tile above, so the slot holds System.
+            val themeLabel = stringResource(R.string.theme)
+            SearchableSettingsGroup(
+                search,
+                header = themeLabel,
+                overline = themeLabel,
+                topSpacing = 20.dp,
+                card = false,
+            ) {
+                row(themeLabel, "dark mode", "light mode", "system") {
+                    SegmentedControl(
+                        options = ThemeMode.entries.map { it.localizedLabel() },
+                        selectedIndex = ThemeMode.entries.indexOf(theme),
+                        onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                        modifier = Modifier.padding(
+                            start = GROUP_INSET,
+                            end = GROUP_INSET,
+                            top = 2.dp,
+                            bottom = 6.dp,
+                        ),
+                    )
+                }
             }
+
+            // The colour axis, still beside the look rather than folded into
+            // it: a theme says how the app is drawn, a colour says what it is
+            // drawn in.
             val colorThemeTitle = stringResource(R.string.color_theme)
-            row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
-                ColorThemePicker(title = colorThemeTitle)
-            }
-            // The look sits beside the colours rather than replacing them: a
-            // theme says how the app is drawn, a colour says what it is drawn in.
-            val appThemeTitle = stringResource(R.string.app_theme)
-            row(
-                appThemeTitle, "theme", "look", "classic", "paper", "glass", "poster",
-                "orb", "block", "round", "square", "surfaces", "corners", "type",
-                "instagram", "social", "feed", "stories", "gradient",
-            ) {
-                AppThemePicker(title = appThemeTitle, selected = appTheme)
-            }
-            // A separate axis from the look above: the look says how the app is
-            // drawn, this says how the song's words are set. Same idiom, its own
-            // row, and its own setting.
-            val lyricsStyleTitle = stringResource(R.string.lyrics_style)
-            row(
-                lyricsStyleTitle, "lyrics", "words", "karaoke", "sing", "along",
-                "colour", "color", "artwork", "cover", "timed", "style",
-            ) {
-                LyricsStylePicker(title = lyricsStyleTitle, selected = lyricsStyle)
-            }
-            // Three settings on top of the look. Each starts on "Theme", which
-            // is whatever the look asks for, so nothing moves until one is
-            // touched; each is read live by the theme, so none needs a restart.
-            val cornersTitle = stringResource(R.string.look_corners)
-            row(cornersTitle, "corner", "corners", "radius", "round", "cards", "bar") {
-                SettingsRow(icon = SfIcons.Appearance, title = cornersTitle)
-                SegmentedControl(
-                    options = LookCorners.entries.map { it.localizedLabel() },
-                    selectedIndex = LookCorners.entries.indexOf(lookCorners),
-                    onSelect = { AppSettings.setLookCorners(LookCorners.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
-            // Section labels' capitals and heading sizes used to be rows here.
-            // The look already sets both, and a second control over the same
-            // pixels is how the two end up disagreeing.
-            val artShapeTitle = stringResource(R.string.art_shape)
-            row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
-                SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
-                SegmentedControl(
-                    options = ArtShape.entries.map { it.localizedLabel() },
-                    selectedIndex = ArtShape.entries.indexOf(artShape),
-                    onSelect = { AppSettings.setArtShape(ArtShape.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
-            // The bar's thickness used to be a row here. It is the plugins'
-            // slot now: one place decides what the progress row looks like, and
-            // a second control over the same thing is how the two disagree.
-            val tabLabelsTitle = stringResource(R.string.tab_labels)
-            row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
-                SettingsRow(
-                    icon = SfIcons.Appearance,
-                    title = tabLabelsTitle,
-                    trailing = {
-                        IosSwitch(
-                            checked = tabLabels,
-                            onCheckedChange = AppSettings::setTabLabels,
-                        )
-                    },
-                    onClick = { AppSettings.setTabLabels(!tabLabels) },
-                )
-            }
-            val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo", "home screen", "app icon") {
-                AppIconPicker(title = appIconTitle)
-            }
-            val fontTitle = stringResource(R.string.font)
-            row(fontTitle, "typeface", "sf pro", "legacy") {
-                SettingsRow(
-                    icon = SfIcons.Font,
-                    title = fontTitle,
-                    subtitle = appFont.description(),
-                    value = appFont.localizedLabel(),
-                    onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
-                )
-            }
-            val reduceAnimationTitle = stringResource(R.string.reduce_animation)
-            row(reduceAnimationTitle, "motion") {
-                SettingsRow(
-                    icon = SfIcons.MotionPhotosOff,
-                    title = reduceAnimationTitle,
-                    subtitle = stringResource(R.string.reduce_animation_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = reduceAnimation,
-                            onCheckedChange = AppSettings::setReduceAnimation,
-                        )
-                    },
-                    onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
-                )
-            }
-            val highContrastTitle = stringResource(R.string.high_contrast)
-            row(highContrastTitle, "contrast", "sunlight", "accessibility") {
-                SettingsRow(
-                    icon = SfIcons.Appearance,
-                    title = highContrastTitle,
-                    subtitle = stringResource(R.string.high_contrast_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = highContrast,
-                            onCheckedChange = AppSettings::setHighContrast,
-                        )
-                    },
-                    onClick = { AppSettings.setHighContrast(!highContrast) },
-                )
-            }
-            val textSizeTitle = stringResource(R.string.text_size)
-            row(textSizeTitle, "text", "size", "font", "bigger", "accessibility") {
-                SettingsRow(icon = SfIcons.Font, title = textSizeTitle)
-                SegmentedControl(
-                    options = AppTextScale.entries.map { it.localizedLabel() },
-                    selectedIndex = AppTextScale.entries.indexOf(textScale),
-                    onSelect = { AppSettings.setTextScale(AppTextScale.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
-            val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
-            row(reduceDynamicBlurTitle, "blur", "performance") {
-                SettingsRow(
-                    icon = SfIcons.BlurOff,
-                    title = reduceDynamicBlurTitle,
-                    subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = reduceDynamicBlur,
-                            onCheckedChange = AppSettings::setReduceDynamicBlur,
-                        )
-                    },
-                    onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
-                )
-            }
-            val disableBlendEffectsTitle = stringResource(R.string.disable_blend_effects)
-            row(disableBlendEffectsTitle, "blend", "blending", "colour", "color", "tint", "player", "menu") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = disableBlendEffectsTitle,
-                    subtitle = stringResource(R.string.disable_blend_effects_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = disableBlendEffects,
-                            onCheckedChange = AppSettings::setDisableBlendEffects,
-                        )
-                    },
-                    onClick = { AppSettings.setDisableBlendEffects(!disableBlendEffects) },
-                )
-            }
-            val liquidGlassTitle = stringResource(R.string.liquid_glass)
-            row(liquidGlassTitle, "glass", "blur") {
-                SettingsRow(
-                    icon = SfIcons.AutoAwesome,
-                    title = liquidGlassTitle,
-                    subtitle = stringResource(
-                        if (liquidGlassSupported) {
-                            R.string.liquid_glass_subtitle
-                        } else {
-                            R.string.liquid_glass_unavailable
-                        },
-                    ),
-                    enabled = liquidGlassSupported,
-                    trailing = {
-                        IosSwitch(
-                            checked = liquidGlass,
-                            onCheckedChange = AppSettings::setLiquidGlass,
-                            enabled = liquidGlassSupported,
-                        )
-                    },
-                    onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
-                )
-            }
-            // One line each, like Direct Source Stream under Sources, and only
-            // while Liquid Glass is on: they qualify the glass rather than standing
-            // on their own. Progressive Blur has its own switch because it costs
-            // frames of its own. Reduce dynamic blur turns it off.
-            if (liquidGlass && liquidGlassSupported) {
-                val glassPerformanceTitle = stringResource(R.string.glass_performance)
-                row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
-                    SettingsSubRow(
-                        title = glassPerformanceTitle,
-                        checked = glassPerformance,
-                        onCheckedChange = AppSettings::setGlassPerformance,
-                    )
-                }
-                val progressiveBlurTitle = stringResource(R.string.progressive_blur)
-                row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
-                    SettingsSubRow(
-                        title = progressiveBlurTitle,
-                        checked = progressiveBlur,
-                        onCheckedChange = AppSettings::setProgressiveBlur,
-                    )
+            SearchableSettingsGroup(search, topSpacing = 20.dp) {
+                row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
+                    ColorThemePicker(title = colorThemeTitle)
                 }
             }
-            // Left out where the player won't honour it: a window too wide for
-            // the player to fill and too narrow to stand a page beside it keeps
-            // the sleeve either way. A docked pane is a phone's width, so it does
-            // honour it — see [fullBleedArtworkAvailable].
-            if (fullBleedArtworkAvailable(windowWidth)) {
-                val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
-                row(fullScreenCoverArtTitle, "artwork", "player") {
+
+            // His effects block: the switches that change how the app is drawn,
+            // and nothing else. Each one is wired to a setting that was already
+            // on this page; the two glass switches that only mean something
+            // while glass is on stay under it.
+            val effectsLabel = stringResource(R.string.appearance_effects)
+            SearchableSettingsGroup(
+                search,
+                header = effectsLabel,
+                overline = effectsLabel,
+                topSpacing = 20.dp,
+            ) {
+                val reduceAnimationTitle = stringResource(R.string.reduce_animation)
+                row(reduceAnimationTitle, "motion") {
                     SettingsRow(
-                        icon = SfIcons.Fullscreen,
-                        title = fullScreenCoverArtTitle,
-                        subtitle = stringResource(R.string.full_screen_cover_art_subtitle),
+                        icon = SfIcons.MotionPhotosOff,
+                        title = reduceAnimationTitle,
+                        subtitle = stringResource(R.string.reduce_animation_subtitle),
                         trailing = {
                             IosSwitch(
-                                checked = fullBleedArtwork,
-                                onCheckedChange = AppSettings::setFullBleedArtwork,
+                                checked = reduceAnimation,
+                                onCheckedChange = AppSettings::setReduceAnimation,
                             )
                         },
-                        onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
+                        onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
                     )
                 }
-            }
-            // Listed at every width: the page itself keeps the framed sleeve
-            // wherever a square the window's width wouldn't fit — see
-            // [ReleaseHeader].
-            val fullScreenDetailCoverTitle = stringResource(R.string.full_screen_detail_cover)
-            row(fullScreenDetailCoverTitle, "artwork", "album", "playlist", "cover") {
-                SettingsRow(
-                    icon = SfIcons.Fullscreen,
-                    title = fullScreenDetailCoverTitle,
-                    subtitle = stringResource(R.string.full_screen_detail_cover_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = fullBleedDetailArtwork,
-                            onCheckedChange = AppSettings::setFullBleedDetailArtwork,
-                        )
-                    },
-                    onClick = { AppSettings.setFullBleedDetailArtwork(!fullBleedDetailArtwork) },
-                )
-            }
-            val showTotalDurationTitle = stringResource(R.string.show_total_duration)
-            row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
-                SettingsRow(
-                    icon = SfIcons.Clock,
-                    title = showTotalDurationTitle,
-                    subtitle = stringResource(R.string.show_total_duration_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showTotalDuration,
-                            onCheckedChange = AppSettings::setShowTotalDuration,
-                        )
-                    },
-                    onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
-                )
-            }
-            val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
-            // Carries the keywords of the rows that only appear once it is on,
-            // so searching "spotify" with animated covers switched off turns up
-            // the switch that brings the Spotify row back rather than nothing.
-            row(animatedCoverArtTitle, "canvas", "video", "spotify") {
-                SettingsRow(
-                    icon = SfIcons.Animation,
-                    title = animatedCoverArtTitle,
-                    subtitle = stringResource(R.string.animated_cover_art_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = animatedCanvas,
-                            onCheckedChange = AppSettings::setAnimatedCanvas,
-                        )
-                    },
-                    onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
-                )
-            }
-            // Reads as part of the Animated cover art option above it, not
-            // as a separate setting. Nothing to narrow while the clip itself
-            // is off. Defaults to off: a clip loops for as long as its track
-            // plays, so on cellular this is not a one-time video cost but
-            // that cost repeated on every loop — see AppSettings.canvasOverCellular.
-            if (animatedCanvas) {
-                val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
-                row(coverCellularTitle, "canvas", "cellular", divided = false) {
-                    SettingsSubRow(
-                        title = coverCellularTitle,
-                        checked = canvasOverCellular,
-                        onCheckedChange = AppSettings::setCanvasOverCellular,
+                val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
+                row(reduceDynamicBlurTitle, "blur", "performance") {
+                    SettingsRow(
+                        icon = SfIcons.BlurOff,
+                        title = reduceDynamicBlurTitle,
+                        subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = reduceDynamicBlur,
+                                onCheckedChange = AppSettings::setReduceDynamicBlur,
+                            )
+                        },
+                        onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
                     )
                 }
-                val spotifyCanvasTitle = stringResource(R.string.integrate_spotify_canvas)
-                row(spotifyCanvasTitle, "spotify", "canvas", divided = false) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onSpotifyCanvasAuth)
-                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = spotifyCanvasTitle,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                val disableBlendEffectsTitle = stringResource(R.string.disable_blend_effects)
+                row(disableBlendEffectsTitle, "blend", "blending", "colour", "color", "tint", "player", "menu") {
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = disableBlendEffectsTitle,
+                        subtitle = stringResource(R.string.disable_blend_effects_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = disableBlendEffects,
+                                onCheckedChange = AppSettings::setDisableBlendEffects,
+                            )
+                        },
+                        onClick = { AppSettings.setDisableBlendEffects(!disableBlendEffects) },
+                    )
+                }
+                val liquidGlassTitle = stringResource(R.string.liquid_glass)
+                row(liquidGlassTitle, "glass", "blur") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = liquidGlassTitle,
+                        subtitle = stringResource(
+                            if (liquidGlassSupported) {
+                                R.string.liquid_glass_subtitle
+                            } else {
+                                R.string.liquid_glass_unavailable
+                            },
+                        ),
+                        enabled = liquidGlassSupported,
+                        trailing = {
+                            IosSwitch(
+                                checked = liquidGlass,
+                                onCheckedChange = AppSettings::setLiquidGlass,
+                                enabled = liquidGlassSupported,
+                            )
+                        },
+                        onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
+                    )
+                }
+                // One line each, like Direct Source Stream under Sources, and only
+                // while Liquid Glass is on: they qualify the glass rather than standing
+                // on their own. Progressive Blur has its own switch because it costs
+                // frames of its own. Reduce dynamic blur turns it off.
+                if (liquidGlass && liquidGlassSupported) {
+                    val glassPerformanceTitle = stringResource(R.string.glass_performance)
+                    row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
+                        SettingsSubRow(
+                            title = glassPerformanceTitle,
+                            checked = glassPerformance,
+                            onCheckedChange = AppSettings::setGlassPerformance,
                         )
-                        Chevron()
+                    }
+                    val progressiveBlurTitle = stringResource(R.string.progressive_blur)
+                    row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
+                        SettingsSubRow(
+                            title = progressiveBlurTitle,
+                            checked = progressiveBlur,
+                            onCheckedChange = AppSettings::setProgressiveBlur,
+                        )
+                    }
+                }
+                val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
+                // Carries the keywords of the rows that only appear once it is on,
+                // so searching "spotify" with animated covers switched off turns up
+                // the switch that brings the Spotify row back rather than nothing.
+                row(animatedCoverArtTitle, "canvas", "video", "spotify") {
+                    SettingsRow(
+                        icon = SfIcons.Animation,
+                        title = animatedCoverArtTitle,
+                        subtitle = stringResource(R.string.animated_cover_art_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = animatedCanvas,
+                                onCheckedChange = AppSettings::setAnimatedCanvas,
+                            )
+                        },
+                        onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
+                    )
+                }
+                // Reads as part of the Animated cover art option above it, not
+                // as a separate setting. Nothing to narrow while the clip itself
+                // is off. Defaults to off: a clip loops for as long as its track
+                // plays, so on cellular this is not a one-time video cost but
+                // that cost repeated on every loop — see AppSettings.canvasOverCellular.
+                if (animatedCanvas) {
+                    val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
+                    row(coverCellularTitle, "canvas", "cellular", divided = false) {
+                        SettingsSubRow(
+                            title = coverCellularTitle,
+                            checked = canvasOverCellular,
+                            onCheckedChange = AppSettings::setCanvasOverCellular,
+                        )
+                    }
+                    val spotifyCanvasTitle = stringResource(R.string.integrate_spotify_canvas)
+                    row(spotifyCanvasTitle, "spotify", "canvas", divided = false) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onSpotifyCanvasAuth)
+                                .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = spotifyCanvasTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Chevron()
+                        }
                     }
                 }
             }
-            val artistSignaturesTitle = stringResource(R.string.artist_signatures)
-            row(artistSignaturesTitle, "signature", "artist", "logo") {
-                SettingsRow(
-                    icon = SfIcons.Draw,
-                    title = artistSignaturesTitle,
-                    subtitle = stringResource(R.string.artist_signatures_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = signatureApiEnabled,
-                            onCheckedChange = AppSettings::setSignatureApiEnabled,
-                        )
-                    },
-                    onClick = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
-                )
+
+            // His seekbar slot. The styles that exist are the progress plugins,
+            // nine of them plus the app's own bar, which is more than a row of
+            // segments can carry; the store that picks one is already here, so
+            // this is that row and not a second picker beside it.
+            val seekbarLabel = stringResource(R.string.appearance_seekbar_style)
+            SearchableSettingsGroup(
+                search,
+                header = seekbarLabel,
+                overline = seekbarLabel,
+                topSpacing = 20.dp,
+            ) {
+                val pluginsTitle = stringResource(R.string.plugins_page_title)
+                row(pluginsTitle, "plugin", "plugins", "addon", "nyan", "cat", "spectrum", "tape", "progress", "bar", "seekbar", "waveform", "style") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Extension,
+                        title = pluginsTitle,
+                        subtitle = stringResource(PluginRegistry.progressLabelRes(progressPlugin)),
+                        onClick = onPlugins,
+                    )
+                }
             }
-            if (signatureApiEnabled) {
-                val signatureUrlTitle = stringResource(R.string.artist_signatures_url)
-                row(signatureUrlTitle, "signature", "api", "url", divided = false) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onEditSignatureApi)
-                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = signatureApiUrl.ifBlank {
-                                stringResource(R.string.artist_signatures_unconfigured)
+
+            // His Import and Export slot: the app's own backup, the same two
+            // rows Your data carries, reading and writing the same file.
+            SearchableSettingsGroup(search, topSpacing = 20.dp) {
+                val exportDataTitle = stringResource(R.string.export_data)
+                row(exportDataTitle, "preset", "appearance") {
+                    SettingsRow(
+                        icon = SfIcons.FileUpload,
+                        title = exportDataTitle,
+                        subtitle = exportStatus ?: stringResource(R.string.export_data_subtitle),
+                        onClick = { exportPicker.launch(Backup.suggestedName()) },
+                    )
+                }
+                val importDataTitle = stringResource(R.string.import_data)
+                row(importDataTitle, "preset", "appearance") {
+                    SettingsRow(
+                        icon = SfIcons.FileDownload,
+                        title = importDataTitle,
+                        subtitle = importStatus ?: stringResource(R.string.import_data_subtitle),
+                        onClick = { confirmImport = true },
+                    )
+                }
+            }
+
+            // What his mockup has no block for. Every row here is a real
+            // setting that was on this page before it was his, so it stays, in
+            // the app's own row idiom and in its old order, under the page's
+            // own name rather than under a heading of mine.
+            SearchableSettingsGroup(search, topSpacing = 20.dp) {
+                // A separate axis from the look above: the look says how the app is
+                // drawn, this says how the song's words are set. Same idiom, its own
+                // row, and its own setting.
+                val lyricsStyleTitle = stringResource(R.string.lyrics_style)
+                row(
+                    lyricsStyleTitle, "lyrics", "words", "karaoke", "sing", "along",
+                    "colour", "color", "artwork", "cover", "timed", "style",
+                ) {
+                    LyricsStylePicker(title = lyricsStyleTitle, selected = lyricsStyle)
+                }
+                // Three settings on top of the look. Each starts on "Theme", which
+                // is whatever the look asks for, so nothing moves until one is
+                // touched; each is read live by the theme, so none needs a restart.
+                val cornersTitle = stringResource(R.string.look_corners)
+                row(cornersTitle, "corner", "corners", "radius", "round", "cards", "bar") {
+                    SettingsRow(icon = SfIcons.Appearance, title = cornersTitle)
+                    SegmentedControl(
+                        options = LookCorners.entries.map { it.localizedLabel() },
+                        selectedIndex = LookCorners.entries.indexOf(lookCorners),
+                        onSelect = { AppSettings.setLookCorners(LookCorners.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                // Section labels' capitals and heading sizes used to be rows here.
+                // The look already sets both, and a second control over the same
+                // pixels is how the two end up disagreeing.
+                val artShapeTitle = stringResource(R.string.art_shape)
+                row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
+                    SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
+                    SegmentedControl(
+                        options = ArtShape.entries.map { it.localizedLabel() },
+                        selectedIndex = ArtShape.entries.indexOf(artShape),
+                        onSelect = { AppSettings.setArtShape(ArtShape.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                // The bar's thickness used to be a row here. It is the plugins'
+                // slot now: one place decides what the progress row looks like, and
+                // a second control over the same thing is how the two disagree.
+                val tabLabelsTitle = stringResource(R.string.tab_labels)
+                row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
+                    SettingsRow(
+                        icon = SfIcons.Appearance,
+                        title = tabLabelsTitle,
+                        trailing = {
+                            IosSwitch(
+                                checked = tabLabels,
+                                onCheckedChange = AppSettings::setTabLabels,
+                            )
+                        },
+                        onClick = { AppSettings.setTabLabels(!tabLabels) },
+                    )
+                }
+                val appIconTitle = stringResource(R.string.app_icon)
+                row(appIconTitle, "icon", "launcher", "logo", "home screen", "app icon") {
+                    AppIconPicker(title = appIconTitle)
+                }
+                val fontTitle = stringResource(R.string.font)
+                row(fontTitle, "typeface", "sf pro", "legacy") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = fontTitle,
+                        subtitle = appFont.description(),
+                        value = appFont.localizedLabel(),
+                        onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
+                    )
+                }
+                val highContrastTitle = stringResource(R.string.high_contrast)
+                row(highContrastTitle, "contrast", "sunlight", "accessibility") {
+                    SettingsRow(
+                        icon = SfIcons.Appearance,
+                        title = highContrastTitle,
+                        subtitle = stringResource(R.string.high_contrast_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = highContrast,
+                                onCheckedChange = AppSettings::setHighContrast,
+                            )
+                        },
+                        onClick = { AppSettings.setHighContrast(!highContrast) },
+                    )
+                }
+                val textSizeTitle = stringResource(R.string.text_size)
+                row(textSizeTitle, "text", "size", "font", "bigger", "accessibility") {
+                    SettingsRow(icon = SfIcons.Font, title = textSizeTitle)
+                    SegmentedControl(
+                        options = AppTextScale.entries.map { it.localizedLabel() },
+                        selectedIndex = AppTextScale.entries.indexOf(textScale),
+                        onSelect = { AppSettings.setTextScale(AppTextScale.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                // Left out where the player won't honour it: a window too wide for
+                // the player to fill and too narrow to stand a page beside it keeps
+                // the sleeve either way. A docked pane is a phone's width, so it does
+                // honour it — see [fullBleedArtworkAvailable].
+                if (fullBleedArtworkAvailable(windowWidth)) {
+                    val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
+                    row(fullScreenCoverArtTitle, "artwork", "player") {
+                        SettingsRow(
+                            icon = SfIcons.Fullscreen,
+                            title = fullScreenCoverArtTitle,
+                            subtitle = stringResource(R.string.full_screen_cover_art_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = fullBleedArtwork,
+                                    onCheckedChange = AppSettings::setFullBleedArtwork,
+                                )
                             },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
                         )
-                        Chevron()
+                    }
+                }
+                // Listed at every width: the page itself keeps the framed sleeve
+                // wherever a square the window's width wouldn't fit — see
+                // [ReleaseHeader].
+                val fullScreenDetailCoverTitle = stringResource(R.string.full_screen_detail_cover)
+                row(fullScreenDetailCoverTitle, "artwork", "album", "playlist", "cover") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = fullScreenDetailCoverTitle,
+                        subtitle = stringResource(R.string.full_screen_detail_cover_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = fullBleedDetailArtwork,
+                                onCheckedChange = AppSettings::setFullBleedDetailArtwork,
+                            )
+                        },
+                        onClick = { AppSettings.setFullBleedDetailArtwork(!fullBleedDetailArtwork) },
+                    )
+                }
+                val showTotalDurationTitle = stringResource(R.string.show_total_duration)
+                row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
+                    SettingsRow(
+                        icon = SfIcons.Clock,
+                        title = showTotalDurationTitle,
+                        subtitle = stringResource(R.string.show_total_duration_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = showTotalDuration,
+                                onCheckedChange = AppSettings::setShowTotalDuration,
+                            )
+                        },
+                        onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
+                    )
+                }
+                val artistSignaturesTitle = stringResource(R.string.artist_signatures)
+                row(artistSignaturesTitle, "signature", "artist", "logo") {
+                    SettingsRow(
+                        icon = SfIcons.Draw,
+                        title = artistSignaturesTitle,
+                        subtitle = stringResource(R.string.artist_signatures_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = signatureApiEnabled,
+                                onCheckedChange = AppSettings::setSignatureApiEnabled,
+                            )
+                        },
+                        onClick = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
+                    )
+                }
+                if (signatureApiEnabled) {
+                    val signatureUrlTitle = stringResource(R.string.artist_signatures_url)
+                    row(signatureUrlTitle, "signature", "api", "url", divided = false) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onEditSignatureApi)
+                                .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = signatureApiUrl.ifBlank {
+                                    stringResource(R.string.artist_signatures_unconfigured)
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Chevron()
+                        }
                     }
                 }
             }
@@ -2707,6 +2801,18 @@ private fun LyricsStyle.localizedLabel(): String = stringResource(
 private val LOOK_PREVIEW_WIDTH = 108.dp
 private val LOOK_PREVIEW_HEIGHT = 78.dp
 
+/**
+ * His theme tile, in the numbers his mockup draws it with: four across, 68dp
+ * tall, 8dp apart, at his own card radius.
+ */
+private const val TILE_COLUMNS = 4
+private val TILE_HEIGHT = 68.dp
+private val TILE_GAP = 8.dp
+private val TILE_SHAPE = RoundedCornerShape(BocchiTokens.cardRadius)
+
+/** His mockup's own hairline, for a look that names no divider of its own. */
+private val TILE_HAIRLINE = Color.White.copy(alpha = 0.15f)
+
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
     when (this) {
@@ -3170,6 +3276,10 @@ private inline fun SearchableSettingsGroup(
     header: String? = null,
     footer: String? = null,
     topSpacing: Dp = 26.dp,
+    /** See [SettingsGroup.overline]; only drawn where the header is not. */
+    overline: String? = null,
+    /** See [SettingsGroup.card]. */
+    card: Boolean = true,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
     val scope = SettingsGroupScope(search, header)
@@ -3182,7 +3292,12 @@ private inline fun SearchableSettingsGroup(
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
-        topSpacing = if (inPageHeader) 0.dp else topSpacing,
+        // The header is the page's own heading when a page is open, so the room
+        // it would have taken is not spent. A block's label still needs its own
+        // gap above it, so that room is kept wherever there is one.
+        topSpacing = if (inPageHeader && overline == null) 0.dp else topSpacing,
+        overline = overline.takeIf { inPageHeader },
+        card = card,
     ) {
         scope.entries.forEachIndexed { index, entry ->
             when {
@@ -3216,6 +3331,10 @@ internal fun SettingsPageTitle(text: String) {
 /**
  * One inset card of rows, with an uppercase header above and an optional
  * plain-language [footer] below. Rows are separated by [RowDivider].
+ *
+ * A block of a page that has its own label passes [overline] and gets the
+ * label in the look's section-label size instead of the header's, and a block
+ * that draws itself rather than sitting in a card passes [card] as false.
  */
 @Composable
 internal fun SettingsGroup(
@@ -3223,10 +3342,30 @@ internal fun SettingsGroup(
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
     topSpacing: Dp = 26.dp,
+    /**
+     * A block's own label, drawn above the card in the look's section-label
+     * size. It takes the [header]'s place on a page, where the header would only
+     * repeat the page's heading; in a search the header comes back and this is
+     * left off, so one block never says its name twice.
+     */
+    overline: String? = null,
+    /** False draws the content straight onto the page, with no card behind it. */
+    card: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    if (header != null) {
-        Text(
+    when {
+        overline != null -> Text(
+            text = overline.uppercase(Locale.ROOT),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(
+                start = GROUP_INSET + 4.dp,
+                end = GROUP_INSET,
+                top = topSpacing,
+                bottom = 8.dp,
+            ),
+        )
+        header != null -> Text(
             text = header.uppercase(Locale.ROOT),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3237,16 +3376,19 @@ internal fun SettingsGroup(
                 bottom = 8.dp,
             ),
         )
-    } else {
-        Spacer(Modifier.height(topSpacing))
+        else -> Spacer(Modifier.height(topSpacing))
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    ) {
+    if (card) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GROUP_INSET)
+                .clip(GroupShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            content()
+        }
+    } else {
         content()
     }
     if (footer != null) {
@@ -3988,137 +4130,113 @@ private fun ColorTheme.labelRes(): Int = when (this) {
 }
 
 /**
- * The look picker: one preview per look, scrolled sideways, each drawn in that
- * look's own geometry.
+ * The looks as his mockup draws them: a grid four across, each tile filled with
+ * the look's own gradient and carrying its name inside, at the bottom start.
  *
- * A segmented control was here before and could not do this job. A row of six
- * words shows no shape, and the shape is the whole choice, so what sits under
- * the row is a small card with a heading line, two text lines and a bar, at the
- * look's own corner radius and heading weight. Orb and Block are visibly
- * different before the app changes at all, which is the only test of a preview
- * that matters.
- *
- * The previews use the *current* colour scheme on purpose. A look says how the
- * app is drawn and the colour row above says what it is drawn in; a preview
- * that brought its own palette would be answering a question nobody asked.
+ * The tile is the swatch and the picker at once. Tapping one sets that look, so
+ * there is no separate row naming the chosen look and no apply button: the
+ * marking moves to the tile that was tapped, which is the whole of what the
+ * page has to say about which look is in force.
  */
 @Composable
-private fun AppThemePicker(title: String, selected: AppTheme) {
-    SettingsRow(icon = SfIcons.Appearance, title = title, subtitle = selected.localizedLabel())
-    Row(
+private fun ThemeTileGrid(selected: AppTheme) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = GROUP_INSET),
+        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
     ) {
-        SHIPPED_THEMES.forEach { theme ->
-            AppThemePreview(
-                theme = theme,
-                selected = theme == selected,
-                onClick = { AppSettings.setAppTheme(theme) },
-            )
+        SHIPPED_THEMES.chunked(TILE_COLUMNS).forEach { rowThemes ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+            ) {
+                rowThemes.forEach { theme ->
+                    ThemeTile(
+                        theme = theme,
+                        selected = theme == selected,
+                        onClick = { AppSettings.setAppTheme(theme) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // His grid stays four across where the last row is short, so the
+                // tiles that are there keep the width of the ones above them.
+                repeat(TILE_COLUMNS - rowThemes.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun AppThemePreview(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeTile(
+    theme: AppTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val look = remember(theme) { lookFor(theme) }
     val scheme = MaterialTheme.colorScheme
-    // A look that answers for both modes shows the set this app is actually
-    // drawing, so the card is the page the user would get and not the other one.
+    // The look's own two stops, held flat to 55% and then run out to the
+    // second, which is how his tile draws one gradient as a corner of colour.
+    // The four looks that came before his set no gradient of their own, so
+    // their tile is filled with their own page colour: the tile is always the
+    // look's colour and never a colour of mine.
+    val stops = look.backgroundGradient
     val surfaces = look.surfacesFor(LocalLookDark.current)
-    val cardRadius = look.cardRadius
-    // The bars inside follow the card's own corners rather than carrying their
-    // own, so a square look has nothing round inside it and a round one has
-    // nothing square. That is what makes the two poles readable side by side.
-    val innerRadius = (cardRadius.value / 3f).dp
+    val base = stops?.firstOrNull()
+        ?: surfaces?.background
+        ?: look.surface
+        ?: scheme.surface
+    // His hairline, from the look itself: the divider colour he gives that
+    // look, so a light tile on a light page still has an edge. His mockup's
+    // flat white 15% is the fallback for the looks that carry no divider.
+    val hairline = surfaces?.outline ?: look.outline ?: TILE_HAIRLINE
+    val fill = if (stops != null && stops.size >= 2) {
+        Modifier.background(
+            Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to stops.first(),
+                    0.55f to stops.first(),
+                    1f to stops.last(),
+                ),
+            ),
+        )
+    } else {
+        Modifier.background(base)
+    }
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(LOOK_PREVIEW_WIDTH)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() },
+        modifier = modifier
+            .height(TILE_HEIGHT)
+            .clip(TILE_SHAPE)
+            .then(fill)
+            .border(
+                // Two pixels of the look's own accent where it is the one in
+                // force, his hairline everywhere else.
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) (look.accent ?: scheme.primary) else hairline,
+                shape = TILE_SHAPE,
+            )
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Box(
-            modifier = Modifier
-                .size(LOOK_PREVIEW_WIDTH, LOOK_PREVIEW_HEIGHT)
-                .clip(RoundedCornerShape(cardRadius))
-                // The card shows the theme's own page and card colour, its own
-                // accent and its own corners: three of the four things a theme
-                // changes, all visible before it is chosen. The fourth, the
-                // player's backdrop, needs a song and cannot be shown here.
-                .background(surfaces?.background ?: look.surface ?: scheme.surface)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) (look.accent ?: scheme.primary) else scheme.outline.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(cardRadius),
-                )
-                .padding(11.dp),
-        ) {
-            Column {
-                Box(
-                    Modifier
-                        .height(9.dp)
-                        .fillMaxWidth(0.66f)
-                        .clip(RoundedCornerShape(innerRadius))
-                        .background(scheme.onSurface.copy(alpha = 0.75f)),
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    Modifier
-                        .height(6.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(innerRadius))
-                        .background(scheme.onSurface.copy(alpha = 0.20f)),
-                )
-                Spacer(Modifier.height(5.dp))
-                Box(
-                    Modifier
-                        .height(6.dp)
-                        .fillMaxWidth(0.8f)
-                        .clip(RoundedCornerShape(innerRadius))
-                        .background(scheme.onSurface.copy(alpha = 0.20f)),
-                )
-                Spacer(Modifier.height(9.dp))
-                Box(
-                    Modifier
-                        .height(10.dp)
-                        .fillMaxWidth(0.55f)
-                        .clip(RoundedCornerShape(innerRadius))
-                        .then(
-                            // A look whose accent is more than one colour shows the
-                            // gradient rather than one stop of it: this card is where
-                            // a new theme has to look unlike the palettes beside it.
-                            look.accentGradient?.let { stops ->
-                                Modifier.background(
-                                    Brush.horizontalGradient(stops),
-                                    RoundedCornerShape(innerRadius),
-                                )
-                            } ?: Modifier.background((look.accent ?: scheme.primary).copy(alpha = 0.85f)),
-                        ),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+            Modifier
+                .size(14.dp)
+                .clip(CircleShape)
+                .background(look.accent ?: scheme.primary),
+        )
         Text(
             text = theme.localizedLabel(),
-            style = MaterialTheme.typography.labelMedium.copy(
-                // The app's own label size times the look's own heading scale, so
-                // the difference between two labels is exactly the difference the
-                // look makes to headings. An invented number here would show a
-                // size the look does not actually use.
-                fontSize = MaterialTheme.typography.labelMedium.fontSize * look.headingScale,
-                fontWeight = look.headingWeight,
-            ),
-            color = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.7f),
-            maxLines = 1,
-            // A long label ellipsises rather than being cut mid-word: a preview
-            // card with half a word on it is worse than a shorter word.
+            style = MaterialTheme.typography.labelSmall,
+            // His #222 on a light tile and white on a dark one, decided by the
+            // tile's own base colour so a new look needs nothing added here.
+            color = if (base.luminance() > 0.5f) Color(0xFF222222) else Color.White,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(2.dp))
     }
 }
 

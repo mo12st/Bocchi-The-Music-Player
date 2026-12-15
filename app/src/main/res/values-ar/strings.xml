@@ -1749,6 +1749,8 @@
     <string name="app_theme_dreamy_pastel">باستيل حالم</string>
     <string name="app_theme_editorial">إيديتوريال</string>
     <string name="app_theme_liquid_glass">ليكويد جلاس</string>
+    <string name="appearance_effects">المؤثرات</string>
+    <string name="appearance_seekbar_style">شكل شريط التقدّم</string>
     <string name="profile">الملف الشخصي</string>
     <string name="discover">اكتشف</string>
     <string name="listening_since">بتسمع من %1$s</string>
