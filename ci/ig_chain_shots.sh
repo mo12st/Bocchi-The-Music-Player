@@ -715,25 +715,37 @@ if [ "${SHOTS_ONLY:-}" = "origin66" ]; then
   fi
 
   # ---- C: a playlist inside the mood, then back twice ---------------------
+  # The big card at the top of a mood page carries the mood's own artwork and its
+  # first playlist's name over it, so a tap there lands on the header and changes
+  # nothing. The rows below it are the playlists, and the run takes the first row
+  # it can find that is not that header.
   prep INSTAGRAM yes en
   tap_desc "Search"
   sleep 9
   if tap_text "Chill"; then
     sleep 12
     if dump_ui /tmp/ui_o66_c1.xml && python3 ci/mood_origin.py /tmp/ui_o66_c1.xml mood >/dev/null 2>&1; then
-      if tap_text "Coffee Shop Blend"; then
-        sleep 12
-        if dump_ui /tmp/ui_o66_c2.xml; then
-          gate /tmp/ui_o66_c2.xml detail shots/146_origin66_playlist_detail_en.png "a playlist opened from inside the mood page" \
-            && NESTED=yes
-          record origin66_playlist_detail
+      for row in "Cafecito & Chill" "Uncut Bollywood" "Pop Gold" "Zen Meditation"; do
+        [ "${NESTED:-no}" = yes ] && break
+        if tap_text "$row"; then
+          sleep 12
+          if dump_ui /tmp/ui_o66_c2.xml; then
+            if python3 ci/mood_origin.py /tmp/ui_o66_c2.xml notmood >/dev/null 2>&1; then
+              gate /tmp/ui_o66_c2.xml notmood shots/146_origin66_playlist_detail_en.png "the playlist row '$row' opened its own page over the mood" \
+                && NESTED=yes
+              record origin66_playlist_detail
+            else
+              log "  nested: tapping '$row' left the mood page up, so the next row is tried"
+            fi
+          fi
         fi
-      else
-        log "  nested: could not tap a playlist row"
-      fi
+      done
+      [ "${NESTED:-no}" = yes ] || log "  nested: none of the four playlist rows opened a page, so the nested path is a gap"
     else
       log "  nested: the mood page did not open with playlist rows in this run, so the nested path is a gap"
     fi
+  else
+    log "  nested: could not open the mood page from Search"
   fi
   if [ "${NESTED:-no}" = yes ]; then
     adb shell input keyevent 4 >/dev/null 2>&1

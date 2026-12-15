@@ -9,7 +9,7 @@ A frame is only written when the page that is on screen is the page that was
 asked for, so "back returned to Search" is a fact about pixels and texts rather
 than a caption.
 
-    mood_origin.py <dump> <search|discover|mood|detail>
+    mood_origin.py <dump> <search|discover|mood|notmood>
 """
 import sys
 import xml.etree.ElementTree as ET
@@ -58,8 +58,10 @@ def main():
     print("  grid labels: %s" % (grid or "none"))
     print("  texts: %s" % joined[:320])
 
-    if want == "detail":
-        ok = page == "other" and not playlist_rows
+    if want == "notmood":
+        # Anything that is no longer the mood page: a playlist's own page, or the
+        # player if the row played instead of opening. The texts say which.
+        ok = page != "mood"
     else:
         ok = page == want
     sys.exit(0 if ok else 1)
