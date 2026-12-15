@@ -1441,34 +1441,21 @@ PYBAR
   # A song row plays and an album row opens the album, so the run goes through the
   # album page: its numbered rows are tracks, and one tap starts one.
 
-  # The tab bar is the ground the vinyl frames stand on: every one of them starts
-  # by tapping the Library tab. After the Arabic frame the app can come back
-  # without it and pressing Back does not bring it back, so the app is restarted
-  # and the dump is checked rather than the tap assumed.
-  ensure_tab_bar() {
-    local tries=0
-    while [ "$tries" -lt 3 ]; do
-      if dump_ui /tmp/ui_tabcheck.xml 2>/dev/null && grep -q 'content-desc="Library"' /tmp/ui_tabcheck.xml; then
-        return 0
-      fi
-      tries=$((tries + 1))
-      log "  the tab bar is not on screen, restarting the app (attempt $tries)"
-      adb shell am force-stop $P >/dev/null 2>&1 || true
-      sleep 2
-      adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
-      sleep 14
-    done
-    log "  step: the tab bar never came back"
-    return 1
-  }
-
   play_and_open() {  # $1 look, $2 night, $3 locale, $4 the Library tab's label
     # Every step says which one gave up. A bare "return 1" is why 196 and 197 were
     # missing with nothing in the log to say why: the tab tap failed silently
     # after the locale switch and the frames simply did not exist.
     prep_source "$1" "$2" "$3" local
-    ensure_tab_bar || return 1
-    tap_desc "$4" || { log "  step: the '${4}' tab is not on screen with the tab bar up"; return 1; }
+    if ! tap_desc "$4"; then
+      # The previous frame can leave the app on the player, which has no tab bar:
+      # Back out of whatever is on screen before deciding the tab is missing.
+      log "  the '${4}' tab was not on screen straight after the look was set, so Back is pressed twice and it is retried"
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 3
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 6
+      tap_desc "$4" || { log "  step: the '${4}' tab is not on screen even after Back"; return 1; }
+    fi
     sleep 10
     dump_ui /tmp/ui_v_lib.xml || { log "  step: no dump of the Library page"; return 1; }
     local album song xy
