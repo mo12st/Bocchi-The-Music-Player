@@ -105,6 +105,8 @@ def main():
     ap.add_argument("--density", type=float, default=2.75)
     ap.add_argument("--min-width", type=float, default=20.0,
                     help="a crescent narrower than this many pixels is not a record")
+    ap.add_argument("--no-art", action="store_true",
+                    help="the cover must be a placeholder: no saturated artwork inside the sleeve")
     args = ap.parse_args()
 
     global W, H, BLOB, OFF
@@ -128,6 +130,18 @@ def main():
           % (right[0], right[1], right[2], right[3], right[3] / args.density))
 
     ok = True
+    if args.no_art:
+        saturated = 0
+        for y in range(y1 + 2, y2 - 2, 2):
+            for x in range(x1 + 2, x2 - 2, 2):
+                i = OFF + (y * W + x) * 4
+                r, g, b = BLOB[i], BLOB[i + 1], BLOB[i + 2]
+                if max(r, g, b) - min(r, g, b) > 60 and max(r, g, b) > 120:
+                    saturated += 1
+        print("artwork inside the sleeve: %d saturated pixels (a coverless track shows none)" % saturated)
+        if saturated > 200:
+            print("FAIL: the sleeve is carrying artwork, so this is not a track without a cover")
+            ok = False
     if inside:
         print("FAIL: %d near-black pixels inside the sleeve's own rectangle" % inside)
         ok = False
@@ -138,7 +152,7 @@ def main():
         ok = False
     else:
         print("crescent: %dpx on the %s, at row %d" % (best, side, left[2] if side == "left" else right[2]))
-    print("verdict: %s" % ("the record shows behind the sleeve" if ok else "the record does not show"))
+    print("verdict: %s" % ("the record shows behind the sleeve" if ok else "the frame fails a gate above"))
     return 0 if ok else 1
 
 

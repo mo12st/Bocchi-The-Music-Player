@@ -1458,7 +1458,11 @@ PYBAR
     sleep 10
     dump_ui /tmp/ui_v_lib.xml || { log "  step: no dump of the Library page"; return 1; }
     local album song xy
-    album=$(python3 ci/library_page.py /tmp/ui_v_lib.xml --pick-row || true)
+    if [ -n "${5:-}" ]; then
+      album="$5"
+    else
+      album=$(python3 ci/library_page.py /tmp/ui_v_lib.xml --pick-row || true)
+    fi
     log "  opening '${album}'"
     xy=$(text_xy /tmp/ui_v_lib.xml "$album") || { log "  step: no album row to open"; return 1; }
     adb shell input tap $xy
@@ -1491,10 +1495,10 @@ PYBAR
 # count of ink, not an opinion about a picture. vinyl_pixels.py takes a raw
 # capture and the dump that says where the sleeve's rectangle is; a frame whose
 # own gate fails is deleted rather than kept, and says MISMATCH.
-vinyl_check() {  # $1 dump, $2 what is being measured -> numbers in the log, no frame
-  local dump=$1 what=$2 out
+vinyl_check() {  # $1 dump, $2 what, $3 "no-art" when the cover must be a placeholder
+  local dump=$1 what=$2 mode=${3:-} out
   adb exec-out screencap > /tmp/vinyl.raw || return 1
-  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" 2>&1); then
+  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" ${mode:+--no-art} 2>&1); then
     echo "$out" | tee -a "$OUT"
     log "  $what: the record shows behind the sleeve"
     return 0
@@ -1504,11 +1508,11 @@ vinyl_check() {  # $1 dump, $2 what is being measured -> numbers in the log, no 
   return 1
 }
 
-vinyl_frame() {  # $1 dump, $2 frame, $3 caption
-  local dump=$1 frame=$2 caption=$3 out
+vinyl_frame() {  # $1 dump, $2 frame, $3 caption, $4 "no-art" when the cover must be a placeholder
+  local dump=$1 frame=$2 caption=$3 mode=${4:-} out
   adb exec-out screencap -p > "$frame"
   adb exec-out screencap > /tmp/vinyl.raw || { rm -f "$frame"; return 1; }
-  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" 2>&1); then
+  if out=$(python3 ci/vinyl_pixels.py /tmp/vinyl.raw "$dump" ${mode:+--no-art} 2>&1); then
     echo "$out" | tee -a "$OUT"
     log "  $(basename "$frame"): $caption"
     return 0
@@ -1595,20 +1599,52 @@ vinyl_frame() {  # $1 dump, $2 frame, $3 caption
   fi
 
   # ---- G: large text -------------------------------------------------
+  # The scale is read when the app builds its views, so the app is stopped first:
+  # am start alone brings the running app forward at the old scale, which is how
+  # 196 was written at the ordinary text size under a caption that said otherwise.
+  # The frame is gated on the title's own height, 86px at the ordinary size.
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
   if play_and_open INSTAGRAM yes en "Library"; then
     dump_ui /tmp/ui_v196.xml || true
-    vinyl_frame /tmp/ui_v196.xml shots/196_vinyl72_player_large_text_en.png "the player at font scale 1.3, the record behind the sleeve" || true
-    record vinyl72_player_large_text
+    TITLE_H=$(python3 - /tmp/ui_v196.xml <<'PYTH'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+best = 0
+for n in root.iter("node"):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    if len(v) == 4 and 800 < v[1] < 1000 and (n.get("text") or "").strip():
+        best = max(best, v[3] - v[1])
+print(best)
+PYTH
+)
+    log "  large text: the player's title is ${TITLE_H:-unknown}px high (86 at the ordinary size)"
+    if [ "${TITLE_H:-0}" -gt 100 ]; then
+      vinyl_frame /tmp/ui_v196.xml shots/196_vinyl72_player_large_text_en.png "the player at font scale 1.3, the record behind the sleeve" || true
+      record vinyl72_player_large_text
+    else
+      log "  MISMATCH 196: the font scale did not take - the title is ${TITLE_H:-unknown}px high, the ordinary size - so no frame was written"
+    fi
   else
     log "  MISSING 196: the player did not open at font scale 1.3, so the large-text frame does not exist"
   fi
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 
-  # ---- H: a track with no artwork, so the disc stands alone ----------
-  if play_and_open INSTAGRAM yes en "Library"; then
+  # ---- H: a track with no artwork, so the record stands alone ----------
+  # The fixture's own audio with its artwork stream dropped, in an album of its
+  # own. The run used to replay the artwork track and caption it as a track with
+  # no cover, which is what 197 said while showing the same cover as 190.
+  if ffmpeg -y -i music/line.mp3 -map 0:a -c copy -metadata title="No Art" -metadata album="No Art Album" music/noart.mp3 >/dev/null 2>&1; then
+    adb push music/noart.mp3 /sdcard/Music/ >/dev/null 2>&1 || true
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/noart.mp3" >/dev/null 2>&1 || true
+    adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+    sleep 10
+  else
+    log "  COULD NOT BUILD the coverless track"
+  fi
+  if play_and_open INSTAGRAM yes en "Library" "No Art Album"; then
     dump_ui /tmp/ui_v197.xml || true
-    vinyl_frame /tmp/ui_v197.xml shots/197_vinyl72_player_no_art_en.png "a track with no artwork, the record on its own" || true
+    vinyl_frame /tmp/ui_v197.xml shots/197_vinyl72_player_no_art_en.png "a track with no artwork, the record on its own" no-art || true
     record vinyl72_player_no_art
   else
     log "  MISSING 197: the player did not open for a track with no artwork, so that frame does not exist"
