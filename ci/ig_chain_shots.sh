@@ -494,16 +494,25 @@ if [ "${SHOTS_ONLY:-}" = "scroll" ]; then
     fi
   done
   sleep 4
-  for i in 1 2; do
-    if dump_ui /tmp/ui_scroll_home.xml && grep -qF "Local" /tmp/ui_scroll_home.xml; then
-      break
-    fi
-    adb shell input keyevent 4 >/dev/null 2>&1
-    sleep 3
-  done
+  # Bring the app to the front rather than pressing back until it looks right:
+  # the previous run pressed back twice while Home was already showing, walked
+  # out to the launcher, and then swiped the app drawer. am start keeps the
+  # playback the mini player exists for, which force-stop would not.
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  sleep 5
+  if dump_ui /tmp/ui_scroll_home.xml && grep -qF "Local" /tmp/ui_scroll_home.xml; then
+    log "  scroll: Home is in front"
+  else
+    log "  scroll: Home is NOT showing after bringing the app to the front"
+    adb logcat -d > shots/logcat.txt 2>/dev/null || true
+  fi
 
-  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 5)) 300
-  sleep 4
+  if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 2 / 5)) 300
+    sleep 4
+  else
+    log "  scroll: the app is not in front, so no swipe was made"
+  fi
 
   clear=no
   for i in 1 2 3; do
