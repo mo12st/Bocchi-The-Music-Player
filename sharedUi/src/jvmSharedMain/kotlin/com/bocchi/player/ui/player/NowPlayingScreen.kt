@@ -3796,10 +3796,15 @@ fun NowPlayingScreen(
                                         // inside it.
                                         .drawWithContent {
                                             val peek = VINYL_PEEK_DP.toPx()
+                                            // clipRect's block is a DrawScope, where
+                                            // drawContent() has no implicit
+                                            // receiver, so the content scope is
+                                            // held and called by name.
+                                            val content = this
                                             if (vinylRtl) {
-                                                clipRect(right = peek) { drawContent() }
+                                                clipRect(right = peek) { content.drawContent() }
                                             } else {
-                                                clipRect(left = size.width - peek) { drawContent() }
+                                                clipRect(left = size.width - peek) { content.drawContent() }
                                             }
                                         }
                                         .graphicsLayer {
