@@ -48,6 +48,16 @@ val LocalArtShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(12.dp) 
 /** Whether the tab bar shows its labels under the glyphs. */
 val LocalTabLabels = staticCompositionLocalOf { true }
 
+/**
+ * Whether the bar carries his five destinations - Home, Search, Discover,
+ * Library, Profile - or the app's own four, Home, Explore, Radio and Library.
+ *
+ * The five are the look's, not the app's: a listener who has not chosen that
+ * look keeps the bar the app shipped with, which is the promise his spec makes -
+ * the old app stays the default and the new one is chosen.
+ */
+val LocalFiveTabs = staticCompositionLocalOf { false }
+
 /** A thicker progress bar, for the scrubber and the mini player's line. */
 val LocalThickProgress = staticCompositionLocalOf { false }
 

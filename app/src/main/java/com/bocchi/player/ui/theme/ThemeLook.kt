@@ -104,6 +104,8 @@ class ThemeLook(
     val typeScale: LookTypeScaleSpec? = null,
     /** Whether the bar sets labels under its glyphs; null leaves the setting in charge. */
     val tabLabels: Boolean? = null,
+    /** Whether the bar carries the look's own five destinations. */
+    val fiveTabs: Boolean = false,
     /** Whether Home leads with a row of circular artwork above its shelves. */
     val storiesRow: Boolean = false,
     /** Whether the player sets a record behind the cover; see LocalVinylCover. */
@@ -238,6 +240,7 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         playerTheme = PlayerTheme.DEFAULT,
         shapes = InstagramShapes,
         tabLabels = false,
+        fiveTabs = true,
         storiesRow = true,
         vinylCover = true,
     )

@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import com.bocchi.player.R
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.ui.theme.LocalAppTokens
+import com.bocchi.player.ui.theme.LocalStoriesRow
 import com.bocchi.player.ui.theme.LocalSearchTiles
 import com.bocchi.player.data.model.KeyedMix
 import com.bocchi.player.data.model.ShelfKind
@@ -235,6 +236,7 @@ fun HomePage(
     val leadItem = leadShelf?.items?.firstOrNull()
     // The look's own gradient, which this module can read and :shared cannot.
     val lookGradient = LocalAppTokens.current?.gradient.orEmpty()
+    val feedHome = LocalStoriesRow.current
     HomeScreen(
         state = state,
         listState = listState,
@@ -282,7 +284,10 @@ fun HomePage(
         onMoodsShowAll = onMoodsShowAll,
         stories = stories,
         onStoryClick = { story -> onOpenDetail(story) },
-        post = if (leadShelf != null && leadItem != null) {
+        // The post is the feed look's, like the stories row above it: every other
+        // look keeps Home's own order, which opens on the heading and whatever is
+        // already playing rather than on one item drawn as a social post.
+        post = if (feedHome && leadShelf != null && leadItem != null) {
             HomePost(
                 title = leadItem.title,
                 subtitle = leadItem.subtitle.ifBlank { leadShelf.title },

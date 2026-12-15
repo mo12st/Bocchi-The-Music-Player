@@ -34,6 +34,7 @@ import com.bocchi.player.ui.theme.LocalBarCorner
 import com.bocchi.player.ui.theme.BarPill
 import com.bocchi.player.ui.theme.LocalArtShape
 import com.bocchi.player.ui.theme.LocalTabLabels
+import com.bocchi.player.ui.theme.LocalFiveTabs
 import com.bocchi.player.ui.theme.LocalStoriesRow
 import com.bocchi.player.ui.theme.LocalEditorialGrid
 import com.bocchi.player.ui.theme.LocalSearchTiles
@@ -493,6 +494,7 @@ fun BocchiTheme(
         // A look may ask for a bar of glyphs with no labels under them - Instagram
         // does - and a look that says nothing leaves the setting in charge.
         LocalTabLabels provides (look.tabLabels ?: tabLabels),
+        LocalFiveTabs provides look.fiveTabs,
         LocalStoriesRow provides look.storiesRow,
         LocalEditorialGrid provides look.storiesRow,
         LocalSearchTiles provides look.storiesRow,

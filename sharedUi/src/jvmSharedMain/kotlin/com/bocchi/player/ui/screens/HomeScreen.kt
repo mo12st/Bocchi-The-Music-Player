@@ -258,12 +258,19 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // The heading starts under the bar like every other page's. It used
-            // to be lifted into the band, back when the band held nothing but the
-            // page's own wordmark; the bar carries the name now, so a heading up
-            // there would sit on top of it and could only be seen above the bar
-            // on the way out.
-            contentPadding = contentPadding,
+            // The feed look starts its heading under the bar like every other
+            // page's, because the bar carries the name. Every other look keeps
+            // the heading lifted into the band the way the app has always drawn
+            // it, so an update does not move Home's first row for a listener who
+            // never asked for the new look.
+            contentPadding = if (title != null && !storiesRow) {
+                PaddingValues(
+                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
+                    bottom = contentPadding.calculateBottomPadding(),
+                )
+            } else {
+                contentPadding
+            },
         ) {
             // His feed leads with the circles and the post, and every other look
             // keeps the app's own order: the heading carries the Replay pill and
@@ -905,6 +912,9 @@ private const val LOGO_TO_FONT = 0.9f
  * that cannot be read is not a heading.
  */
 @Composable
+/** How far the heading lifts the app's own Home into the band. */
+private val HOME_TITLE_LIFT = 52.dp
+
 internal fun sectionHeaderTitleStyle(text: String): TextStyle {
     val headingScale = LocalHeadingScale.current
     val headingWeight = LocalHeadingWeight.current

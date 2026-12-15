@@ -175,6 +175,7 @@ import com.bocchi.player.data.settings.ProgressStyle
 import com.bocchi.player.data.settings.StartScreen
 import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.ui.theme.LocalFiveTabs
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
@@ -1472,10 +1473,19 @@ private fun BocchiApp(
             BottomTab(profileLabel, BocchiIcons.TabPersonOutline, BocchiIcons.TabPersonFilled),   // TAB_PROFILE
         )
     }
-    // The bar's own order, which is the list he wrote: Home, Search, Discover,
-    // Library, Profile. A position in the bar is therefore no longer a tab index,
-    // and the two places that translate between them go through these two lists.
-    val barOrder = remember { listOf(TAB_HOME, TAB_SEARCH, TAB_EXPLORE, TAB_LIBRARY, TAB_PROFILE) }
+    // The bar's own order. His look asks for five - Home, Search, Discover,
+    // Library, Profile - and every other look keeps the four the app shipped
+    // with: Home, Explore, Radio, Library. A position in the bar is therefore no
+    // longer a tab index, and the places that translate between them go through
+    // this list.
+    val fiveTabs = LocalFiveTabs.current
+    val barOrder = remember(fiveTabs) {
+        if (fiveTabs) {
+            listOf(TAB_HOME, TAB_SEARCH, TAB_EXPLORE, TAB_LIBRARY, TAB_PROFILE)
+        } else {
+            listOf(TAB_HOME, TAB_EXPLORE, TAB_RADIO, TAB_LIBRARY)
+        }
+    }
     val tabs = remember(tabTitles) { barOrder.map { tabTitles[it] } }
 
 
