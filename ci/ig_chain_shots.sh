@@ -727,7 +727,13 @@ prep_screen INSTAGRAM yes en appearance
 scroll_until "Instagram" 3 Home; shot shots/40_theme_picker_top_dark_en.png "Instagram" "the Appearance page at its top: Theme, Color theme, and the start of the Style row" "@BAR@" Home
 record theme_picker_top_dark_en
 
-style_swipe() { adb shell input swipe 900 $((H * 77 / 100)) 200 $((H * 77 / 100)) 300; sleep 2; }
+# The Style row's labels sit under the mini player at this scroll position, which
+# hides the only thing that says which look is which. Lift the page before reading
+# the row, and swipe the row at its new height.
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 260)) 250
+sleep 3
+ROW_Y=$((H * 77 / 100 - 260))
+style_swipe() { adb shell input swipe 900 $ROW_Y 200 $ROW_Y 300; sleep 2; }
 
 style_swipe; shot shots/54_theme_row_1_dark_en.png "Style" "the Style row one swipe in: the looks past the first three" "@BAR@" Home
 record theme_row_1_dark_en
