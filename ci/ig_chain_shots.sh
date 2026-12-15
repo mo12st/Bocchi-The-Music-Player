@@ -423,6 +423,27 @@ fi
 adb shell input keyevent 127 >/dev/null 2>&1
 sleep 2
 
+# ---- SHOTS_ONLY=home: three frames, then stop ------------------------------
+# For a build that only changed Home. Same helpers, same proofs, no other frames.
+
+if [ "${SHOTS_ONLY:-}" = "home" ]; then
+  prep INSTAGRAM yes en
+  shot shots/70_home_instagram_dark_en.png "Your music, on your phone" "Home in the Instagram look, dark: his rebuilt feed"
+  record home_instagram_dark
+
+  prep INSTAGRAM no en
+  shot shots/71_home_instagram_light_en.png "Your music, on your phone" "Home in the Instagram look, light"
+  record home_instagram_light
+
+  prep CYBERPUNK yes en
+  shot shots/72_home_cyberpunk_dark_en.png "Your music, on your phone" "Home in Cyberpunk, dark: the same feed under his palette"
+  record home_cyberpunk_dark
+
+  log ""
+  log "  SHOTS_ONLY=home: three frames taken, stopping here"
+  exit 0
+fi
+
 # ---- 42 first: the Arabic Appearance page, while the emulator is fresh -----
 # The device-locale switch stops taking after 40-odd frames of emulator work, and
 # this page is the one Arabic frame that has never been captured, so it is the
