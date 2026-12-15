@@ -612,6 +612,10 @@ fun LibraryPage(
                 extraShelves = rememberDeviceShelves(localSongs),
                 onShelfItemClick = onShelfItemClick,
                 onShelfItemLongPress = onShelfItemLongPress,
+                // The same setting the Local Music folder's own menu writes, so
+                // the device's music has one answer to rows or covers.
+                feedViewType = AppSettings.localMusicViewType.collectAsStateWithLifecycle().value,
+                onFeedViewTypeChange = { AppSettings.setLocalMusicViewType(it) },
             )
         }
     } else {

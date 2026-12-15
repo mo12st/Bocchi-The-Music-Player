@@ -748,8 +748,13 @@ private const val PLAYLISTS = YtMusicRepository.PLAYLISTS_SHELF
  * folder pages' own menu does. Nothing here opens another tab or another page.
  */
 @Composable
-private fun LibraryFeedHeader(
+fun LibraryFeedHeader(
     title: String,
+    /**
+     * A line under the name - the device page's song count. Null draws none, and
+     * the header then stays the single line his mockup has.
+     */
+    subtitle: String? = null,
     searching: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -758,7 +763,10 @@ private fun LibraryFeedHeader(
     showControls: Boolean,
     viewType: LibraryViewType,
     onToggleView: () -> Unit,
-    onNewPlaylist: () -> Unit,
+    /** Null on a page with nothing to create - the device's own music, say. */
+    onNewPlaylist: (() -> Unit)? = null,
+    /** The page's own sort control, drawn between the name and the icons. */
+    sortControl: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
@@ -835,15 +843,26 @@ private fun LibraryFeedHeader(
                 }
             }
         } else {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp),
-                fontWeight = FontWeight.Bold,
-                color = scheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            sortControl?.invoke()
             if (showControls) {
                 Box(
                     modifier = Modifier
@@ -878,19 +897,21 @@ private fun LibraryFeedHeader(
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .size(FEED_HEADER_ROW)
-                .clip(CircleShape)
-                .clickable(onClick = onNewPlaylist),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = BocchiIcons.Plus,
-                contentDescription = stringResource(Res.string.new_playlist),
-                tint = scheme.onBackground,
-                modifier = Modifier.size(26.dp),
-            )
+        if (onNewPlaylist != null) {
+            Box(
+                modifier = Modifier
+                    .size(FEED_HEADER_ROW)
+                    .clip(CircleShape)
+                    .clickable(onClick = onNewPlaylist),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = BocchiIcons.Plus,
+                    contentDescription = stringResource(Res.string.new_playlist),
+                    tint = scheme.onBackground,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
         }
     }
 }
@@ -902,7 +923,7 @@ private fun LibraryFeedHeader(
  * menu the cards do.
  */
 @Composable
-private fun LibraryFeedRow(
+fun LibraryFeedRow(
     item: ShelfItem,
     circular: Boolean,
     onClick: () -> Unit,
@@ -975,7 +996,7 @@ private fun LibraryFeedRow(
  * long-press menu - only the arrangement differs.
  */
 @Composable
-private fun LibraryFeedTile(
+fun LibraryFeedTile(
     item: ShelfItem,
     width: androidx.compose.ui.unit.Dp,
     circular: Boolean,
