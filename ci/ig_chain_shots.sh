@@ -916,7 +916,11 @@ for n in root.iter("node"):
   if (n.get("content-desc") or "").strip() != "Search":
       continue
   v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
-  if len(v) == 4 and v[2] > v[0] and (v[1] + v[3]) // 2 < 260:
+  # The header's magnifier, not the Search tab: the tab bar's copy sits near
+  # y 2190 and the header's copy sits below the app band, wherever the inset puts
+  # it. A rule that demanded the old broken height found nothing once the header
+  # was fixed, which is what stopped frame 209 from being taken.
+  if len(v) == 4 and v[2] > v[0] and 200 < (v[1] + v[3]) // 2 < 520:
       print((v[0] + v[2]) // 2, (v[1] + v[3]) // 2)
       sys.exit(0)
 sys.exit(1)
@@ -1660,12 +1664,18 @@ PYTOP
   fi
 
   # ---- C: the alphabet strip, with a songs shelf and Z to A ------------
+  # The strip is the songs shelf's, so the shelf is chosen first: sorting an
+  # albums shelf and calling the result "the strip" is how 203 was written with
+  # no strip on the page. And the gate below tests the python's own status, not
+  # tee's, which is how a failing gate wrote a frame anyway.
+  tap_text "Songs" || log "  MISMATCH 203: no Songs chip to choose before sorting"
+  sleep 8
   if tap_text "A - Z"; then
     sleep 6
     if ! tap_text "Alphabetical (Z to A)"; then tap_text "Z - A" || true; fi
     sleep 8
     if dump_ui /tmp/ui_l73_sort.xml; then
-      if python3 - /tmp/ui_l73_sort.xml <<'PYSORT73' | tee -a "$OUT"
+      python3 - /tmp/ui_l73_sort.xml > /tmp/sort73.txt 2>&1 <<'PYSORT73'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 texts = [(n.get("text") or "").strip() for n in root.iter("node")]
@@ -1676,7 +1686,9 @@ print("  sort: strip letters: %s" % (letters or "none"))
 print("  sort: rows now: %s" % " | ".join(t for t in texts if len(t) > 3)[:200])
 sys.exit(0 if "Z - A" in texts and len(letters) >= 2 else 1)
 PYSORT73
-      then
+      SORT_RC=$?
+      cat /tmp/sort73.txt | tee -a "$OUT"
+      if [ "$SORT_RC" = "0" ]; then
         adb exec-out screencap -p > shots/203_library73_sort_strip_en.png
         log "  203_library73_sort_strip_en.png: Z to A with the alphabet strip on the page"
         record library73_sort_strip
@@ -1687,12 +1699,25 @@ PYSORT73
   fi
 
   # ---- D: the playing mark, in list then in grid ----------------------
+  # A Library row is an album, and an album page's rows are the numbered tracks,
+  # so the song is started from the album and the Library is returned to before
+  # the mark is looked for. Asking the Library dump for a track row is what left
+  # 204, 205 and 206 unwritten.
   if dump_ui /tmp/ui_l73_rows.xml; then
-    SONG=$(python3 ci/library_page.py /tmp/ui_l73_rows.xml --pick-song || true)
-    log "  playing: tapping the row '${SONG}'"
-    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_l73_rows.xml "$SONG"); then
+    ALBUM=$(python3 ci/library_page.py /tmp/ui_l73_rows.xml --pick-row || true)
+    log "  playing: opening the album '${ALBUM}'"
+    if [ -n "$ALBUM" ] && xy=$(text_xy /tmp/ui_l73_rows.xml "$ALBUM"); then
+      adb shell input tap $xy
+      sleep 13
+      dump_ui /tmp/ui_l73_album.xml || true
+    fi
+    SONG=$(python3 ci/library_page.py /tmp/ui_l73_album.xml --pick-song 2>/dev/null || true)
+    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_l73_album.xml "$SONG" 2>/dev/null); then
+      log "  playing: tapping the song '${SONG}'"
       adb shell input tap $xy
       sleep 15
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 9
       if dump_ui /tmp/ui_l73_playing.xml && grep -q 'content-desc="Now playing"' /tmp/ui_l73_playing.xml; then
         adb exec-out screencap -p > shots/204_library73_playing_list_en.png
         log "  204_library73_playing_list_en.png: the playing track marked on its row"
@@ -1723,6 +1748,8 @@ PYSORT73
           record library73_paused
         fi
       fi
+    else
+      log "  MISSING 204: no song row on the album page, so the playing mark is unphotographed"
     fi
   fi
 
@@ -1774,10 +1801,14 @@ PYFIELD73
   tap_desc "Library"
   sleep 12
   if dump_ui /tmp/ui_l73_empty.xml; then
-    adb exec-out screencap -p > shots/208_library73_no_music_en.png
-    log "  208_library73_no_music_en.png: the page with the phone's music gone"
     python3 ci/library_page.py /tmp/ui_l73_empty.xml | tee -a "$OUT"
-    record library73_no_music
+    if grep -qE 'text="[^"]*(Albums|Artists|Songs)"' /tmp/ui_l73_empty.xml; then
+      log "  MISMATCH 208: the page still lists the shelf chips and its rows, so the phone's music is not gone and no frame was written"
+    else
+      adb exec-out screencap -p > shots/208_library73_no_music_en.png
+      log "  208_library73_no_music_en.png: the page with the phone's music gone"
+      record library73_no_music
+    fi
   fi
 
   log ""
