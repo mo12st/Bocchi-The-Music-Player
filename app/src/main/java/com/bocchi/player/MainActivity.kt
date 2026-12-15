@@ -696,6 +696,13 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/**
+ * [BocchiApp]'s mood origin when no mood session is open, or when the one that
+ * is open never said which tab it came from. -1 rather than null so the value
+ * survives process death as a plain saved Int.
+ */
+private const val NO_MOOD_ORIGIN = -1
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BocchiApp(
@@ -741,6 +748,24 @@ private fun BocchiApp(
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+    }
+
+    // Which tab opened the mood page that is on screen, or [NO_MOOD_ORIGIN]. The
+    // page itself is Discover's, so a mood opened from Search's tile grid has to
+    // come back to Search, while one opened on Discover comes back to Discover.
+    // Both entry points set it deliberately, ending the session forgets it, and a
+    // close that finds nothing recorded lands on Discover, where the page lives.
+    var moodOriginTab by rememberSaveable { mutableIntStateOf(NO_MOOD_ORIGIN) }
+
+    // The one way to end a mood session. Closing the page also forgets which tab
+    // opened it, so an origin cannot outlive the session it belonged to.
+    val closeMood: () -> Boolean = {
+        if (viewModel.closeMoodGenre()) {
+            moodOriginTab = NO_MOOD_ORIGIN
+            true
+        } else {
+            false
+        }
     }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
@@ -2972,15 +2997,15 @@ private fun BocchiApp(
                 when (sourceType) {
                     PlaybackSourceType.BROWSE -> {
                         val id = sourceId ?: return@openSource
-                        viewModel.closeMoodGenre()
+                        closeMood()
                         viewModel.openDetail(id, sourceTitle)
                     }
                     PlaybackSourceType.HOME -> {
-                        viewModel.closeMoodGenre()
+                        closeMood()
                         selectedTab = TAB_HOME
                     }
                     PlaybackSourceType.SEARCH -> {
-                        viewModel.closeMoodGenre()
+                        closeMood()
                         selectedTab = TAB_SEARCH
                     }
                     PlaybackSourceType.HISTORY -> {
@@ -3034,8 +3059,18 @@ private fun BocchiApp(
     // so they can never disagree about what is on top.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
+    // Stacked pages first, then the mood, then the tab it came from. The origin
+    // is read before the close, because closing forgets it; nothing recorded - a
+    // session restored without one - returns to Discover.
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop()) {
+            val origin = moodOriginTab
+            if (!closeMood()) {
+                selectedTab = TAB_HOME
+            } else {
+                selectedTab = if (origin == NO_MOOD_ORIGIN) TAB_EXPLORE else origin
+            }
+        }
     }
 
     // A look that paints its own page gradient does it here, once, under
@@ -3801,7 +3836,7 @@ private fun BocchiApp(
                                 androidx.compose.material3.Surface(
                                     onClick = {
                                         navigator.clear()
-                                        viewModel.closeMoodGenre()
+                                        closeMood()
                                         selectedTab = TAB_SEARCH
                                         viewModel.onQueryChange("")
                                         searchFocusRequested = true
@@ -3839,7 +3874,12 @@ private fun BocchiApp(
                                     DiscoverPage(
                                         state = exploreState,
                                         listState = exploreListState,
-                                        onCategoryClick = viewModel::openMoodGenre,
+                                        // A mood page is drawn here, so a tap here
+                                        // comes back here.
+                                        onCategoryClick = { category ->
+                                            moodOriginTab = TAB_EXPLORE
+                                            viewModel.openMoodGenre(category)
+                                        },
                                         onRetry = viewModel::loadExplore,
                                         refreshing = MainViewModel.Feed.EXPLORE in refreshing,
                                         onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
@@ -3885,8 +3925,10 @@ private fun BocchiApp(
                                 // is drawn on the Discover tab: the tap takes the
                                 // tab with it, rather than setting a selection that
                                 // nothing on Search renders while the bar shows its
-                                // title and a back arrow.
+                                // title and a back arrow. The origin is recorded
+                                // first, so back from the mood returns here.
                                 onOpenMood = { category ->
+                                    moodOriginTab = TAB_SEARCH
                                     selectedTab = TAB_EXPLORE
                                     viewModel.openMoodGenre(category)
                                 },
@@ -4524,7 +4566,7 @@ private fun BocchiApp(
                                         // The same work the tab handler does, which is declared
                                         // further down this body; the avatar is the Profile tab.
                                         navigator.clear()
-                                        viewModel.closeMoodGenre()
+                                        closeMood()
                                         selectedTab = TAB_PROFILE
                                     } else navigator.push(AppRoute.Settings)
                                 },
@@ -4564,7 +4606,11 @@ private fun BocchiApp(
                 val searchOpensBrowsing = LocalSearchTiles.current
                 val onTabSelected: (Int) -> Unit = { index ->
                     navigator.clear()
-                    viewModel.closeMoodGenre()
+                    closeMood()
+                    // A tab the listener chose is the tab from now on: no mood
+                    // session outlives it, and the next one says where it came
+                    // from on its own.
+                    moodOriginTab = NO_MOOD_ORIGIN
                     selectedTab = index
 
                     // Every search tab tap resets the field, focuses it, and opens
