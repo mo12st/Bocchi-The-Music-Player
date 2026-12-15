@@ -1940,6 +1940,49 @@ PYPM
   exit 0
 fi
 
+
+# ---- SHOTS_ONLY=lookgate: the old app on CLASSIC, his on INSTAGRAM ----------
+# His spec says the app stays as it was unless he chooses the look. These frames
+# are the evidence for that: the same build on both looks, photographing the bar,
+# Home, Library and the Settings page, with the bar's own tabs counted from the
+# dump rather than described.
+
+if [ "${SHOTS_ONLY:-}" = "lookgate" ]; then
+  for LOOK in CLASSIC INSTAGRAM; do
+    prep_source "$LOOK" yes en local
+    dump_ui /tmp/ui_lg_home.xml || true
+    adb exec-out screencap -p > "shots/220_lookgate_home_${LOOK}.png"
+    log "  220_lookgate_home_${LOOK}.png: Home on ${LOOK}"
+    python3 - /tmp/ui_lg_home.xml <<'PYLG' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+tabs = []
+for n in root.iter("node"):
+    d = (n.get("content-desc") or "").strip()
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    if d and len(v) == 4 and v[1] > 2050 and (v[3] - v[1]) < 200:
+        tabs.append(d)
+print("  bar: %d tabs on screen: %s" % (len(tabs), tabs))
+PYLG
+    record "lookgate_home_${LOOK}"
+    tap_desc "Library" || true
+    sleep 10
+    dump_ui /tmp/ui_lg_lib.xml || true
+    adb exec-out screencap -p > "shots/221_lookgate_library_${LOOK}.png"
+    log "  221_lookgate_library_${LOOK}.png: Library on ${LOOK}"
+    record "lookgate_library_${LOOK}"
+    prep_screen "$LOOK" yes en settings
+    sleep 3
+    dump_ui /tmp/ui_lg_set.xml || true
+    adb exec-out screencap -p > "shots/222_lookgate_settings_${LOOK}.png"
+    log "  222_lookgate_settings_${LOOK}.png: the Settings page on ${LOOK}"
+    record "lookgate_settings_${LOOK}"
+  done
+  log ""
+  log "  SHOTS_ONLY=lookgate: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
