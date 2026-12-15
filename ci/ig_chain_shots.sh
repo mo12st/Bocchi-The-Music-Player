@@ -463,6 +463,158 @@ if [ "${SHOTS_ONLY:-}" = "home" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=final: the whole Home check on one build --------------------
+# Three questions, in the order they must be asked, on one device in one run:
+# a cold Local launch with tagged tracks and nothing played (the fallback row),
+# where a circle goes when it is tapped, and a populated Home whose circles and
+# post sit above Continue listening and the Replay pill with a mini player up.
+# Cold comes first on purpose: once a track has played, the cold state is gone.
+
+if [ "${SHOTS_ONLY:-}" = "final" ]; then
+  ARTISTS="Nova Lane,The Quiet Sea,Layla Rahman,Kite Runner,Bocchi Fixtures"
+
+  circles_shot() {  # $1 = file, $2 = caption
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_final.xml; then
+        if python3 ci/stories_above_post.py /tmp/ui_final.xml "$ARTISTS" >> "$OUT" 2>&1 \
+           && grep -qF "Local" /tmp/ui_final.xml; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): circles above the post, Local in force -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): no circle above the post, so no frame was written. $2"
+    return 1
+  }
+
+  post_shot() {  # $1 = file, $2 = caption: the post itself, for the frame's edge
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_final_post.xml; then
+        if grep -qF "Local" /tmp/ui_final_post.xml && grep -qF 'content-desc="Play"' /tmp/ui_final_post.xml; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): Local in force and the post's own play control on screen -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): no post on screen, so no frame was written. $2"
+    return 1
+  }
+
+  order_shot() {  # $1 = file, $2 = caption: the first screen's order, measured
+    local i
+    for i in 1 2 3; do
+      if dump_ui /tmp/ui_final_order.xml; then
+        if python3 ci/home_order.py /tmp/ui_final_order.xml "$ARTISTS" >> "$OUT" 2>&1; then
+          adb exec-out screencap -p > "$1"
+          log "  $(basename "$1"): circles and post above Continue listening and the Replay pill -- $2"
+          return 0
+        fi
+      fi
+      sleep 6
+    done
+    log "  MISMATCH $(basename "$1"): the first screen is not in his order, so no frame was written. $2"
+    return 1
+  }
+
+  # 1. A cold Local launch: tagged tracks on the device, nothing played, the
+  # Library never opened.
+  prep INSTAGRAM yes en
+  sleep 6
+  circles_shot shots/90_cold_local_dark_en.png "a cold Local Home in the Instagram look, dark"
+  record cold_local_dark
+
+  prep INSTAGRAM no en
+  sleep 6
+  circles_shot shots/91_cold_local_light_en.png "the same cold Home on a white page"
+  record cold_local_light
+
+  # 2. Cyberpunk keeps its own order, so its frame is for the frame's edge and
+  # the record's inset, not for the circles it does not draw.
+  prep CYBERPUNK yes en
+  sleep 6
+  post_shot shots/92_cyberpunk_post_dark_en.png "the post under his palette, for the disc's inset from the frame's edge"
+  record cyberpunk_post
+
+  # 3. One circle tapped: the page it opens must be that artist's collection.
+  prep INSTAGRAM yes en
+  sleep 6
+  tapped=no
+  if dump_ui /tmp/ui_final_tap.xml && xy=$(python3 ci/top_match.py /tmp/ui_final_tap.xml "Kite Runner"); then
+    adb shell input tap $xy
+    tapped=yes
+    sleep 10
+  else
+    log "  circles: could not find the Kite Runner circle to tap"
+  fi
+  if [ "$tapped" = "yes" ]; then
+    for i in 1 2 3 4; do
+      if dump_ui /tmp/ui_final_artist.xml && grep -qF "Kite Runner" /tmp/ui_final_artist.xml \
+         && grep -qF "Static Bloom" /tmp/ui_final_artist.xml \
+         && grep -qF "Afterglow" /tmp/ui_final_artist.xml; then
+        adb exec-out screencap -p > shots/93_circle_destination_en.png
+        log "  93_circle_destination_en.png: the circle opened Kite Runner's collection, with both of that artist's tracks on it"
+        record circle_destination
+        break
+      fi
+      sleep 5
+    done
+    if [ ! -s shots/93_circle_destination_en.png ]; then
+      log "  MISMATCH 93_circle_destination_en.png: the tap did not land on Kite Runner's collection, so no frame was written"
+      dump_ui shots/ui_final_artist_failed.xml || true
+    fi
+  fi
+
+  # 4. A populated Home: real plays first, then the first screen's order.
+  prep INSTAGRAM yes en
+  if dump_ui /tmp/ui_final_play.xml && xy=$(python3 ci/desc_xy.py /tmp/ui_final_play.xml "Play"); then
+    adb shell input tap $xy
+    sleep 12
+    if adb shell dumpsys media_session 2>/dev/null | grep -q "state=PLAYING\|state=3"; then
+      log "  populated: the feed post is playing"
+    else
+      log "  populated: NOTHING PLAYING from the feed post"
+    fi
+  else
+    log "  populated: could not find the feed post's play control"
+  fi
+  for i in 1 2; do
+    if dump_ui /tmp/ui_final_home.xml && grep -qF "Local" /tmp/ui_final_home.xml; then
+      break
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 3
+  done
+  for t in "Midnight Drive" "Cairo Nights" "Static Bloom"; do
+    if scroll_until "$t" 6 Home && tap_text "$t"; then
+      sleep 12
+      log "  populated: played $t"
+    else
+      log "  populated: could not reach or tap $t"
+    fi
+  done
+  sleep 4
+
+  prep INSTAGRAM yes en
+  sleep 6
+  order_shot shots/94_populated_order_dark_en.png "a populated Instagram Home: circles and post above Continue listening and the Replay pill, mini player up"
+  record populated_order_dark
+
+  prep INSTAGRAM no en
+  sleep 6
+  order_shot shots/95_populated_order_light_en.png "the same populated Home on a white page"
+  record populated_order_light
+
+  log ""
+  log "  SHOTS_ONLY=final: cold circles, the circle's destination and the populated order, stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=local: the first-run circles, and where one of them goes ----
 # Nothing is played in this run. The circles here come from the device's own
 # tagged artists, which is the source a first run falls back to, so this run
