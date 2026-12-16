@@ -196,6 +196,47 @@ sys.exit(0 if re.search('[\u0600-\u06FF]', text) else 1)
 PYEOF
 }
 
+# The app's own language picker. The device locale switch on this emulator takes
+# only on the first framework restart of a run and then stops, which failed four
+# runs in a row; the picker calls setApplicationLocales and needs no restart at
+# all, and it is the path his phone takes anyway. autoStoreLocales is declared in
+# the manifest, so the choice survives the force-stops that follow.
+set_app_arabic() {
+  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  wait_for_app || true
+  sleep 8
+  local i
+  for i in 1 2 3 4 5 6; do
+    if dump_ui /tmp/ui_langrow.xml && grep -qF "App language" /tmp/ui_langrow.xml; then
+      break
+    fi
+    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 3)) 250 >/dev/null 2>&1
+    sleep 3
+  done
+  tap_text "App language" || return 1
+  sleep 4
+  dump_ui /tmp/ui_langlist.xml || true
+  cp /tmp/ui_langlist.xml shots/lang_dialog.xml 2>/dev/null || true
+  tap_text "Arabic (Egyptian)" || return 1
+  sleep 14
+  if dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
+    log "  language: the app's own picker put Arabic on screen"
+    return 0
+  fi
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  wait_for_app || true
+  sleep 12
+  if dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
+    log "  language: Arabic after the relaunch"
+    return 0
+  fi
+  cp /tmp/ui_lang_after.xml shots/lang_after_failed.xml 2>/dev/null || true
+  adb exec-out screencap -p > shots/lang_after_failed.png 2>/dev/null || true
+  log "LANGUAGE FAILED: the app's own picker did not put Arabic on screen"
+  return 1
+}
+
 set_night() {  # $1 = yes or no
   adb shell "cmd uimode night $1" >/dev/null 2>&1 || true
 }
@@ -2118,6 +2159,15 @@ fi
 # device restarts its framework in a run.
 
 if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
+  set_night yes
+  if ! set_look CLASSIC SYSTEM; then
+    log "  COULD NOT WRITE THE PREFERENCES for CLASSIC"
+    exit 1
+  fi
+  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  wait_for_app || true
+  sleep 9
+  set_app_arabic || { log "  stopping: no Arabic, so no Arabic frames"; exit 1; }
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
   idx=250
   for spec in "1080x1920:420:short" "720x1600:320:small" "1080x2400:420:tall"; do
@@ -2130,7 +2180,10 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
     log "  profile $TAG: ${SIZE_P} at ${DENS}dpi, font 1.3, Arabic (frame ${idx})"
     adb shell am force-stop $P >/dev/null 2>&1 || true
     sleep 3
-    if prep_screen CLASSIC yes ar-EG settings; then
+    adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+    wait_for_app || true
+    sleep 9
+    if dump_ui "/tmp/ui_pf_${TAG}_lang.xml" && has_arabic "/tmp/ui_pf_${TAG}_lang.xml"; then
       sleep 5
       dump_ui "/tmp/ui_pf_${TAG}_settings.xml" || true
       cp "/tmp/ui_pf_${TAG}_settings.xml" "shots/${idx}_${TAG}_settings_ar.xml" 2>/dev/null || true
@@ -2153,7 +2206,12 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
       log "  MISSING ${idx}: Settings did not open on $SIZE_P in Arabic"
       idx=$((idx + 1)); idx=$((idx + 1))
     fi
-    if prep_screen CLASSIC yes ar-EG appearance; then
+    adb shell am force-stop $P >/dev/null 2>&1 || true
+    sleep 2
+    adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen appearance >/dev/null 2>&1
+    wait_for_app || true
+    sleep 9
+    if dump_ui "/tmp/ui_pf_${TAG}_applang.xml" && has_arabic "/tmp/ui_pf_${TAG}_applang.xml"; then
       sleep 5
       dump_ui "/tmp/ui_pf_${TAG}_app.xml" || true
       cp "/tmp/ui_pf_${TAG}_app.xml" "shots/${idx}_${TAG}_appearance_ar.xml" 2>/dev/null || true
