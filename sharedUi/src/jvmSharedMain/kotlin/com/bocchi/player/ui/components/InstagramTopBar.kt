@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -61,17 +62,25 @@ fun InstagramTopBar(
         // else: no mark beside it, no motion, no contrast correction. At this
         // size the stop is the one piece of his wordmark that still reads, and
         // it is what makes the name look like his app rather than plain text.
+        // The name is a mark, not a line of prose: it keeps its designed size when
+        // the reader turns the system font up. Scaling it with the font was what
+        // cut the top of the letters off against the band at font scale 1.3.
+        val density = LocalDensity.current
+        val markStyle = MaterialTheme.typography.headlineSmall.copy(
+            fontSize = with(density) { 24.dp.toSp() },
+            lineHeight = with(density) { 30.dp.toSp() },
+        )
         Row {
             Text(
                 text = wordmark,
-                style = MaterialTheme.typography.headlineSmall,
+                style = markStyle,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.alignByBaseline(),
             )
             Text(
                 text = ".",
-                style = MaterialTheme.typography.headlineSmall,
+                style = markStyle,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.alignByBaseline(),
