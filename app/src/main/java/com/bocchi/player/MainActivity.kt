@@ -1447,6 +1447,8 @@ private fun BocchiApp(
     // reads [scrolled] — which made the whole floating bar, both of its states
     // and every glass surface on them recompose once per frame for the length of
     // a fold. Keyed on the labels so a locale change still rebuilds it.
+    // Read before the labels, because the second one is worded by the look.
+    val fiveTabs = LocalFiveTabs.current
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
     val libraryLabel = stringResource(R.string.library)
@@ -1481,7 +1483,6 @@ private fun BocchiApp(
     // with: Home, Explore, Radio, Library. A position in the bar is therefore no
     // longer a tab index, and the places that translate between them go through
     // this list.
-    val fiveTabs = LocalFiveTabs.current
     val barOrder = remember(fiveTabs) {
         if (fiveTabs) {
             listOf(TAB_HOME, TAB_SEARCH, TAB_EXPLORE, TAB_LIBRARY, TAB_PROFILE)
