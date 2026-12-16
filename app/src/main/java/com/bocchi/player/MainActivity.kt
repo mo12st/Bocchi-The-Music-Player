@@ -1453,6 +1453,9 @@ private fun BocchiApp(
     val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
     val discoverLabel = stringResource(R.string.discover)
+    // The app's own word for the second destination. Discover is the look's word,
+    // and a listener who has not chosen the look keeps the tab he knows.
+    val exploreLabel = stringResource(R.string.explore)
     val profileLabel = stringResource(R.string.profile)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
@@ -1462,11 +1465,11 @@ private fun BocchiApp(
     // One entry per tab index, in index order: the pages read their own title
     // from here, so this list is not the bar's order.
     val tabTitles = remember(
-        homeLabel, discoverLabel, radioLabel, libraryLabel, searchLabel, profileLabel,
+        homeLabel, discoverLabel, exploreLabel, radioLabel, libraryLabel, searchLabel, profileLabel, fiveTabs,
     ) {
         listOf(
             BottomTab(homeLabel, BocchiIcons.TabHomeOutline, BocchiIcons.TabHomeFilled),     // TAB_HOME
-            BottomTab(discoverLabel, BocchiIcons.TabCompassOutline, BocchiIcons.TabCompassFilled), // TAB_EXPLORE
+            BottomTab(if (fiveTabs) discoverLabel else exploreLabel, BocchiIcons.TabCompassOutline, BocchiIcons.TabCompassFilled), // TAB_EXPLORE
             BottomTab(radioLabel, BocchiIcons.TabRadio),                            // TAB_RADIO, a page off Discover now
             BottomTab(libraryLabel, BocchiIcons.TabLibraryOutline, BocchiIcons.TabLibraryFilled), // TAB_LIBRARY
             BottomTab(searchLabel, BocchiIcons.TabSearch),                          // TAB_SEARCH
