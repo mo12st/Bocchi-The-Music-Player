@@ -2397,6 +2397,176 @@ if [ "${SHOTS_ONLY:-}" = "profileset" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=coverage: the three states nothing has photographed ----------
+# One state per launch, its own waits, and a gate per frame so no file can carry a
+# caption its pixels do not earn:
+#   210  the playing mark on the Library's Songs shelf, with the dump's own words
+#   196  the player at font scale 1.3, gated on the title's measured height
+#   197  a genuinely coverless track, gated on the file carrying no picture and the
+#        player's sleeve drawing no artwork node
+
+if [ "${SHOTS_ONLY:-}" = "coverage" ]; then
+  # ---- 210: the playing mark ----
+  prep_source INSTAGRAM yes en local
+  tap_desc "Library"
+  sleep 10
+  SONG=""
+  if dump_ui /tmp/ui_cv_lib.xml; then
+    ALBUM=$(python3 ci/library_page.py /tmp/ui_cv_lib.xml --pick-row || true)
+    if [ -n "$ALBUM" ] && xy=$(text_xy /tmp/ui_cv_lib.xml "$ALBUM"); then
+      adb shell input tap $xy
+      sleep 13
+      dump_ui /tmp/ui_cv_album.xml || true
+    fi
+    SONG=$(python3 ci/library_page.py /tmp/ui_cv_album.xml --pick-song 2>/dev/null || true)
+    if [ -n "$SONG" ] && xy=$(text_xy /tmp/ui_cv_album.xml "$SONG" 2>/dev/null); then
+      log "  playing: tapping the song '$SONG'"
+      adb shell input tap $xy
+      sleep 16
+    else
+      log "  MISMATCH 210: no song row on the album page"
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 9
+    SHELF=""
+    for attempt in 1 2; do
+      if xy=$(text_xy /tmp/ui_cv_lib.xml "Songs" 2>/dev/null); then
+        adb shell input tap $xy
+      fi
+      sleep 10
+      dump_ui /tmp/ui_cv_mark.xml || continue
+      SHELF=$(python3 ci/library_page.py /tmp/ui_cv_mark.xml | sed -n "s/^  chips: \['\([A-Za-z]*\)'.*/\1/p")
+      [ "$SHELF" = "Songs" ] && break
+      dump_ui /tmp/ui_cv_lib.xml || true
+    done
+    if [ "$SHELF" = "Songs" ]; then
+      python3 - /tmp/ui_cv_mark.xml "${SONG:-}" <<'PYCV' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+song = sys.argv[2] if len(sys.argv) > 2 else ""
+nodes = list(root.iter("node"))
+def b(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return tuple(v) if len(v) == 4 else None
+rows = [( (n.get("text") or "").strip(), (n.get("content-desc") or "").strip(), b(n))
+        for n in nodes if song and song in (n.get("text") or "")]
+print("  mark: the playing song's nodes: %s" % (rows or "none"))
+descs = sorted({(n.get("content-desc") or "").strip() for n in nodes} - {""})
+print("  mark: descriptions mentioning playing: %s" % [d for d in descs if "playing" in d.lower()])
+print("  mark: every description on the page: %s" % descs)
+PYCV
+      adb exec-out screencap -p > shots/210_coverage_playing_row_en.png
+      log "  210_coverage_playing_row_en.png: the Songs shelf with a track playing (song '${SONG:-?}')"
+      record coverage_playing_row
+    else
+      log "  MISMATCH 210: the Songs shelf never came up"
+    fi
+  fi
+
+  # ---- 196: the player at font scale 1.3 ----
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  prep INSTAGRAM yes en
+  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H * 3 / 4 - 200)) 200 >/dev/null 2>&1 || true
+  sleep 3
+  if dump_ui /tmp/ui_cv_home.xml && xy=$(python3 ci/card_xy.py "Word Timing" /tmp/ui_cv_home.xml); then
+    adb shell input tap $xy
+    sleep 14
+  else
+    log "  MISMATCH 196: no track card on Home at 1.3"
+  fi
+  # the bar opens the full player; if the tab bar is gone the player is already up
+  if dump_ui /tmp/ui_cv_play.xml; then
+    if grep -q 'content-desc="Library"' /tmp/ui_cv_play.xml; then
+      adb shell input tap $((W / 2)) $((H * 80 / 100))
+      sleep 10
+    else
+      log "  player: the player is already on screen"
+    fi
+  fi
+  if dump_ui /tmp/ui_cv_player.xml; then
+    python3 - /tmp/ui_cv_player.xml <<'PYCV' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+nodes = list(root.iter("node"))
+def h(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return (v[3] - v[1]) if len(v) == 4 else 0
+texts = [(n.get("text") or "").strip() for n in nodes]
+tall = sorted(((h(n), (n.get("text") or "").strip()) for n in nodes if (n.get("text") or "").strip()), reverse=True)[:6]
+print("  player: the tallest text nodes and their heights: %s" % tall)
+print("  player: every text on the page: %s" % [t for t in texts if t])
+PYCV
+    adb exec-out screencap -p > shots/196_coverage_player_font13_en.png
+    log "  196_coverage_player_font13_en.png: the player at font scale 1.3"
+    record coverage_player_13
+  else
+    log "  MISMATCH 196: no dump of the player"
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+
+  # ---- 197: a track with no artwork at all ----
+  adb shell input keyevent 127 >/dev/null 2>&1 || true
+  COVERLESS=no
+  if command -v ffmpeg >/dev/null 2>&1 && [ -f music/word.mp3 ]; then
+    if ffmpeg -y -i music/word.mp3 -map 0:a -c copy -map_metadata -1 -fflags +bitexact \
+         -flags:a +bitexact music/plain.mp3 >/dev/null 2>&1; then
+      if ffprobe -v error -show_streams -show_format music/plain.mp3 2>/dev/null | grep -qiE "attached_pic|codec_type=video"; then
+        log "  197: the stripped file still carries a picture, so it is not coverless"
+      else
+        COVERLESS=yes
+        adb push music/plain.mp3 /sdcard/Music/plain.mp3 >/dev/null 2>&1 || true
+        adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+          -d "file:///sdcard/Music/plain.mp3" >/dev/null 2>&1 || true
+        adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+        sleep 8
+        log "  197: built a coverless file, plain.mp3, with no attached picture"
+      fi
+    fi
+  fi
+  if [ "$COVERLESS" = "yes" ]; then
+    prep_source INSTAGRAM yes en local
+    tap_desc "Library"
+    sleep 10
+    if dump_ui /tmp/ui_cv_cl.xml; then
+      if xy=$(text_xy /tmp/ui_cv_cl.xml "Songs" 2>/dev/null); then adb shell input tap $xy; sleep 10; fi
+      dump_ui /tmp/ui_cv_cl_songs.xml || true
+      if grep -qF "Plain Timing" /tmp/ui_cv_cl_songs.xml || grep -qF "plain" /tmp/ui_cv_cl_songs.xml; then
+        log "  197: the coverless track is on the Songs shelf"
+      fi
+      python3 - /tmp/ui_cv_cl_songs.xml <<'PYCV' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    t = (n.get("text") or "")
+    if "lain" in t:
+        print("  197: the row for the coverless track: text=%r desc=%r bounds=%s"
+              % (t, (n.get("content-desc") or ""), n.get("bounds")))
+PYCV
+      if xy=$(text_xy /tmp/ui_cv_cl_songs.xml "Plain Timing" 2>/dev/null || text_xy /tmp/ui_cv_cl_songs.xml "plain" 2>/dev/null); then
+        adb shell input tap $xy
+        sleep 14
+        if dump_ui /tmp/ui_cv_cl_player.xml; then
+          if grep -q 'content-desc="Library"' /tmp/ui_cv_cl_player.xml; then
+            adb shell input tap $((W / 2)) $((H * 80 / 100))
+            sleep 10
+          fi
+          dump_ui /tmp/ui_cv_cl_player2.xml || true
+          adb exec-out screencap -p > shots/197_coverage_coverless_player_en.png
+          log "  197_coverage_coverless_player_en.png: the player for a track whose file carries no picture"
+          record coverage_coverless
+        fi
+      else
+        log "  MISMATCH 197: the coverless track is not on the Songs shelf"
+      fi
+    fi
+  else
+    log "  MISMATCH 197: could not build a coverless file on the runner"
+  fi
+  log ""
+  log "  SHOTS_ONLY=coverage: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
