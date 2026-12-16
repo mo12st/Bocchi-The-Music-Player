@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -3498,7 +3499,10 @@ internal fun SettingsRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
+                    // Two lines, not one: at font scale 1.3 on a 360dp screen
+                    // "بوتشي لـ Wear OS" did not fit and read "بوتشي لـ We…".
+                    // A title that fits on one line still draws on one line.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (badge != null) {
@@ -4148,7 +4152,13 @@ private fun ThemeTileGrid(selected: AppTheme) {
     ) {
         SHIPPED_THEMES.chunked(TILE_COLUMNS).forEach { rowThemes ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                // The tallest tile in the row sets the height, and every tile in
+                // it fills that height: at font scale 1.3 a two-line label needs
+                // more than the 68.dp the tile was fixed at, and a fixed height
+                // cut it to "ليكويد جلا…".
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
             ) {
                 rowThemes.forEach { theme ->
@@ -4156,7 +4166,9 @@ private fun ThemeTileGrid(selected: AppTheme) {
                         theme = theme,
                         selected = theme == selected,
                         onClick = { AppSettings.setAppTheme(theme) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                     )
                 }
                 // His grid stays four across where the last row is short, so the
@@ -4208,7 +4220,7 @@ private fun ThemeTile(
     }
     Column(
         modifier = modifier
-            .height(TILE_HEIGHT)
+            .heightIn(min = TILE_HEIGHT)
             .clip(TILE_SHAPE)
             .then(fill)
             .border(
