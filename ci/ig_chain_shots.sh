@@ -465,7 +465,14 @@ sleep 10
 # the check plays a track first: an empty library would photograph the absence
 # of the feature and read as the feature being absent. A run that is about the
 # first-run row has to start with nothing played, so it skips this.
-if [ "${SHOTS_ONLY:-}" != "local" ]; then
+# The warm-up switches the locale to en, which costs the one framework restart
+# this device takes: a later switch to Arabic then does not land, which killed
+# both small-screen runs. Modes whose first frame is Arabic skip the warm-up.
+case "${SHOTS_ONLY:-}" in
+local|smallphone|setstress) WARM_UP=no ;;
+  *) WARM_UP=yes ;;
+esac
+if [ "$WARM_UP" = "yes" ]; then
 prep INSTAGRAM yes en
 if dump_ui /tmp/ui_warm.xml && xy=$(python3 ci/card_xy.py "Word Timing" /tmp/ui_warm.xml); then
   adb shell input tap $xy
@@ -481,7 +488,7 @@ fi
 adb shell input keyevent 127 >/dev/null 2>&1
 sleep 2
 else
-  log "  warm-up: skipped, this run photographs a Home that has played nothing"
+  log "  warm-up: skipped for this mode, so the first locale switch is the one that counts"
 fi
 
 # ---- SHOTS_ONLY=home: three frames, then stop ------------------------------
