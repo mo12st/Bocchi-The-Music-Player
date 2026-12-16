@@ -1324,8 +1324,8 @@
     <string name="song_info_error">Some information could not be loaded.</string>
     <string name="song_info_retry">Retry</string>
     <!-- Settings: Bocchi for Wear OS -->
-    <string name="wear_os_section">Bocchi for Wear OS</string>
-    <string name="wear_os_page_title">Wear OS</string>
+    <string name="wear_os_section">Bocchi for Wear&#160;OS</string>
+    <string name="wear_os_page_title">Wear&#160;OS</string>
     <string name="wear_os_your_watches">Your watches</string>
     <string name="wear_os_value_none">No watch</string>
     <string name="wear_os_value_not_installed">Not installed</string>
@@ -1640,7 +1640,7 @@
     <string name="color_theme_amoled_note">True black applies in dark mode. Light mode keeps the light colors.</string>
     <string name="settings_audio">Audio and effects</string>
     <string name="settings_sound">Output and sound</string>
-    <string name="settings_services">Spotify and YouTube</string>
+    <string name="settings_services">Spotify and&#160;YouTube</string>
     <string name="settings_languages">Languages and translation</string>
     <string name="lyrics_and_translation">Lyrics and translation</string>
     <string name="settings_about">About</string>

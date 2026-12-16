@@ -2254,7 +2254,9 @@ fun SettingsScreen(
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
         Text(
-            text = "Bocchi $version",
+            // A non-breaking space: the colophon is one name, not "Bocchi" and
+            // a version that can land on the next line at a large font scale.
+            text = "Bocchi\u00A0$version",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

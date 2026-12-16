@@ -1336,8 +1336,8 @@
     <string name="song_info_unavailable">مش متاح</string>
     <string name="song_info_error">في معلومات ماقدرتش أحمّلها.</string>
     <string name="song_info_retry">حاول تاني</string>
-    <string name="wear_os_section">بوتشي لـ Wear OS</string>
-    <string name="wear_os_page_title">Wear OS</string>
+    <string name="wear_os_section">بوتشي لـ Wear&#160;OS</string>
+    <string name="wear_os_page_title">Wear&#160;OS</string>
     <string name="wear_os_your_watches">ساعاتك</string>
     <string name="wear_os_value_none">مفيش ساعة</string>
     <string name="wear_os_value_not_installed">مش منزّل</string>
@@ -1667,7 +1667,7 @@
     <string name="color_theme_amoled_note">الأسود الكامل بيشتغل في الوضع الداكن بس. الوضع الفاتح بيفضل بألوانه.</string>
     <string name="settings_audio">الصوت والمؤثرات</string>
     <string name="settings_sound">المخرج والصوت</string>
-    <string name="settings_services">Spotify و YouTube</string>
+    <string name="settings_services">Spotify و&#160;YouTube</string>
     <string name="settings_languages">اللغات والترجمة</string>
     <string name="lyrics_and_translation">الكلمات والترجمة</string>
     <string name="settings_about">عن التطبيق</string>
