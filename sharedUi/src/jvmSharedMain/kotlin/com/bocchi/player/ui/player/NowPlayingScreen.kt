@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -1958,8 +1959,10 @@ fun NowPlayingScreen(
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
             Spacer(Modifier.height(10.dp))
+            // A minimum, not a height: at font scale 1.3 the caption needs more
+            // than 20dp and a fixed box cut the tops off its letters.
             Box(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 OutputCaption(
@@ -4325,7 +4328,7 @@ fun NowPlayingScreen(
                                         constraints.constrainHeight(placeable.height),
                                     ) { placeable.placeRelative(start, 0) }
                                 }
-                                .height(HEADER_HEIGHT)
+                                .heightIn(min = HEADER_HEIGHT)
                                 // Where the dismiss band ends — see its top on the
                                 // artwork above. Taken from the row rather than added up
                                 // from the sleeve so the gap between the two is inside
