@@ -2111,6 +2111,69 @@ if [ "${SHOTS_ONLY:-}" = "smallphone" ]; then
   exit 0
 fi
 
+# ---- SHOTS_ONLY=profiles: Settings and Appearance at 1.3 in Arabic, three screens
+# A short screen, a small phone and the tall one, each at font scale 1.3 with the
+# device in Arabic: the three ways a fixed-height row runs out of room. Arabic is
+# set once at the start, because the locale switch takes only the first time this
+# device restarts its framework in a run.
+
+if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  idx=250
+  for spec in "1080x1920:420:short" "720x1600:320:small" "1080x2400:420:tall"; do
+    SIZE_P=${spec%%:*}; rest=${spec#*:}; DENS=${rest%%:*}; TAG=${rest#*:}
+    adb shell wm size "$SIZE_P" >/dev/null 2>&1 || true
+    adb shell wm density "$DENS" >/dev/null 2>&1 || true
+    sleep 3
+    SIZE=$(adb shell wm size | tr -d '\r' | sed 's/.*: //')
+    W=${SIZE%x*}; H=${SIZE#*x}
+    log "  profile $TAG: ${SIZE_P} at ${DENS}dpi, font 1.3, Arabic (frame ${idx})"
+    adb shell am force-stop $P >/dev/null 2>&1 || true
+    sleep 3
+    if prep_screen CLASSIC yes ar-EG settings; then
+      sleep 5
+      dump_ui "/tmp/ui_pf_${TAG}_settings.xml" || true
+      cp "/tmp/ui_pf_${TAG}_settings.xml" "shots/${idx}_${TAG}_settings_ar.xml" 2>/dev/null || true
+      adb exec-out screencap -p > "shots/${idx}_${TAG}_settings_ar.png"
+      log "  ${idx}_${TAG}_settings_ar.png: Settings on $SIZE_P at ${DENS}dpi, font 1.3, Arabic"
+      record "profile_${TAG}_settings"
+      idx=$((idx + 1))
+      for i in 1 2 3 4 5 6 7; do
+        adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 4)) 200 >/dev/null 2>&1
+        sleep 1
+      done
+      sleep 2
+      dump_ui "/tmp/ui_pf_${TAG}_end.xml" || true
+      cp "/tmp/ui_pf_${TAG}_end.xml" "shots/${idx}_${TAG}_settings_end_ar.xml" 2>/dev/null || true
+      adb exec-out screencap -p > "shots/${idx}_${TAG}_settings_end_ar.png"
+      log "  ${idx}_${TAG}_settings_end_ar.png: the end of that list on $SIZE_P"
+      record "profile_${TAG}_settings_end"
+      idx=$((idx + 1))
+    else
+      log "  MISSING ${idx}: Settings did not open on $SIZE_P in Arabic"
+      idx=$((idx + 1)); idx=$((idx + 1))
+    fi
+    if prep_screen CLASSIC yes ar-EG appearance; then
+      sleep 5
+      dump_ui "/tmp/ui_pf_${TAG}_app.xml" || true
+      cp "/tmp/ui_pf_${TAG}_app.xml" "shots/${idx}_${TAG}_appearance_ar.xml" 2>/dev/null || true
+      adb exec-out screencap -p > "shots/${idx}_${TAG}_appearance_ar.png"
+      log "  ${idx}_${TAG}_appearance_ar.png: the Appearance page on $SIZE_P"
+      record "profile_${TAG}_appearance"
+      idx=$((idx + 1))
+    else
+      log "  MISSING ${idx}: Appearance did not open on $SIZE_P"
+      idx=$((idx + 1))
+    fi
+  done
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  log ""
+  log "  SHOTS_ONLY=profiles: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
