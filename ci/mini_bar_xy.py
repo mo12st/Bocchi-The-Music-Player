@@ -30,24 +30,29 @@ for n in root.iter("node"):
         nodes.append(((n.get("text") or "").strip(),
                       (n.get("content-desc") or "").strip(), tuple(b)))
 
-if song:
-    for t, d, b in nodes:
-        if t == song and b[1] > height * 0.70:
-            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
-            sys.exit(0)
-
 tab_top = None
 for t, d, b in nodes:
     if d in TABS and b[1] > height * 0.75:
         tab_top = b[1] if tab_top is None else min(tab_top, b[1])
 if tab_top is None:
-    print("# no tab bar and no bar title on the page", file=sys.stderr)
+    print("# no tab bar on the page", file=sys.stderr)
     sys.exit(1)
 
-band = [b for t, d, b in nodes
-        if b[3] <= tab_top and b[3] > tab_top - 220 and (b[2] - b[0]) > width // 3]
-if band:
-    b = min(band, key=lambda v: v[1])
+# Only the band above the tab bar can hold the mini bar. The title is matched
+# inside that band alone: on the short and small profiles the same title is on
+# the Library page higher up, and tapping that row just selects it again.
+lo, hi = tab_top - 280, tab_top + 10
+band = [b for t, d, b in nodes if b[1] >= lo and b[3] <= hi]
+
+if song:
+    for t, d, b in nodes:
+        if t == song and b[1] >= lo and b[3] <= hi:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            sys.exit(0)
+
+wide = [b for b in band if (b[2] - b[0]) > width // 2]
+if wide:
+    b = min(wide, key=lambda v: v[1])
     print(width // 2, (b[1] + b[3]) // 2)
     sys.exit(0)
 
