@@ -1985,23 +1985,11 @@ fi
 
 
 # ---- SHOTS_ONLY=setstress: the Settings page where it is most likely to break --
-# Large text, Arabic, and a section page opened from the list: the three states in
-# which a row that assumes its own height stacks on the one under it.
+# Arabic first, because the locale switch only takes early in a run; then large
+# text, then the end of the list - where the last row has to clear the floating
+# bar - and a section page opened from it.
 
 if [ "${SHOTS_ONLY:-}" = "setstress" ]; then
-  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
-  adb shell am force-stop $P >/dev/null 2>&1 || true
-  if prep_screen CLASSIC yes en settings; then
-    sleep 4
-    dump_ui /tmp/ui_ss_large.xml || true
-    adb exec-out screencap -p > shots/230_setstress_large_text_en.png
-    log "  230_setstress_large_text_en.png: Settings at font scale 1.3"
-    record setstress_large
-  else
-    log "  MISSING 230: Settings did not open at font scale 1.3"
-  fi
-  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
-  adb shell am force-stop $P >/dev/null 2>&1 || true
   if prep_screen CLASSIC yes ar-EG settings; then
     sleep 4
     dump_ui /tmp/ui_ss_ar.xml || true
@@ -2011,6 +1999,50 @@ if [ "${SHOTS_ONLY:-}" = "setstress" ]; then
   else
     log "  MISSING 231: Settings did not open in Arabic"
   fi
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  if prep_screen CLASSIC yes en settings; then
+    sleep 4
+    dump_ui /tmp/ui_ss_large.xml || true
+    adb exec-out screencap -p > shots/230_setstress_large_text_en.png
+    log "  230_setstress_large_text_en.png: Settings at font scale 1.3"
+    record setstress_large
+    for i in 1 2 3 4 5 6; do
+      adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 200 >/dev/null 2>&1
+      sleep 1
+    done
+    sleep 2
+    dump_ui /tmp/ui_ss_end.xml || true
+    adb exec-out screencap -p > shots/233_setstress_bottom_en.png
+    log "  233_setstress_bottom_en.png: the end of the Settings list at font scale 1.3"
+    record setstress_bottom
+    python3 - /tmp/ui_ss_end.xml <<'PYEND' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+bar_top = None
+rows = []
+for n in root.iter("node"):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    if len(v) != 4:
+        continue
+    d = (n.get("content-desc") or "").strip()
+    t = (n.get("text") or "").strip()
+    if d in ("Home", "Discover", "Radio", "Library") and v[1] > 1900:
+        bar_top = v[1] if bar_top is None else min(bar_top, v[1])
+    if t:
+        rows.append((t, v))
+print("  bottom: the bar's own top edge is at %s" % bar_top)
+last = max(rows, key=lambda r: r[1][3]) if rows else None
+if last and bar_top is not None:
+    print("  bottom: the lowest text is %r ending at y %d, %d px %s the bar"
+          % (last[0][:30], last[1][3], abs(bar_top - last[1][3]),
+             "above" if last[1][3] <= bar_top else "BELOW"))
+PYEND
+  else
+    log "  MISSING 230: Settings did not open at font scale 1.3"
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
   if prep_screen CLASSIC yes en appearance; then
     sleep 4
     dump_ui /tmp/ui_ss_app.xml || true
