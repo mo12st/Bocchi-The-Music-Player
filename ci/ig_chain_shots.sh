@@ -268,6 +268,13 @@ set_night() {  # $1 = yes or no
   adb shell "cmd uimode night $1" >/dev/null 2>&1 || true
 }
 
+# True when the tab bar is on screen, in either language: its five destinations
+# carry their labels as descriptions, and the Arabic ones are not the English
+# words, which is how a Home dump passed for a player in the first run.
+tab_bar_present() {  # $1 = a dump
+  grep -qE 'content-desc="(Home|Search|Discover|Library|Profile|الرئيسية|بحث|اكتشف|المكتبة|الملف الشخصي)"' "$1"
+}
+
 # One launch with a known look, mode and language.
 prep() {  # $1 look, $2 night yes/no, $3 locale
   set_locale "$3" || exit 1
@@ -2594,17 +2601,27 @@ if [ "${SHOTS_ONLY:-}" = "playerfit" ]; then
     adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
     wait_for_app || true
     sleep 9
-    local i
-    for i in 1 2 3; do
-      dump_ui /tmp/ui_pf_home.xml || return 1
-      if xy=$(python3 ci/card_xy.py "Arabic Line" /tmp/ui_pf_home.xml 2>/dev/null); then
-        adb shell input tap $xy; sleep 14; break
+    # Library -> an album -> its first song: the route the coverage run proved,
+    # and it does not depend on a Home card being on screen at 1.3.
+    tap_desc "Library" || true
+    sleep 10
+    if dump_ui /tmp/ui_pf_lib.xml; then
+      local alb
+      alb=$(python3 ci/library_page.py /tmp/ui_pf_lib.xml --pick-row || true)
+      if [ -n "$alb" ] && xy=$(text_xy /tmp/ui_pf_lib.xml "$alb" 2>/dev/null); then
+        adb shell input tap $xy
+        sleep 13
+        dump_ui /tmp/ui_pf_album.xml || true
+        local sng
+        sng=$(python3 ci/library_page.py /tmp/ui_pf_album.xml --pick-song 2>/dev/null || true)
+        if [ -n "$sng" ] && xy=$(text_xy /tmp/ui_pf_album.xml "$sng" 2>/dev/null); then
+          adb shell input tap $xy
+          sleep 16
+        fi
       fi
-      adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 >/dev/null 2>&1
-      sleep 3
-    done
+    fi
     dump_ui /tmp/ui_pf_after_play.xml || return 1
-    if ! grep -q 'content-desc="Library"' /tmp/ui_pf_after_play.xml; then
+    if ! tab_bar_present /tmp/ui_pf_after_play.xml; then
       return 0   # the player is already up
     fi
     adb shell input tap $((W / 2)) $((H * 80 / 100))
@@ -2624,7 +2641,7 @@ if [ "${SHOTS_ONLY:-}" = "playerfit" ]; then
   adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
   sleep 8
   if play_with_lyrics; then
-    if grep -q 'content-desc="Library"' /tmp/ui_pf_player.xml; then
+    if tab_bar_present /tmp/ui_pf_player.xml; then
       log "  MISMATCH player13: the bar is still on screen, so this is not the player"
     else
       python3 - /tmp/ui_pf_player.xml <<'PYFIT' | tee -a "$OUT"
@@ -2650,7 +2667,7 @@ PYFIT
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
   sleep 5
   if play_with_lyrics; then
-    if grep -q 'content-desc="Library"' /tmp/ui_pf_player.xml; then
+    if tab_bar_present /tmp/ui_pf_player.xml; then
       log "  MISMATCH player10: the bar is still on screen"
     else
       python3 - /tmp/ui_pf_player.xml <<'PYFIT' | tee -a "$OUT"
@@ -2712,7 +2729,7 @@ PYFIT
         adb shell input tap $xy
         sleep 14
         dump_ui /tmp/ui_pf_cl_play.xml || true
-        if grep -q 'content-desc="Library"' /tmp/ui_pf_cl_play.xml 2>/dev/null; then
+        if tab_bar_present /tmp/ui_pf_cl_play.xml 2>/dev/null; then
           adb shell input tap $((W / 2)) $((H * 80 / 100))
           sleep 10
           dump_ui /tmp/ui_pf_cl_player.xml || true
