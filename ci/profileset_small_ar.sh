@@ -3,7 +3,7 @@
 set -u
 SHOTS_ONLY=profileset
 PROFILE=small
-LANG=ar
+APPLANG=ar
 LOOK=INSTAGRAM
 export SHOTS_ONLY PROFILE APPLANG LOOK
 exec bash ci/ig_chain_shots.sh "$@"
