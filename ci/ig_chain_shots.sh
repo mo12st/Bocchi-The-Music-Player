@@ -201,7 +201,7 @@ PYEOF
 # runs in a row; the picker calls setApplicationLocales and needs no restart at
 # all, and it is the path his phone takes anyway. autoStoreLocales is declared in
 # the manifest, so the choice survives the force-stops that follow.
-set_app_arabic() {
+set_app_language() {  # $1 = ar or en
   # The Settings page is a list of categories, so the language row is one page
   # down: Languages and translation, then App language, then the picker.
   adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
@@ -232,21 +232,25 @@ set_app_arabic() {
     return 1
   fi
   cp /tmp/ui_langlist.xml shots/lang_dialog.xml 2>/dev/null || true
-  if ! tap_text "Arabic (Egyptian)"; then
-    log "  language: the picker shows no 'Arabic (Egyptian)' row"
+  if ! tap_text "$2"; then
+    log "  language: the picker shows no '$2' row"
     adb exec-out screencap -p > shots/lang_dialog.png 2>/dev/null || true
     return 1
   fi
   sleep 14
-  if dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
+  if [ "$1" = "ar" ] && dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
     log "  language: the app's own picker put Arabic on screen"
+    return 0
+  fi
+  if [ "$1" = "en" ] && dump_ui /tmp/ui_lang_after.xml && ! has_arabic /tmp/ui_lang_after.xml; then
+    log "  language: the app's own picker put English on screen"
     return 0
   fi
   adb shell am force-stop $P >/dev/null 2>&1 || true
   adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
   wait_for_app || true
   sleep 12
-  if dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
+  if [ "$1" = "ar" ] && dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
     log "  language: Arabic after the relaunch"
     return 0
   fi
@@ -2205,7 +2209,7 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
   timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
   wait_for_app || true
   sleep 9
-  set_app_arabic || { log "  stopping: no Arabic, so no Arabic frames"; exit 1; }
+  set_app_language ar "Arabic (Egyptian)" || { log "  stopping: no Arabic, so no Arabic frames"; exit 1; }
   timeout 60 adb shell wm size "$SIZE_P" >/dev/null 2>&1 || log "  wm size did not take"
   timeout 60 adb shell wm density "$DENS" >/dev/null 2>&1 || log "  wm density did not take"
   timeout 60 adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || log "  font scale did not take"
@@ -2246,6 +2250,142 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
   timeout 60 adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
   log ""
   log "  SHOTS_ONLY=profiles PROFILE=$TAG: stopping here"
+  exit 0
+fi
+
+# ---- SHOTS_ONLY=profileset: the Profile page and the way into Settings --------
+# One screen profile and one language per run (PROFILE=short|small|tall,
+# LANG=ar|en), the look he actually runs (LOOK, default INSTAGRAM), font scale
+# 1.3, in dark and then light. Per mode: the Profile page, the Settings page
+# reached by the top bar's account button from Profile (the entry point, not a
+# deep link), the end of that Settings list, and the Appearance page. It also
+# taps each Profile row in dark mode and records whether the screen changed, so
+# a control that does nothing shows up as a row that did nothing.
+
+if [ "${SHOTS_ONLY:-}" = "profileset" ]; then
+  case "${PROFILE:-short}" in
+    short) SPEC="1080x1920 420 short" ;;
+    small) SPEC="720x1600 320 small" ;;
+    tall)  SPEC="1080x2400 420 tall" ;;
+    *) log "  unknown PROFILE '${PROFILE:-}'"; exit 1 ;;
+  esac
+  set -- $SPEC
+  SIZE_P=$1; DENS=$2; TAG=$3
+  W=${SIZE_P%x*}; H=${SIZE_P#*x}
+  LANGX=${APPLANG:-ar}
+  LOOKX=${LOOK:-INSTAGRAM}
+  if [ "$LANGX" = "ar" ]; then
+    PROFILE_DESC="الملف الشخصي"; ACCOUNT_DESC="بدّل الحساب"
+    SETTINGS_MARK="دوّر في الإعدادات"
+    ROW1="بدّل الحساب"; ROW2="الريكاب"; ROW3="السجل"; ROW4="الحساب والـ scrobbling"
+    PICKER_ROW="Arabic (Egyptian)"
+  else
+    PROFILE_DESC="Profile"; ACCOUNT_DESC="Switch account"
+    SETTINGS_MARK="Search settings"
+    ROW1="Switch account"; ROW2="Replay"; ROW3="History"; ROW4="Account & scrobbling"
+    PICKER_ROW="English"
+  fi
+  log "  profile $TAG, language $LANGX, look $LOOKX: ${SIZE_P} at ${DENS}dpi, font 1.3"
+  set_night yes
+  if ! set_look "$LOOKX" SYSTEM; then
+    log "  COULD NOT WRITE THE PREFERENCES for $LOOKX"
+    exit 1
+  fi
+  timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 9
+  set_app_language "$LANGX" "$PICKER_ROW" || { log "  stopping: the language did not take"; exit 1; }
+  timeout 60 adb shell wm size "$SIZE_P" >/dev/null 2>&1 || log "  wm size did not take"
+  timeout 60 adb shell wm density "$DENS" >/dev/null 2>&1 || log "  wm density did not take"
+  timeout 60 adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || log "  font scale did not take"
+  sleep 10
+
+  for MODE in dark light; do
+    if [ "$MODE" = "dark" ]; then set_night yes; else set_night no; fi
+    BASE="${TAG}_${LANGX}_${MODE}"
+    log "  --- $BASE"
+    timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
+    sleep 3
+    timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+    wait_for_app || true
+    sleep 10
+    if tap_desc "$PROFILE_DESC"; then
+      sleep 5
+      dump_ui "/tmp/ui_${BASE}_profile.xml" || log "  no dump of the Profile page"
+      cp "/tmp/ui_${BASE}_profile.xml" "shots/${BASE}_profile.xml" 2>/dev/null || true
+      timeout 60 adb exec-out screencap -p > "shots/${BASE}_profile.png"
+      log "  ${BASE}_profile.png: the Profile page on $SIZE_P"
+      record "${BASE}_profile"
+      # every row on the page: does tapping it change the screen?
+      if [ "$MODE" = "dark" ]; then
+        before=$(python3 ci/ui_texts.py "/tmp/ui_${BASE}_profile.xml" 2>/dev/null | md5sum)
+        for r in "$ROW1" "$ROW2" "$ROW3" "$ROW4"; do
+          if tap_text "$r"; then
+            sleep 4
+            if dump_ui /tmp/ui_rowtap.xml; then
+              after=$(python3 ci/ui_texts.py /tmp/ui_rowtap.xml 2>/dev/null | md5sum)
+              if [ "$after" = "$before" ]; then
+                log "  ROW DID NOTHING: '$r' left the screen unchanged"
+              else
+                log "  row '$r' opened something"
+              fi
+            fi
+            adb shell input keyevent 4 >/dev/null 2>&1
+            sleep 3
+          else
+            log "  ROW NOT FOUND on the Profile page: '$r'"
+          fi
+        done
+        # back on the Profile page after the taps
+        dump_ui "/tmp/ui_${BASE}_profile2.xml" || true
+      fi
+      # the entry point: the top bar's account button, from the Profile page
+      if tap_desc "$ACCOUNT_DESC"; then
+        sleep 6
+        dump_ui "/tmp/ui_${BASE}_entry.xml" || true
+        if grep -qF "$SETTINGS_MARK" "/tmp/ui_${BASE}_entry.xml" 2>/dev/null; then
+          log "  ENTRY OK: the account button on Profile opened Settings"
+          cp "/tmp/ui_${BASE}_entry.xml" "shots/${BASE}_settings_from_profile.xml" 2>/dev/null || true
+          timeout 60 adb exec-out screencap -p > "shots/${BASE}_settings_from_profile.png"
+          record "${BASE}_settings_from_profile"
+          for i in 1 2 3 4 5 6 7; do
+            timeout 60 adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 4)) 200 >/dev/null 2>&1 || true
+            sleep 1
+          done
+          sleep 2
+          dump_ui "/tmp/ui_${BASE}_end.xml" || true
+          cp "/tmp/ui_${BASE}_end.xml" "shots/${BASE}_settings_end.xml" 2>/dev/null || true
+          timeout 60 adb exec-out screencap -p > "shots/${BASE}_settings_end.png"
+          log "  ${BASE}_settings_end.png: the end of the Settings list on $SIZE_P"
+          record "${BASE}_settings_end"
+        else
+          log "  ENTRY FAILED: the account button on Profile did not open Settings"
+          cp "/tmp/ui_${BASE}_entry.xml" "shots/${BASE}_entry_failed.xml" 2>/dev/null || true
+          timeout 60 adb exec-out screencap -p > "shots/${BASE}_entry_failed.png" 2>/dev/null || true
+        fi
+      else
+        log "  ENTRY NOT FOUND: no account button on the Profile page"
+      fi
+    else
+      log "  PROFILE NOT REACHED on $SIZE_P"
+    fi
+    timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
+    sleep 3
+    timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen appearance >/dev/null 2>&1
+    wait_for_app || true
+    sleep 10
+    dump_ui "/tmp/ui_${BASE}_appearance.xml" || log "  no dump of the Appearance page"
+    cp "/tmp/ui_${BASE}_appearance.xml" "shots/${BASE}_appearance.xml" 2>/dev/null || true
+    timeout 60 adb exec-out screencap -p > "shots/${BASE}_appearance.png"
+    log "  ${BASE}_appearance.png: the Appearance page on $SIZE_P"
+    record "${BASE}_appearance"
+  done
+  set_night yes
+  timeout 60 adb shell wm size reset >/dev/null 2>&1 || true
+  timeout 60 adb shell wm density reset >/dev/null 2>&1 || true
+  timeout 60 adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  log ""
+  log "  SHOTS_ONLY=profileset PROFILE=$TAG LANG=$LANGX: stopping here"
   exit 0
 fi
 
