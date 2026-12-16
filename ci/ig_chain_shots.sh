@@ -203,8 +203,12 @@ PYEOF
 # the manifest, so the choice survives the force-stops that follow.
 set_app_language() {  # $1 = ar or en
   # The Settings page is a list of categories, so the language row is one page
-  # down: Languages and translation, then App language, then the picker.
-  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  # down: Languages and translation, then App language, then the picker. The app
+  # reads the launch screen once per process, so it is force-stopped first: an
+  # `am start` on a running activity delivers onNewIntent and navigates nowhere.
+  timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
+  sleep 3
+  timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
   wait_for_app || true
   sleep 8
   if ! dump_ui /tmp/ui_lang_cat.xml; then
