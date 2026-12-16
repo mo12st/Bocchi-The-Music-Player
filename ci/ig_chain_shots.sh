@@ -2567,6 +2567,175 @@ PYCV
   exit 0
 fi
 
+# ---- SHOTS_ONLY=playerfit: the player at 1.0 and at 1.3, and a coverless file --
+# One screen profile and one language per run (PROFILE, APPLANG). Three states,
+# each its own launch, each gated: the player at font scale 1.3 with a lyric line
+# on screen, the same at 1.0, and the player for a track whose file never had
+# artwork at all (synthesised here with lavfi, so it cannot carry a picture).
+
+if [ "${SHOTS_ONLY:-}" = "playerfit" ]; then
+  case "${PROFILE:-tall}" in
+    short) SPEC="1080x1920 420 short" ;;
+    small) SPEC="720x1600 320 small" ;;
+    tall)  SPEC="1080x2400 420 tall" ;;
+    *) log "  unknown PROFILE"; exit 1 ;;
+  esac
+  set -- $SPEC
+  SIZE_P=$1; DENS=$2; TAG=$3
+  W=${SIZE_P%x*}; H=${SIZE_P#*x}
+  LANGX=${APPLANG:-en}
+  if [ "$LANGX" = "ar" ]; then PICKER_ROW="Arabic (Egyptian)"; else PICKER_ROW="English"; fi
+  log "  playerfit $TAG $LANGX: ${SIZE_P} at ${DENS}dpi"
+
+  # a track that carries lyrics, so the strip has a line to draw
+  play_with_lyrics() {
+    adb shell am force-stop $P >/dev/null 2>&1 || true
+    sleep 2
+    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+    wait_for_app || true
+    sleep 9
+    local i
+    for i in 1 2 3; do
+      dump_ui /tmp/ui_pf_home.xml || return 1
+      if xy=$(python3 ci/card_xy.py "Arabic Line" /tmp/ui_pf_home.xml 2>/dev/null); then
+        adb shell input tap $xy; sleep 14; break
+      fi
+      adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 2)) 250 >/dev/null 2>&1
+      sleep 3
+    done
+    dump_ui /tmp/ui_pf_after_play.xml || return 1
+    if ! grep -q 'content-desc="Library"' /tmp/ui_pf_after_play.xml; then
+      return 0   # the player is already up
+    fi
+    adb shell input tap $((W / 2)) $((H * 80 / 100))
+    sleep 10
+    dump_ui /tmp/ui_pf_player.xml
+  }
+
+  # ---- 1.3 ----
+  set_night yes
+  set_look INSTAGRAM SYSTEM || { log "  COULD NOT WRITE THE PREFERENCES"; exit 1; }
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+  wait_for_app || true
+  sleep 9
+  set_app_language "$LANGX" "$PICKER_ROW" || { log "  stopping: the language did not take"; exit 1; }
+  adb shell wm size "$SIZE_P" >/dev/null 2>&1 || true
+  adb shell wm density "$DENS" >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  sleep 8
+  if play_with_lyrics; then
+    if grep -q 'content-desc="Library"' /tmp/ui_pf_player.xml; then
+      log "  MISMATCH player13: the bar is still on screen, so this is not the player"
+    else
+      python3 - /tmp/ui_pf_player.xml <<'PYFIT' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def h(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return (v[3] - v[1]) if len(v) == 4 else 0
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip()
+    if t:
+        print("  fit13: %-46r h=%3dpx %s" % (t[:46], h(n), n.get("bounds")))
+PYFIT
+      adb exec-out screencap -p > "shots/player_${TAG}_${LANGX}_13.png"
+      log "  player_${TAG}_${LANGX}_13.png: the player at font scale 1.3"
+      record "player_${TAG}_${LANGX}_13"
+    fi
+  else
+    log "  MISMATCH player13: could not get the player up at 1.3"
+  fi
+
+  # ---- 1.0 ----
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  sleep 5
+  if play_with_lyrics; then
+    if grep -q 'content-desc="Library"' /tmp/ui_pf_player.xml; then
+      log "  MISMATCH player10: the bar is still on screen"
+    else
+      python3 - /tmp/ui_pf_player.xml <<'PYFIT' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+def h(n):
+    v = [int(x) for x in re.findall(r"\d+", n.get("bounds") or "")]
+    return (v[3] - v[1]) if len(v) == 4 else 0
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip()
+    if t:
+        print("  fit10: %-46r h=%3dpx %s" % (t[:46], h(n), n.get("bounds")))
+PYFIT
+      adb exec-out screencap -p > "shots/player_${TAG}_${LANGX}_10.png"
+      log "  player_${TAG}_${LANGX}_10.png: the player at font scale 1.0"
+      record "player_${TAG}_${LANGX}_10"
+    fi
+  else
+    log "  MISMATCH player10: could not get the player up at 1.0"
+  fi
+
+  # ---- a file that never had artwork ----
+  COVERLESS=no
+  if command -v ffmpeg >/dev/null 2>&1; then
+    if ffmpeg -y -f lavfi -i "sine=frequency=440:duration=30" -ac 2 -ar 44100 \
+         -metadata title="Plain Timing" -metadata artist="No Artwork" \
+         -id3v2_version 3 music/plain.mp3 >/dev/null 2>&1; then
+      if ffprobe -v error -show_streams music/plain.mp3 2>/dev/null | grep -qiE "attached_pic|codec_type=video"; then
+        log "  coverless: the synthesised file reports a picture, which cannot be right"
+      else
+        COVERLESS=yes
+        log "  coverless: synthesised plain.mp3 from a sine, 30s, no picture stream"
+        adb push music/plain.mp3 /sdcard/Music/plain.mp3 >/dev/null 2>&1 || true
+        adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+        sleep 8
+      fi
+    fi
+  fi
+  if [ "$COVERLESS" = "yes" ]; then
+    adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+    prep_source INSTAGRAM yes en local
+    tap_desc "Library"
+    sleep 10
+    if dump_ui /tmp/ui_pf_cl.xml; then
+      if xy=$(text_xy /tmp/ui_pf_cl.xml "Songs" 2>/dev/null); then adb shell input tap $xy; sleep 10; fi
+      dump_ui /tmp/ui_pf_cl_songs.xml || true
+      python3 - /tmp/ui_pf_cl_songs.xml <<'PYFIT' | tee -a "$OUT"
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+found = False
+for n in root.iter("node"):
+    t = (n.get("text") or "")
+    if "Plain" in t or "No Artwork" in t:
+        found = True
+        print("  coverless row: text=%r desc=%r bounds=%s" % (t, (n.get("content-desc") or ""), n.get("bounds")))
+print("  coverless row on the Songs shelf: %s" % ("yes" if found else "no"))
+PYFIT
+      if xy=$(text_xy /tmp/ui_pf_cl_songs.xml "Plain Timing" 2>/dev/null); then
+        adb shell input tap $xy
+        sleep 14
+        dump_ui /tmp/ui_pf_cl_play.xml || true
+        if grep -q 'content-desc="Library"' /tmp/ui_pf_cl_play.xml 2>/dev/null; then
+          adb shell input tap $((W / 2)) $((H * 80 / 100))
+          sleep 10
+          dump_ui /tmp/ui_pf_cl_player.xml || true
+        else
+          cp /tmp/ui_pf_cl_play.xml /tmp/ui_pf_cl_player.xml 2>/dev/null || true
+        fi
+        adb exec-out screencap -p > "shots/coverless_${TAG}_${LANGX}.png"
+        log "  coverless_${TAG}_${LANGX}.png: the player for a file with no artwork in it"
+        record "coverless_${TAG}_${LANGX}"
+      else
+        log "  MISMATCH coverless: the synthesised track is not on the Songs shelf"
+      fi
+    fi
+  fi
+
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  log ""
+  log "  SHOTS_ONLY=playerfit PROFILE=$TAG LANG=$LANGX: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
