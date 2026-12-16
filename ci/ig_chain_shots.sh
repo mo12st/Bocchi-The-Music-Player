@@ -1983,6 +1983,48 @@ PYLG
   exit 0
 fi
 
+
+# ---- SHOTS_ONLY=setstress: the Settings page where it is most likely to break --
+# Large text, Arabic, and a section page opened from the list: the three states in
+# which a row that assumes its own height stacks on the one under it.
+
+if [ "${SHOTS_ONLY:-}" = "setstress" ]; then
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  if prep_screen CLASSIC yes en settings; then
+    sleep 4
+    dump_ui /tmp/ui_ss_large.xml || true
+    adb exec-out screencap -p > shots/230_setstress_large_text_en.png
+    log "  230_setstress_large_text_en.png: Settings at font scale 1.3"
+    record setstress_large
+  else
+    log "  MISSING 230: Settings did not open at font scale 1.3"
+  fi
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  if prep_screen CLASSIC yes ar-EG settings; then
+    sleep 4
+    dump_ui /tmp/ui_ss_ar.xml || true
+    adb exec-out screencap -p > shots/231_setstress_settings_ar.png
+    log "  231_setstress_settings_ar.png: Settings in Arabic"
+    record setstress_ar
+  else
+    log "  MISSING 231: Settings did not open in Arabic"
+  fi
+  if prep_screen CLASSIC yes en appearance; then
+    sleep 4
+    dump_ui /tmp/ui_ss_app.xml || true
+    adb exec-out screencap -p > shots/232_setstress_appearance_en.png
+    log "  232_setstress_appearance_en.png: the Appearance page"
+    record setstress_appearance
+  else
+    log "  MISSING 232: Appearance did not open"
+  fi
+  log ""
+  log "  SHOTS_ONLY=setstress: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
