@@ -117,8 +117,10 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -2996,16 +2998,44 @@ private fun LyricLine.withoutBracketPunctuation(): LyricLine = copy(
 
 private fun String.stripParens(): String = replace("(", "").replace(")", "").trim()
 
-/** The strip's fixed line box — about what Latin type at 16sp makes of itself. */
 /**
- * The strip's line box, as a share of its own font size rather than a fixed 20sp.
+ * The style the strip above the scrubber draws in.
  *
- * A fixed line height is a fixed box the glyphs are drawn inside, and a Cairo
- * line at 16sp needs more than 20sp of box: the strip drew the middle of each
- * letter with a flat cut above and below, at every scale, and at font scale 1.3
- * it was plain to see. 1.6 of the font size is the box the font actually needs.
+ * No lineHeight of its own: a line box smaller than the glyphs is exactly what
+ * cut the tops off the letters, and a Cairo line's real height is not a clean
+ * multiple of its font size. The box is whatever the font asks for, and
+ * [rememberLyricStripHeight] measures it so the slot above the scrubber can be
+ * that tall rather than a constant that happens to be shorter.
  */
-internal const val STRIP_LINE_HEIGHT_RATIO = 2.0f
+@Composable
+internal fun lyricStripStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None,
+    ),
+)
+
+/**
+ * The height one line of the strip needs, measured from the font itself.
+ *
+ * The probe carries a Latin ascender and descender and an Arabic letter with a
+ * dot, which is the tallest thing a line here holds; measuring the real font is
+ * the only way to know, since a fixed multiple of the font size was short twice.
+ */
+@Composable
+internal fun rememberLyricStripHeight(): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = lyricStripStyle()
+    return remember(style, density) {
+        val probe = measurer.measure(
+            text = AnnotatedString("Ágبِت"),
+            style = style,
+            maxLines = 1,
+        )
+        with(density) { probe.size.height.toDp() }
+    }
+}
 
 /** How much of a line's own length it spends fading out at the end, clamped to this range. */
 private const val LYRIC_FADE_FRACTION = 0.28f
@@ -3038,16 +3068,9 @@ private fun CurrentLyricLine(
     val lyricsStyle by PlayerSettings.lyricsStyle.collectAsStateWithLifecycle()
     val ink = rememberLyricsInk(lyricsStyle, artworkUrl)
     val stripFeatherPx = with(LocalDensity.current) { ink.feather.toPx() }
-    // One line box whatever the script: left to the font, a Devanagari or
-    // Gurmukhi line is taller than a Latin one and the credits and artwork
-    // above this strip shift up and down as lines change language.
-    val stripStyle = MaterialTheme.typography.titleMedium.copy(
-        lineHeight = MaterialTheme.typography.titleMedium.fontSize * STRIP_LINE_HEIGHT_RATIO,
-        lineHeightStyle = LineHeightStyle(
-            alignment = LineHeightStyle.Alignment.Center,
-            trim = LineHeightStyle.Trim.None,
-        ),
-    )
+    // The same style the slot above the scrubber is measured from, so the box
+    // that holds this line and the line itself cannot disagree.
+    val stripStyle = lyricStripStyle()
     if (!isSynced) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
