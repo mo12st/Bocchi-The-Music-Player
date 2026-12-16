@@ -18,6 +18,7 @@ path = sys.argv[1]
 width = int(sys.argv[2])
 height = int(sys.argv[3])
 song = sys.argv[4] if len(sys.argv) > 4 else ""
+strategy = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 
 TABS = {"Home", "Search", "Discover", "Library", "Profile",
         "الرئيسية", "بحث", "اكتشف", "المكتبة", "الملف الشخصي"}
@@ -44,16 +45,28 @@ if tab_top is None:
 lo, hi = tab_top - 280, tab_top + 10
 band = [b for t, d, b in nodes if b[1] >= lo and b[3] <= hi]
 
-if song:
-    for t, d, b in nodes:
-        if t == song and b[1] >= lo and b[3] <= hi:
-            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
-            sys.exit(0)
-
-wide = [b for b in band if (b[2] - b[0]) > width // 2]
-if wide:
-    b = min(wide, key=lambda v: v[1])
-    print(width // 2, (b[1] + b[3]) // 2)
+def emit(x, y):
+    print(x, y)
     sys.exit(0)
 
-print(width // 2, tab_top - 80)
+# Strategy 0 and 1: the bar's own title, then the widest row in the band. On the
+# short English profile the title row was found but the tap at its centre did
+# nothing, so strategy 2 is the middle of the band above the tab bar and 3 is
+# 90px above the tab bar's top edge, which is inside the bar whatever it says.
+if song and strategy < 2:
+    for t, d, b in nodes:
+        if t == song and b[1] >= lo and b[3] <= hi:
+            emit((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+
+if strategy < 2:
+    wide = [b for b in band if (b[2] - b[0]) > width // 2]
+    if wide:
+        b = min(wide, key=lambda v: v[1])
+        emit(width // 2, (b[1] + b[3]) // 2)
+
+if strategy == 2 and band:
+    top = min(b[1] for b in band)
+    bottom = max(b[3] for b in band)
+    emit(width // 2, (top + bottom) // 2)
+
+emit(width // 2, tab_top - 90)

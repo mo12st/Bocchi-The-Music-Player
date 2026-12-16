@@ -2628,7 +2628,7 @@ if [ "${SHOTS_ONLY:-}" = "playerfit" ]; then
       # The mini bar sits just above the tab bar, so its own row says where it
       # is. A flat 80% of the screen height lands in empty space on all three
       # profiles, which is why the player sometimes never came up at all.
-      xy=$(python3 ci/mini_bar_xy.py /tmp/ui_pf_after_play.xml "$W" "$H" "${sng:-}" 2>>"$OUT") || xy=""
+      xy=$(python3 ci/mini_bar_xy.py /tmp/ui_pf_after_play.xml "$W" "$H" "${sng:-}" "$try" 2>>"$OUT") || xy=""
       if [ -z "$xy" ]; then
         log "  attempt $try: the mini bar's row was not on the page"
         continue
