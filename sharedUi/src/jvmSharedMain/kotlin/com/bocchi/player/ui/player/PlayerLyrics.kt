@@ -3005,7 +3005,7 @@ private fun String.stripParens(): String = replace("(", "").replace(")", "").tri
  * letter with a flat cut above and below, at every scale, and at font scale 1.3
  * it was plain to see. 1.6 of the font size is the box the font actually needs.
  */
-internal const val STRIP_LINE_HEIGHT_RATIO = 1.6f
+internal const val STRIP_LINE_HEIGHT_RATIO = 2.0f
 
 /** How much of a line's own length it spends fading out at the end, clamped to this range. */
 private const val LYRIC_FADE_FRACTION = 0.28f
