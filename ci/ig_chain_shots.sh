@@ -41,8 +41,8 @@ dump_ui() {  # $1 = local path
   local i
   for i in 1 2 3 4 5; do
     rm -f "$1"
-    if adb shell uiautomator dump /sdcard/ui_dump.xml 2>&1 | grep -qi "dumped to"; then
-      if adb pull /sdcard/ui_dump.xml "$1" >/dev/null 2>&1 && [ -s "$1" ]; then
+    if timeout 45 adb shell uiautomator dump /sdcard/ui_dump.xml 2>&1 | grep -qi "dumped to"; then
+      if timeout 30 adb pull /sdcard/ui_dump.xml "$1" >/dev/null 2>&1 && [ -s "$1" ]; then
         return 0
       fi
     fi
@@ -54,7 +54,7 @@ dump_ui() {  # $1 = local path
 wait_for_app() {
   local waited=0
   while [ $waited -lt 240 ]; do
-    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
+    if timeout 20 adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
       log "  app in front after ${waited}s"
       return 0
     fi
@@ -2178,76 +2178,70 @@ fi
 # device restarts its framework in a run.
 
 if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
+  # One profile per run: changing wm size and density mid-run restarted the
+  # framework under a live adb session, and a three-profile run hung for forty
+  # minutes on an adb call that never returned. PROFILE picks which screen this
+  # run is, and every adb call carries a timeout so a dead device fails the
+  # frame instead of hanging the job.
+  case "${PROFILE:-short}" in
+    short) SPEC="1080x1920 420 short" ;;
+    small) SPEC="720x1600 320 small" ;;
+    tall)  SPEC="1080x2400 420 tall" ;;
+    *) log "  unknown PROFILE '${PROFILE:-}'"; exit 1 ;;
+  esac
+  set -- $SPEC
+  SIZE_P=$1; DENS=$2; TAG=$3
+  W=${SIZE_P%x*}; H=${SIZE_P#*x}
+  log "  profile $TAG: ${SIZE_P} at ${DENS}dpi, font 1.3, Arabic"
+  timeout 60 adb shell wm size "$SIZE_P" >/dev/null 2>&1 || log "  wm size did not take"
+  timeout 60 adb shell wm density "$DENS" >/dev/null 2>&1 || log "  wm density did not take"
+  timeout 60 adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || log "  font scale did not take"
+  sleep 8
   set_night yes
   if ! set_look CLASSIC SYSTEM; then
     log "  COULD NOT WRITE THE PREFERENCES for CLASSIC"
     exit 1
   fi
-  adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
   wait_for_app || true
   sleep 9
   set_app_arabic || { log "  stopping: no Arabic, so no Arabic frames"; exit 1; }
-  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
-  idx=250
-  for spec in "1080x1920:420:short" "720x1600:320:small" "1080x2400:420:tall"; do
-    SIZE_P=${spec%%:*}; rest=${spec#*:}; DENS=${rest%%:*}; TAG=${rest#*:}
-    adb shell wm size "$SIZE_P" >/dev/null 2>&1 || true
-    adb shell wm density "$DENS" >/dev/null 2>&1 || true
-    sleep 3
-    SIZE=$(adb shell wm size | tr -d '\r' | sed 's/.*: //')
-    W=${SIZE%x*}; H=${SIZE#*x}
-    log "  profile $TAG: ${SIZE_P} at ${DENS}dpi, font 1.3, Arabic (frame ${idx})"
-    adb shell am force-stop $P >/dev/null 2>&1 || true
-    sleep 3
-    adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
-    wait_for_app || true
-    sleep 9
-    if dump_ui "/tmp/ui_pf_${TAG}_lang.xml" && has_arabic "/tmp/ui_pf_${TAG}_lang.xml"; then
-      sleep 5
-      dump_ui "/tmp/ui_pf_${TAG}_settings.xml" || true
-      cp "/tmp/ui_pf_${TAG}_settings.xml" "shots/${idx}_${TAG}_settings_ar.xml" 2>/dev/null || true
-      adb exec-out screencap -p > "shots/${idx}_${TAG}_settings_ar.png"
-      log "  ${idx}_${TAG}_settings_ar.png: Settings on $SIZE_P at ${DENS}dpi, font 1.3, Arabic"
-      record "profile_${TAG}_settings"
-      idx=$((idx + 1))
-      for i in 1 2 3 4 5 6 7; do
-        adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 4)) 200 >/dev/null 2>&1
-        sleep 1
-      done
-      sleep 2
-      dump_ui "/tmp/ui_pf_${TAG}_end.xml" || true
-      cp "/tmp/ui_pf_${TAG}_end.xml" "shots/${idx}_${TAG}_settings_end_ar.xml" 2>/dev/null || true
-      adb exec-out screencap -p > "shots/${idx}_${TAG}_settings_end_ar.png"
-      log "  ${idx}_${TAG}_settings_end_ar.png: the end of that list on $SIZE_P"
-      record "profile_${TAG}_settings_end"
-      idx=$((idx + 1))
-    else
-      log "  MISSING ${idx}: Settings did not open on $SIZE_P in Arabic"
-      idx=$((idx + 1)); idx=$((idx + 1))
-    fi
-    adb shell am force-stop $P >/dev/null 2>&1 || true
-    sleep 2
-    adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen appearance >/dev/null 2>&1
-    wait_for_app || true
-    sleep 9
-    if dump_ui "/tmp/ui_pf_${TAG}_applang.xml" && has_arabic "/tmp/ui_pf_${TAG}_applang.xml"; then
-      sleep 5
-      dump_ui "/tmp/ui_pf_${TAG}_app.xml" || true
-      cp "/tmp/ui_pf_${TAG}_app.xml" "shots/${idx}_${TAG}_appearance_ar.xml" 2>/dev/null || true
-      adb exec-out screencap -p > "shots/${idx}_${TAG}_appearance_ar.png"
-      log "  ${idx}_${TAG}_appearance_ar.png: the Appearance page on $SIZE_P"
-      record "profile_${TAG}_appearance"
-      idx=$((idx + 1))
-    else
-      log "  MISSING ${idx}: Appearance did not open on $SIZE_P"
-      idx=$((idx + 1))
-    fi
+  log "  language settled; taking the frames"
+  timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
+  sleep 3
+  timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
+  wait_for_app || true
+  sleep 10
+  dump_ui "/tmp/ui_pf_${TAG}_settings.xml" || log "  no dump of the Settings page on $TAG"
+  cp "/tmp/ui_pf_${TAG}_settings.xml" "shots/${TAG}_settings_ar.xml" 2>/dev/null || true
+  timeout 60 adb exec-out screencap -p > "shots/${TAG}_settings_ar.png" || log "  screencap failed on $TAG"
+  log "  ${TAG}_settings_ar.png: Settings on $SIZE_P at ${DENS}dpi, font 1.3, Arabic"
+  record "profile_${TAG}_settings"
+  for i in 1 2 3 4 5 6 7; do
+    timeout 60 adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 4)) 200 >/dev/null 2>&1 || true
+    sleep 1
   done
-  adb shell wm size reset >/dev/null 2>&1 || true
-  adb shell wm density reset >/dev/null 2>&1 || true
-  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  sleep 2
+  dump_ui "/tmp/ui_pf_${TAG}_end.xml" || log "  no dump of the end of the list on $TAG"
+  cp "/tmp/ui_pf_${TAG}_end.xml" "shots/${TAG}_settings_end_ar.xml" 2>/dev/null || true
+  timeout 60 adb exec-out screencap -p > "shots/${TAG}_settings_end_ar.png" || log "  screencap failed at the end on $TAG"
+  log "  ${TAG}_settings_end_ar.png: the end of that list on $SIZE_P"
+  record "profile_${TAG}_settings_end"
+  timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
+  sleep 3
+  timeout 60 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen appearance >/dev/null 2>&1
+  wait_for_app || true
+  sleep 10
+  dump_ui "/tmp/ui_pf_${TAG}_app.xml" || log "  no dump of the Appearance page on $TAG"
+  cp "/tmp/ui_pf_${TAG}_app.xml" "shots/${TAG}_appearance_ar.xml" 2>/dev/null || true
+  timeout 60 adb exec-out screencap -p > "shots/${TAG}_appearance_ar.png" || log "  screencap failed on Appearance on $TAG"
+  log "  ${TAG}_appearance_ar.png: the Appearance page on $SIZE_P"
+  record "profile_${TAG}_appearance"
+  timeout 60 adb shell wm size reset >/dev/null 2>&1 || true
+  timeout 60 adb shell wm density reset >/dev/null 2>&1 || true
+  timeout 60 adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
   log ""
-  log "  SHOTS_ONLY=profiles: stopping here"
+  log "  SHOTS_ONLY=profiles PROFILE=$TAG: stopping here"
   exit 0
 fi
 
