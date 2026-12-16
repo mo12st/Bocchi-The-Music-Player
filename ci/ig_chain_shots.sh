@@ -2280,12 +2280,12 @@ if [ "${SHOTS_ONLY:-}" = "profileset" ]; then
   LOOKX=${LOOK:-INSTAGRAM}
   if [ "$LANGX" = "ar" ]; then
     PROFILE_DESC="الملف الشخصي"; ACCOUNT_DESC="بدّل الحساب"
-    SETTINGS_MARK="دوّر في الإعدادات"
+    SETTINGS_MARK="الإعدادات"
     ROW1="بدّل الحساب"; ROW2="الريكاب"; ROW3="السجل"; ROW4="الحساب والـ scrobbling"
     PICKER_ROW="Arabic (Egyptian)"
   else
     PROFILE_DESC="Profile"; ACCOUNT_DESC="Switch account"
-    SETTINGS_MARK="Search settings"
+    SETTINGS_MARK="Settings"
     ROW1="Switch account"; ROW2="Replay"; ROW3="History"; ROW4="Account & scrobbling"
     PICKER_ROW="English"
   fi
@@ -2348,7 +2348,10 @@ if [ "${SHOTS_ONLY:-}" = "profileset" ]; then
       if tap_desc "$ACCOUNT_DESC"; then
         sleep 6
         dump_ui "/tmp/ui_${BASE}_entry.xml" || true
-        if grep -qF "$SETTINGS_MARK" "/tmp/ui_${BASE}_entry.xml" 2>/dev/null; then
+        # The search field's hint is not in the dump (uiautomator reports its
+        # description), so the proof is the Settings page's own title, which the
+        # Profile page does not carry.
+        if grep -qF "text=\"$SETTINGS_MARK\"" "/tmp/ui_${BASE}_entry.xml" 2>/dev/null; then
           log "  ENTRY OK: the account button on Profile opened Settings"
           cp "/tmp/ui_${BASE}_entry.xml" "shots/${BASE}_settings_from_profile.xml" 2>/dev/null || true
           timeout 60 adb exec-out screencap -p > "shots/${BASE}_settings_from_profile.png"
