@@ -2193,10 +2193,10 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
   SIZE_P=$1; DENS=$2; TAG=$3
   W=${SIZE_P%x*}; H=${SIZE_P#*x}
   log "  profile $TAG: ${SIZE_P} at ${DENS}dpi, font 1.3, Arabic"
-  timeout 60 adb shell wm size "$SIZE_P" >/dev/null 2>&1 || log "  wm size did not take"
-  timeout 60 adb shell wm density "$DENS" >/dev/null 2>&1 || log "  wm density did not take"
-  timeout 60 adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || log "  font scale did not take"
-  sleep 8
+  # The language picker is driven at the emulator's own geometry first: at 1.3 on
+  # a short screen the Settings categories shift under the floating bar and the
+  # tap aimed at "Languages and translation" opened Radio instead. The app keeps
+  # its language across a wm change, so the profile geometry comes after it.
   set_night yes
   if ! set_look CLASSIC SYSTEM; then
     log "  COULD NOT WRITE THE PREFERENCES for CLASSIC"
@@ -2206,6 +2206,10 @@ if [ "${SHOTS_ONLY:-}" = "profiles" ]; then
   wait_for_app || true
   sleep 9
   set_app_arabic || { log "  stopping: no Arabic, so no Arabic frames"; exit 1; }
+  timeout 60 adb shell wm size "$SIZE_P" >/dev/null 2>&1 || log "  wm size did not take"
+  timeout 60 adb shell wm density "$DENS" >/dev/null 2>&1 || log "  wm density did not take"
+  timeout 60 adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || log "  font scale did not take"
+  sleep 10
   log "  language settled; taking the frames"
   timeout 60 adb shell am force-stop $P >/dev/null 2>&1 || true
   sleep 3
