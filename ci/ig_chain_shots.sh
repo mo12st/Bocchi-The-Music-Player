@@ -2596,37 +2596,53 @@ if [ "${SHOTS_ONLY:-}" = "playerfit" ]; then
 
   # a track that carries lyrics, so the strip has a line to draw
   play_with_lyrics() {
-    adb shell am force-stop $P >/dev/null 2>&1 || true
-    sleep 2
-    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
-    wait_for_app || true
-    sleep 9
-    # Library -> an album -> its first song: the route the coverage run proved,
-    # and it does not depend on a Home card being on screen at 1.3.
-    tap_desc "Library" || true
-    sleep 10
-    if dump_ui /tmp/ui_pf_lib.xml; then
-      local alb
-      alb=$(python3 ci/library_page.py /tmp/ui_pf_lib.xml --pick-row || true)
-      if [ -n "$alb" ] && xy=$(text_xy /tmp/ui_pf_lib.xml "$alb" 2>/dev/null); then
-        adb shell input tap $xy
-        sleep 13
-        dump_ui /tmp/ui_pf_album.xml || true
-        local sng
-        sng=$(python3 ci/library_page.py /tmp/ui_pf_album.xml --pick-song 2>/dev/null || true)
-        if [ -n "$sng" ] && xy=$(text_xy /tmp/ui_pf_album.xml "$sng" 2>/dev/null); then
+    local try sng alb xy
+    for try in 1 2 3; do
+      adb shell am force-stop $P >/dev/null 2>&1 || true
+      sleep 2
+      adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1
+      wait_for_app || true
+      sleep 9
+      # Library -> an album -> its first song: the route the coverage run proved,
+      # and it does not depend on a Home card being on screen at 1.3.
+      tap_desc "Library" || true
+      sleep 10
+      sng=""
+      if dump_ui /tmp/ui_pf_lib.xml; then
+        alb=$(python3 ci/library_page.py /tmp/ui_pf_lib.xml --pick-row || true)
+        if [ -n "$alb" ] && xy=$(text_xy /tmp/ui_pf_lib.xml "$alb" 2>/dev/null); then
           adb shell input tap $xy
-          sleep 16
+          sleep 13
+          dump_ui /tmp/ui_pf_album.xml || true
+          sng=$(python3 ci/library_page.py /tmp/ui_pf_album.xml --pick-song 2>/dev/null || true)
+          if [ -n "$sng" ] && xy=$(text_xy /tmp/ui_pf_album.xml "$sng" 2>/dev/null); then
+            adb shell input tap $xy
+            sleep 16
+          fi
         fi
       fi
-    fi
-    dump_ui /tmp/ui_pf_after_play.xml || return 1
-    if ! tab_bar_present /tmp/ui_pf_after_play.xml; then
-      return 0   # the player is already up
-    fi
-    adb shell input tap $((W / 2)) $((H * 80 / 100))
-    sleep 10
-    dump_ui /tmp/ui_pf_player.xml
+      dump_ui /tmp/ui_pf_after_play.xml || continue
+      if ! tab_bar_present /tmp/ui_pf_after_play.xml; then
+        return 0   # the player is already up
+      fi
+      # The mini bar sits just above the tab bar, so its own row says where it
+      # is. A flat 80% of the screen height lands in empty space on all three
+      # profiles, which is why the player sometimes never came up at all.
+      xy=$(python3 ci/mini_bar_xy.py /tmp/ui_pf_after_play.xml "$W" "$H" "${sng:-}" 2>>"$OUT") || xy=""
+      if [ -z "$xy" ]; then
+        log "  attempt $try: the mini bar's row was not on the page"
+        continue
+      fi
+      log "  attempt $try: the mini bar is tapped at $xy"
+      adb shell input tap $xy
+      sleep 11
+      dump_ui /tmp/ui_pf_player.xml || continue
+      if ! tab_bar_present /tmp/ui_pf_player.xml; then
+        return 0
+      fi
+      log "  attempt $try: the tab bar is still on screen after the bar tap"
+    done
+    return 1
   }
 
   # ---- 1.3 ----
