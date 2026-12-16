@@ -3000,12 +3000,12 @@ private fun String.stripParens(): String = replace("(", "").replace(")", "").tri
 /**
  * The strip's line box, as a share of its own font size rather than a fixed 20sp.
  *
- * A fixed line height is a fixed box the glyphs are drawn inside: at font scale
- * 1.3 the font grew past it and the strip drew the middle of each letter with a
- * flat cut above and below. Tying the box to the size keeps the same proportions
- * at every scale.
+ * A fixed line height is a fixed box the glyphs are drawn inside, and a Cairo
+ * line at 16sp needs more than 20sp of box: the strip drew the middle of each
+ * letter with a flat cut above and below, at every scale, and at font scale 1.3
+ * it was plain to see. 1.6 of the font size is the box the font actually needs.
  */
-private const val STRIP_LINE_HEIGHT_RATIO = 1.25f
+internal const val STRIP_LINE_HEIGHT_RATIO = 1.6f
 
 /** How much of a line's own length it spends fading out at the end, clamped to this range. */
 private const val LYRIC_FADE_FRACTION = 0.28f

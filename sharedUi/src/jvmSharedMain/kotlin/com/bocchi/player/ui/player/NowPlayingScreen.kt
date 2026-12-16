@@ -1050,8 +1050,11 @@ fun NowPlayingScreen(
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
     // own line box — and the 4dp each of them is padded by above and below.
+    // The slot takes its height from the strip's own line box, so the two cannot
+    // drift apart: a slot smaller than the strip clips it, which is what a fixed
+    // 24dp slot did to the lyric line at font scale 1.3.
     val lyricSlotHeight = with(density) {
-        MaterialTheme.typography.titleMedium.lineHeight.takeIf { it.isSpecified }?.toDp() ?: 24.dp
+        (MaterialTheme.typography.titleMedium.fontSize * STRIP_LINE_HEIGHT_RATIO).toDp()
     } + 8.dp
     val hideSongStatus by PlayerSettings.hideSongStatus.collectAsStateWithLifecycle()
 
