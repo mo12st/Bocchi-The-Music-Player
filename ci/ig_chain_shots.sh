@@ -2057,6 +2057,53 @@ PYEND
   exit 0
 fi
 
+
+# ---- SHOTS_ONLY=smallphone: the worst case, on a short screen -----------------
+# A 1080x1920 window at 420dpi with the system font at 1.3, in Arabic: the three
+# things that make a row need more room than it was given, at once. The Settings
+# list, the end of it, and the Appearance page.
+
+if [ "${SHOTS_ONLY:-}" = "smallphone" ]; then
+  adb shell wm size 1080x1920 >/dev/null 2>&1 || true
+  adb shell wm density 420 >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.3 >/dev/null 2>&1 || true
+  adb shell am force-stop $P >/dev/null 2>&1 || true
+  sleep 4
+  if prep_screen CLASSIC yes ar-EG settings; then
+    sleep 5
+    dump_ui /tmp/ui_sp_settings.xml || true
+    adb exec-out screencap -p > shots/240_smallphone_settings_ar.png
+    log "  240_smallphone_settings_ar.png: Settings, 1080x1920 at 420dpi, font 1.3, Arabic"
+    record smallphone_settings
+    for i in 1 2 3 4 5 6; do
+      adb shell input swipe 540 1400 540 400 200 >/dev/null 2>&1
+      sleep 1
+    done
+    sleep 2
+    dump_ui /tmp/ui_sp_end.xml || true
+    adb exec-out screencap -p > shots/241_smallphone_settings_end_ar.png
+    log "  241_smallphone_settings_end_ar.png: the end of that list"
+    record smallphone_settings_end
+  else
+    log "  MISSING 240: Settings did not open on the small screen"
+  fi
+  if prep_screen CLASSIC yes ar-EG appearance; then
+    sleep 5
+    dump_ui /tmp/ui_sp_app.xml || true
+    adb exec-out screencap -p > shots/242_smallphone_appearance_ar.png
+    log "  242_smallphone_appearance_ar.png: the Appearance page on the same screen"
+    record smallphone_appearance
+  else
+    log "  MISSING 242: Appearance did not open on the small screen"
+  fi
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  log ""
+  log "  SHOTS_ONLY=smallphone: stopping here"
+  exit 0
+fi
+
 # ---- SHOTS_ONLY=search: his empty Search page, and a search that really runs ---
 # 0064 gives Search his field, his chips and his tile grid, and gives Home's post
 # byline room to grow. This run photographs the byline at the default size and at
