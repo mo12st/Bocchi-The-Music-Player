@@ -2319,7 +2319,8 @@ if [ "${SHOTS_ONLY:-}" = "profileset" ]; then
       # every row on the page: does tapping it change the screen?
       if [ "$MODE" = "dark" ]; then
         before=$(python3 ci/ui_texts.py "/tmp/ui_${BASE}_profile.xml" 2>/dev/null | md5sum)
-        for r in "$ROW1" "$ROW2" "$ROW3" "$ROW4"; do
+        # Signed out there is no switch-account row; the top bar carries that.
+        for r in "$ROW2" "$ROW3" "$ROW4"; do
           if tap_text "$r"; then
             sleep 4
             if dump_ui /tmp/ui_rowtap.xml; then
