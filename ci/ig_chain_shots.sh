@@ -202,22 +202,41 @@ PYEOF
 # all, and it is the path his phone takes anyway. autoStoreLocales is declared in
 # the manifest, so the choice survives the force-stops that follow.
 set_app_arabic() {
+  # The Settings page is a list of categories, so the language row is one page
+  # down: Languages and translation, then App language, then the picker.
   adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_screen settings >/dev/null 2>&1
   wait_for_app || true
   sleep 8
-  local i
-  for i in 1 2 3 4 5 6; do
-    if dump_ui /tmp/ui_langrow.xml && grep -qF "App language" /tmp/ui_langrow.xml; then
-      break
-    fi
-    adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 3)) 250 >/dev/null 2>&1
-    sleep 3
-  done
-  tap_text "App language" || return 1
-  sleep 4
-  dump_ui /tmp/ui_langlist.xml || true
+  if ! dump_ui /tmp/ui_lang_cat.xml; then
+    log "  language: no ui dump of the Settings page"
+    return 1
+  fi
+  cp /tmp/ui_lang_cat.xml shots/lang_settings_categories.xml 2>/dev/null || true
+  if ! tap_text "Languages and translation"; then
+    log "  language: the Settings page shows no 'Languages and translation' category"
+    return 1
+  fi
+  sleep 5
+  if ! dump_ui /tmp/ui_lang_page.xml; then
+    log "  language: no ui dump of the Languages page"
+    return 1
+  fi
+  cp /tmp/ui_lang_page.xml shots/lang_page.xml 2>/dev/null || true
+  if ! tap_text "App language"; then
+    log "  language: the Languages page shows no 'App language' row"
+    return 1
+  fi
+  sleep 5
+  if ! dump_ui /tmp/ui_langlist.xml; then
+    log "  language: no ui dump of the language picker"
+    return 1
+  fi
   cp /tmp/ui_langlist.xml shots/lang_dialog.xml 2>/dev/null || true
-  tap_text "Arabic (Egyptian)" || return 1
+  if ! tap_text "Arabic (Egyptian)"; then
+    log "  language: the picker shows no 'Arabic (Egyptian)' row"
+    adb exec-out screencap -p > shots/lang_dialog.png 2>/dev/null || true
+    return 1
+  fi
   sleep 14
   if dump_ui /tmp/ui_lang_after.xml && has_arabic /tmp/ui_lang_after.xml; then
     log "  language: the app's own picker put Arabic on screen"
@@ -510,7 +529,7 @@ sleep 10
 # this device takes: a later switch to Arabic then does not land, which killed
 # both small-screen runs. Modes whose first frame is Arabic skip the warm-up.
 case "${SHOTS_ONLY:-}" in
-local|smallphone|setstress) WARM_UP=no ;;
+local|smallphone|setstress|profiles) WARM_UP=no ;;
   *) WARM_UP=yes ;;
 esac
 if [ "$WARM_UP" = "yes" ]; then
