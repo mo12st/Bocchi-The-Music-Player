@@ -50,3 +50,42 @@ jobs:
         name: bocchi-desktop-linux
         path: desktop/build/compose/binaries/main/**
         if-no-files-found: warn
+
+  build-desktop-windows:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: gradle
+
+    - name: Build desktop package
+      shell: bash
+      run: ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
+
+    - name: Zip the app image
+      if: always()
+      shell: pwsh
+      run: |
+        $app = Get-ChildItem -Path desktop/build/compose/binaries/main/app -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($app) {
+          Compress-Archive -Path "$($app.FullName)\*" -DestinationPath "Bocchi-desktop-windows-x64.zip" -Force
+        } else {
+          Write-Host "no app image was produced"
+        }
+        Get-ChildItem desktop/build/compose/binaries/main -Recurse -Include *.msi,*.exe -ErrorAction SilentlyContinue | Select-Object FullName, Length
+
+    - name: Upload package
+      uses: actions/upload-artifact@v4
+      with:
+        name: bocchi-desktop-windows
+        path: |
+          desktop/build/compose/binaries/main/**
+          Bocchi-desktop-windows-x64.zip
+        if-no-files-found: warn

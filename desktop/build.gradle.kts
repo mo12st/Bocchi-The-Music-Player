@@ -42,7 +42,13 @@ compose.desktop {
         mainClass = "com.bocchi.player.desktop.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+            // Formats are per-OS: jpackage refuses a target it cannot build on
+            // the machine it is running on, so each build asks for its own.
+            if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+                targetFormats(TargetFormat.Msi)
+            } else {
+                targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+            }
             packageName = "Bocchi"
             packageVersion = "1.0.0"
             description = "Bocchi music player"
