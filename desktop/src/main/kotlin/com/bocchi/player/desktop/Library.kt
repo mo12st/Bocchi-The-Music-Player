@@ -62,7 +62,7 @@ object Library {
             ?: file.nameWithoutExtension
         val artist = tag?.getFirst(FieldKey.ARTIST)?.takeIf { it.isNotBlank() } ?: ""
         val album = tag?.getFirst(FieldKey.ALBUM)?.takeIf { it.isNotBlank() } ?: ""
-        val number = tag?.getFirst(FieldKey.TRACK_NUMBER)?.trim()?.toIntOrNull()
+        val number = tag?.getFirst(FieldKey.TRACK)?.trim()?.toIntOrNull()
         val ms = (audio.audioHeader?.trackLength ?: 0) * 1000L
         val art = runCatching { tag?.firstArtwork?.binaryData }.getOrNull()
         Track(file.absolutePath, title, artist, album, number, ms, art)

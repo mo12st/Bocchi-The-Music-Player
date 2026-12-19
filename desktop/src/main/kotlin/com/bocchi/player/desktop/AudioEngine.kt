@@ -84,7 +84,7 @@ class AudioEngine {
             out.start()
             line = out
             _playing.value = true
-            val startAt = startFrame * frameBytes
+            val startAt = (startFrame * frameBytes).toInt()
             worker = Thread({
                 try {
                     var at = startAt
