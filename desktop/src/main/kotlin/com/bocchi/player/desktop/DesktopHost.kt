@@ -38,10 +38,10 @@ import java.util.prefs.Preferences
  */
 class DesktopHost(
     val engine: AudioEngine,
-    val settings: DesktopSettings,
+    private val settingsStore: DesktopSettings,
 ) : PlayerHost {
 
-    override val settings: PlayerSettingsSource get() = settings
+    override val settings: PlayerSettingsSource get() = settingsStore
 
     // ── Artwork ─────────────────────────────────────────────────────────────
 
