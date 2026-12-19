@@ -49,6 +49,13 @@ compose.desktop {
             } else {
                 targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             }
+            /*
+             * Only the JDK modules this app reaches for. `suggestRuntimeModules`
+             * in CI reported these three on top of Compose's own set, so the
+             * runtime is jlinked to them rather than carrying the whole JDK.
+             */
+            modules("java.instrument", "java.prefs", "jdk.unsupported")
+
             packageName = "Bocchi"
             packageVersion = "1.0.1"
             description = "Bocchi music player"
