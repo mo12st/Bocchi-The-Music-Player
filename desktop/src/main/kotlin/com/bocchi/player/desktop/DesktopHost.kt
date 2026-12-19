@@ -129,7 +129,7 @@ class DesktopSettings : PlayerSettingsSource {
 
     private fun int(key: String, default: Int) = MutableStateFlow(prefs.getInt(key, default))
 
-    private fun string(key: String, default: String) = MutableStateFlow(prefs.getString(key, default) ?: default)
+    private fun string(key: String, default: String) = MutableStateFlow(prefs.get(key, default) ?: default)
 
     private fun writeBool(key: String, flow: MutableStateFlow<Boolean>, value: Boolean) {
         flow.value = value
@@ -200,7 +200,7 @@ class DesktopSettings : PlayerSettingsSource {
 
     override fun setMixViewOpen(open: Boolean) = Unit
 
-    override fun setAnimatedCanvas(value: Boolean) = writeBool("animated_canvas", animatedCanvas, value)
-    override fun setFullBleedArtwork(value: Boolean) = writeBool("full_bleed_artwork", fullBleedArtwork, value)
-    override fun setReduceDynamicBlur(value: Boolean) = writeBool("reduce_dynamic_blur", reduceDynamicBlur, value)
+    fun setAnimatedCanvas(value: Boolean) = writeBool("animated_canvas", animatedCanvas, value)
+    fun setFullBleedArtwork(value: Boolean) = writeBool("full_bleed_artwork", fullBleedArtwork, value)
+    fun setReduceDynamicBlur(value: Boolean) = writeBool("reduce_dynamic_blur", reduceDynamicBlur, value)
 }
