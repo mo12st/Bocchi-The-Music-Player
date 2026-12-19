@@ -37,10 +37,36 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Suggest runtime modules
+      continue-on-error: true
+      run: ./gradlew :desktop:suggestRuntimeModules --no-daemon
+
     - name: Build desktop package
       run: |
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
+
+    - name: Smoke run the app image
+      continue-on-error: true
+      run: |
+        set +e
+        chmod +x desktop/build/compose/binaries/main/app/Bocchi/bin/Bocchi
+        timeout 25 xvfb-run -a desktop/build/compose/binaries/main/app/Bocchi/bin/Bocchi -Dskiko.renderApi=SOFTWARE > /tmp/smoke.log 2>&1
+        code=$?
+        echo "exit=$code"
+        echo "--- log ---"
+        tail -40 /tmp/smoke.log
+        if grep -qiE "NoClassDefFoundError|ClassNotFoundException|Exception in thread" /tmp/smoke.log; then
+          echo "SMOKE: a class was missing from the runtime"; exit 1
+        fi
+        echo "SMOKE: no missing-class errors"
+
+    - name: Sizes
+      if: always()
+      run: |
+        du -sh desktop/build/compose/binaries/main/app 2>/dev/null
+        du -sh desktop/build/compose/binaries/main/app/Bocchi/lib/runtime 2>/dev/null
+        ls -l desktop/build/compose/binaries/main/deb 2>/dev/null
 
     - name: List output
       if: always()
