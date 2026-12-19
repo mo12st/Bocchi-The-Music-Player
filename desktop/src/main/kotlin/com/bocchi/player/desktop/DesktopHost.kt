@@ -121,7 +121,7 @@ class DesktopVolume(private val engine: AudioEngine) : SystemVolume {
  * the same thing it means there, and the defaults are the phone's defaults
  * rather than fresh guesses.
  */
-class DesktopSettings {
+class DesktopSettings : PlayerSettingsSource {
     private val prefs: Preferences = Preferences.userRoot().node("bocchi-desktop/settings")
 
     private fun bool(key: String, default: Boolean) =
@@ -131,76 +131,76 @@ class DesktopSettings {
 
     private fun string(key: String, default: String) = MutableStateFlow(prefs.getString(key, default) ?: default)
 
-    private fun <T> writeBool(key: String, flow: MutableStateFlow<Boolean>, value: Boolean) {
+    private fun writeBool(key: String, flow: MutableStateFlow<Boolean>, value: Boolean) {
         flow.value = value
         prefs.putBoolean(key, value)
     }
 
-    val animatedCanvas = bool("animated_canvas", true)
-    val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
-    val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
-    val canvasOverCellular = bool("canvas_over_cellular", false)
-    val fullBleedArtwork = bool("full_bleed_artwork", true)
-    val showTotalDuration = bool("show_total_duration", false)
-    val hideSongStatus = bool("hide_song_status", false)
-    val hideLyricsPreview = bool("hide_lyrics_preview", false)
-    val showQueueHistory = bool("show_queue_history", true)
-    val hideVolumeBar = bool("hide_volume_bar", false)
-    val hideStatusBar = MutableStateFlow(false)
-    val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
-    val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
-    val lyricsBlur = bool("lyrics_blur", true)
-    val lyricsOffsetMs = int("lyrics_offset_ms", 0)
-    val lyricsLeadMs = int("lyrics_lead_ms", 120)
-    val lyricsSourceOrder = MutableStateFlow(LyricsSource.entries.toList())
-    val meteredConnection = MutableStateFlow<Boolean?>(null)
-    val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
-    val preferUsbDac = MutableStateFlow(false)
-    val disableSpotifyCanvas = bool("disable_spotify_canvas", false)
-    val prioritizeSpotifyCanvas = bool("prioritize_spotify_canvas", false)
-    val reduceAnimation = bool("reduce_animation", false)
-    val reduceDynamicBlur = bool("reduce_dynamic_blur", false)
-    val disableBlendEffects = bool("disable_blend_effects", false)
-    val showNerdStats = bool("show_nerd_stats", false)
-    val showBestPart = bool("show_best_part", true)
-    val showListenTogetherButton = bool("show_listen_together_button", true)
-    val smartAnalysis = MutableStateFlow(SmartAnalysis())
-    val automixDetail = MutableStateFlow<String?>(null)
-    val smartFadeEnabled = bool("smart_fade_enabled", true)
-    val smartMixInProgress = MutableStateFlow(false)
-    val smartMixBlend = MutableStateFlow<MixBlend?>(null)
-    val smartMixView = MutableStateFlow<MixTransitionView?>(null)
-    val smartMixProgress = MutableStateFlow(0f)
-    val smartMixPreview = MutableStateFlow<MixTransitionView?>(null)
-    val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
-    val spotifyCanvasAutoHide = bool("spotify_canvas_auto_hide", true)
-    val syncedLyrics = bool("synced_lyrics", true)
-    val translationLanguage = string("translation_language", "ar")
-    val versionAlignmentInProgress = MutableStateFlow(false)
-    val eightDMode = int("eight_d_mode", -1)
+    override val animatedCanvas = bool("animated_canvas", true)
+    override val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
+    override val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
+    override val canvasOverCellular = bool("canvas_over_cellular", false)
+    override val fullBleedArtwork = bool("full_bleed_artwork", true)
+    override val showTotalDuration = bool("show_total_duration", false)
+    override val hideSongStatus = bool("hide_song_status", false)
+    override val hideLyricsPreview = bool("hide_lyrics_preview", false)
+    override val showQueueHistory = bool("show_queue_history", true)
+    override val hideVolumeBar = bool("hide_volume_bar", false)
+    override val hideStatusBar = MutableStateFlow(false)
+    override val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
+    override val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
+    override val lyricsBlur = bool("lyrics_blur", true)
+    override val lyricsOffsetMs = int("lyrics_offset_ms", 0)
+    override val lyricsLeadMs = int("lyrics_lead_ms", 120)
+    override val lyricsSourceOrder = MutableStateFlow(LyricsSource.entries.toList())
+    override val meteredConnection = MutableStateFlow<Boolean?>(null)
+    override val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
+    override val preferUsbDac = MutableStateFlow(false)
+    override val disableSpotifyCanvas = bool("disable_spotify_canvas", false)
+    override val prioritizeSpotifyCanvas = bool("prioritize_spotify_canvas", false)
+    override val reduceAnimation = bool("reduce_animation", false)
+    override val reduceDynamicBlur = bool("reduce_dynamic_blur", false)
+    override val disableBlendEffects = bool("disable_blend_effects", false)
+    override val showNerdStats = bool("show_nerd_stats", false)
+    override val showBestPart = bool("show_best_part", true)
+    override val showListenTogetherButton = bool("show_listen_together_button", true)
+    override val smartAnalysis = MutableStateFlow(SmartAnalysis())
+    override val automixDetail = MutableStateFlow<String?>(null)
+    override val smartFadeEnabled = bool("smart_fade_enabled", true)
+    override val smartMixInProgress = MutableStateFlow(false)
+    override val smartMixBlend = MutableStateFlow<MixBlend?>(null)
+    override val smartMixView = MutableStateFlow<MixTransitionView?>(null)
+    override val smartMixProgress = MutableStateFlow(0f)
+    override val smartMixPreview = MutableStateFlow<MixTransitionView?>(null)
+    override val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
+    override val spotifyCanvasAutoHide = bool("spotify_canvas_auto_hide", true)
+    override val syncedLyrics = bool("synced_lyrics", true)
+    override val translationLanguage = string("translation_language", "ar")
+    override val versionAlignmentInProgress = MutableStateFlow(false)
+    override val eightDMode = int("eight_d_mode", -1)
 
-    fun setLastPlayerScreen(value: LastPlayerScreen) {
+    override fun setLastPlayerScreen(value: LastPlayerScreen) {
         lastPlayerScreen.value = value
     }
 
-    fun setLyricsOffsetMs(value: Int) {
+    override fun setLyricsOffsetMs(value: Int) {
         lyricsOffsetMs.value = value
         prefs.putInt("lyrics_offset_ms", value)
     }
 
-    fun setLyricsLeadMs(value: Int) {
+    override fun setLyricsLeadMs(value: Int) {
         lyricsLeadMs.value = value
         prefs.putInt("lyrics_lead_ms", value)
     }
 
-    fun setEightDMode(value: Int) {
+    override fun setEightDMode(value: Int) {
         eightDMode.value = value
         prefs.putInt("eight_d_mode", value)
     }
 
-    fun setMixViewOpen(open: Boolean) = Unit
+    override fun setMixViewOpen(open: Boolean) = Unit
 
-    fun setAnimatedCanvas(value: Boolean) = writeBool("animated_canvas", animatedCanvas, value)
-    fun setFullBleedArtwork(value: Boolean) = writeBool("full_bleed_artwork", fullBleedArtwork, value)
-    fun setReduceDynamicBlur(value: Boolean) = writeBool("reduce_dynamic_blur", reduceDynamicBlur, value)
+    override fun setAnimatedCanvas(value: Boolean) = writeBool("animated_canvas", animatedCanvas, value)
+    override fun setFullBleedArtwork(value: Boolean) = writeBool("full_bleed_artwork", fullBleedArtwork, value)
+    override fun setReduceDynamicBlur(value: Boolean) = writeBool("reduce_dynamic_blur", reduceDynamicBlur, value)
 }
