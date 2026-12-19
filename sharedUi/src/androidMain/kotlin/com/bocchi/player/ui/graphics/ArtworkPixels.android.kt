@@ -9,6 +9,7 @@ import coil3.Image
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.size.Size
+import coil3.request.transformations
 import coil3.toBitmap
 import coil3.transform.Transformation
 
@@ -25,7 +26,10 @@ actual fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boo
     return builder.generate().swatches.map { Swatch(it.rgb, it.population) }
 }
 
-actual fun artworkBarTrim(): Transformation? = TrimBlackBarsTransformation
+actual fun artworkBarTrim(): ArtworkTrim? = TrimBlackBarsTransformation
+
+actual fun ImageRequest.Builder.withArtworkTrim(trim: ArtworkTrim?): ImageRequest.Builder =
+    apply { (trim as? Transformation)?.let { transformations(it) } }
 
 /**
  * Cuts the black bars a video thumbnail has baked into its frame.
@@ -36,7 +40,7 @@ actual fun artworkBarTrim(): Transformation? = TrimBlackBarsTransformation
  * side gives up more than [MAX_TRIM] of the image, which leaves a cover with a
  * genuinely black corner in place.
  */
-private object TrimBlackBarsTransformation : Transformation() {
+private object TrimBlackBarsTransformation : Transformation(), ArtworkTrim {
 
     override val cacheKey = "bocchi-trim-black-bars-v1"
 

@@ -3,7 +3,6 @@ package com.bocchi.player.ui.graphics
 import androidx.compose.ui.graphics.ImageBitmap
 import coil3.Image
 import coil3.request.ImageRequest
-import coil3.transform.Transformation
 
 /**
  * Pixel access to artwork, for the backdrops and palettes that read covers back
@@ -25,6 +24,9 @@ expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
 fun ImageBitmap.argbPixels(): IntArray =
     IntArray(width * height).also { readPixels(it) }
 
+/** A platform's artwork trim, opaque to the code that carries it around. */
+interface ArtworkTrim
+
 /** One colour the palette found, and how much of the image it covers. */
 class Swatch(val rgb: Int, val population: Int)
 
@@ -43,4 +45,14 @@ expect fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boo
  * measures them off the edges and cuts them away first. Null where the
  * platform does not trim, in which case callers draw the artwork as it comes.
  */
-expect fun artworkBarTrim(): Transformation?
+expect fun artworkBarTrim(): ArtworkTrim?
+
+/**
+ * Applies [trim] to this request where the platform has one.
+ *
+ * The trim itself is a Coil [coil3.transform.Transformation] on Android and
+ * nothing at all on the desktop, and that type does not exist in Coil's JVM
+ * artifact — which is why the shared code carries an [ArtworkTrim] marker
+ * instead of naming it.
+ */
+expect fun ImageRequest.Builder.withArtworkTrim(trim: ArtworkTrim?): ImageRequest.Builder

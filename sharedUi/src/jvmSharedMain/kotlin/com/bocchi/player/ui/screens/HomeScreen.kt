@@ -95,8 +95,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.request.transformations
 import com.bocchi.player.ui.graphics.artworkBarTrim
+import com.bocchi.player.ui.graphics.withArtworkTrim
 import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
 import com.bocchi.player.data.model.HOME_SOURCE_MIXED
@@ -831,7 +831,7 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(item.thumbnailUrl.artworkAt(CARD_ART_PX))
-                    .apply { trim?.let { transformations(it) } }
+                    .withArtworkTrim(trim)
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

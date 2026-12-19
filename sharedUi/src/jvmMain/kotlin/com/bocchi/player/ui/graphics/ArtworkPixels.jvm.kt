@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import coil3.Image
 import coil3.request.ImageRequest
 import coil3.toBitmap
-import coil3.transform.Transformation
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -34,4 +33,7 @@ actual fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boo
 
 // The desktop draws its covers in their own frames; nothing there is a video
 // thumbnail carrying letterbox bars.
-actual fun artworkBarTrim(): Transformation? = null
+actual fun artworkBarTrim(): ArtworkTrim? = null
+
+// Skia draws the artwork as it comes; nothing trims letterbox bars here.
+actual fun ImageRequest.Builder.withArtworkTrim(trim: ArtworkTrim?): ImageRequest.Builder = this
