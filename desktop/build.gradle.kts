@@ -50,14 +50,33 @@ compose.desktop {
                 targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             }
             packageName = "Bocchi"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             description = "Bocchi music player"
             vendor = "Mostafa Helal"
 
+            /*
+             * The first Windows build installed the app and then left the
+             * listener with no way to find it: jpackage makes no Start-menu
+             * entry and no shortcut unless it is asked. Both are asked for
+             * here, per-user so the installer never needs an administrator
+             * prompt, and the upgrade UUID keeps a later build replacing this
+             * one instead of sitting beside it.
+             */
+            windows {
+                shortcut = true
+                menu = true
+                menuGroup = "Bocchi"
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "7f2b1e94-3c58-4a0b-9a51-2d6c0f4e8b13"
+            }
+
             linux {
-                // The .desktop entry the launcher reads.
+                // The .desktop entry the launcher reads, and a shortcut so the
+                // app appears in the menu rather than only in /opt.
                 menuGroup = "AudioVideo;Audio;Player;"
                 appCategory = "AudioVideo"
+                shortcut = true
             }
         }
     }
