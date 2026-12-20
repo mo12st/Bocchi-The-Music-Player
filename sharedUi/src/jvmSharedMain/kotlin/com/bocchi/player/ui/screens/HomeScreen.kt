@@ -309,6 +309,7 @@ fun HomeScreen(
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
+                        cardWidth = cardWidth,
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
@@ -351,6 +352,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     isPlaying: Boolean,
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
     onMoodsShowAll: () -> Unit = {},
+    cardWidth: Dp? = null,
 ) {
     // A shelf with one item is not a shelf: it reads as a mistake and eats a
     // whole band of the feed to show a single cover. Two is the minimum, and a
