@@ -74,8 +74,8 @@ jobs:
             kill \$app 2>/dev/null
           "
         }
-        capture 430x900 /tmp/bocchi-player-430x900.png 900x1000x24
-        capture 1100x800 /tmp/bocchi-player-1100x800.png 1300x900x24
+        capture 1440x900 /tmp/bocchi-player-430x900.png 1500x980x24
+        capture 1100x800 /tmp/bocchi-player-1100x800.png 1180x900x24
         ls -l /tmp/bocchi-player-*.png
 
     - name: Upload screenshot

@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
  * it is the same player.
  */
 @Composable
-fun DesktopTransportBar(
+fun DesktopScrubberAndTransport(
     isPlaying: Boolean,
     isLoading: Boolean,
     previousEnabled: Boolean,
@@ -28,9 +28,6 @@ fun DesktopTransportBar(
     durationMs: Long,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
-    volume: () -> Float,
-    onVolume: (Float) -> Unit,
-    onVolumeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -54,10 +51,20 @@ fun DesktopTransportBar(
             onNext = onNext,
             compact = true,
         )
-        VolumeRow(
-            value = volume,
-            onValueChange = onVolume,
-            onValueChangeFinished = onVolumeFinished,
-        )
     }
+}
+
+/** The phone's volume row, on its own, for the bar's right-hand zone. */
+@Composable
+fun DesktopVolumeRow(
+    value: () -> Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    VolumeRow(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+    )
 }

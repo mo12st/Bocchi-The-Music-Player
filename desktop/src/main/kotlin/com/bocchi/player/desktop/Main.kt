@@ -47,7 +47,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.bocchi.player.data.model.LikeStatus
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
-import com.bocchi.player.ui.player.DesktopTransportBar
+import com.bocchi.player.ui.player.DesktopScrubberAndTransport
+import com.bocchi.player.ui.player.DesktopVolumeRow
 import com.bocchi.player.ui.player.NowPlayingScreen
 import com.bocchi.player.ui.player.PlayerPlatform
 import com.bocchi.player.ui.player.RepeatModes
@@ -398,9 +399,9 @@ private fun PlayerBar(
             }
         }
 
-        // Centre: his own scrubber, transport and volume, from :sharedUi.
+        // Centre: his own scrubber and transport, from :sharedUi.
         Box(Modifier.weight(2f)) {
-            DesktopTransportBar(
+            DesktopScrubberAndTransport(
                 isPlaying = isPlaying,
                 isLoading = false,
                 previousEnabled = canPrevious,
@@ -412,13 +413,17 @@ private fun PlayerBar(
                 durationMs = durationMs,
                 onScrub = onScrub,
                 onScrubFinished = {},
-                volume = { volume },
-                onVolume = onVolume,
-                onVolumeFinished = {},
             )
         }
 
-        Spacer(Modifier.weight(1f))
+        // Right: his volume row, in the bar's third zone.
+        Box(Modifier.weight(1f).padding(start = 24.dp, end = 12.dp)) {
+            DesktopVolumeRow(
+                value = { volume },
+                onValueChange = onVolume,
+                onVolumeChangeFinished = {},
+            )
+        }
     }
 }
 
