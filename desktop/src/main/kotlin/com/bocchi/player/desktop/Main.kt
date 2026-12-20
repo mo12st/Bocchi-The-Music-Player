@@ -656,6 +656,7 @@ private fun ContentColumn(
                 links = emptyList(),
                 deviceItems = emptyList(),
                 showTitle = false,
+                showPlaylists = false,
             )
         }
     }

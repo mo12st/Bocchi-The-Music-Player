@@ -118,7 +118,9 @@ jobs:
         ls -l /tmp/music | head
         export BOCCHI_LIBRARY=/tmp/music
         export BOCCHI_REDUCE_ANIMATION=1
-        export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE"
+        # His phone runs in Arabic, so the frame is captured in Arabic too:
+        # the shared strings are his own resources, not text written here.
+        export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE -Duser.language=ar -Duser.country=EG"
         capture() {
           local size="$1" out="$2" screen="$3"
           BOCCHI_WINDOW="$size" xvfb-run -a -s "-screen 0 $screen" bash -c "

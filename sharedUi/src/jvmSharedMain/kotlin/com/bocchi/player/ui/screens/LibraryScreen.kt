@@ -119,6 +119,12 @@ fun LibraryScreen(
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     /**
+     * The Playlists row and the tile that makes one. A folder of files has no
+     * playlists and no service to save them to, so the desktop says so here
+     * rather than drawing a row that leads nowhere.
+     */
+    showPlaylists: Boolean = true,
+    /**
      * Shelves from the other sources, which only Mixed mode has: the device's
      * own albums and artists, and the Spotify account's playlists. They are
      * drawn above the account's own shelves, because in that mode this page is
@@ -180,7 +186,7 @@ fun LibraryScreen(
                 }
             }
             if (!signedIn) {
-                item(key = "shelf:$PLAYLISTS") {
+                if (showPlaylists) item(key = "shelf:$PLAYLISTS") {
                     val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
                     PlaylistShelf(
                         shelf = emptyPlaylists,
@@ -211,7 +217,7 @@ fun LibraryScreen(
                     // makes one — so the row is drawn either way, empty but
                     // for the tile that creates the first playlist.
                     val shelves = state.data.shelves
-                    if (shelves.none { it.title == PLAYLISTS }) {
+                    if (showPlaylists && shelves.none { it.title == PLAYLISTS }) {
                         item(key = "shelf:$PLAYLISTS") {
                             val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
                             PlaylistShelf(
