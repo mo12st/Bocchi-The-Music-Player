@@ -46,6 +46,42 @@ jobs:
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
 
+    - name: Screenshot the player
+      continue-on-error: true
+      run: |
+        set +e
+        sudo apt-get install -y -qq imagemagick x11-apps > /dev/null 2>&1
+        mkdir -p /tmp/music
+        python3 - <<'PYEOF'
+        import wave, struct, math
+        w = wave.open('/tmp/music/Bocchi Test.wav', 'w')
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+        frames = bytearray()
+        for i in range(44100 * 20):
+            v = int(12000 * math.sin(2 * math.pi * 220 * i / 44100))
+            frames += struct.pack('<hh', v, v)
+        w.writeframes(bytes(frames)); w.close()
+        PYEOF
+        export BOCCHI_LIBRARY=/tmp/music
+        export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE"
+        xvfb-run -a -s "-screen 0 900x1000x24" bash -c '
+          desktop/build/compose/binaries/main/app/Bocchi/bin/Bocchi &
+          app=$!
+          sleep 18
+          import -window root /tmp/bocchi-player.png 2>/dev/null || xwd -root -silent | convert xwd:- /tmp/bocchi-player.png
+          sleep 1
+          kill $app 2>/dev/null
+        '
+        ls -l /tmp/bocchi-player.png
+
+    - name: Upload screenshot
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: bocchi-desktop-screenshot
+        path: /tmp/bocchi-player.png
+        if-no-files-found: warn
+
     - name: Smoke run the app image
       continue-on-error: true
       run: |

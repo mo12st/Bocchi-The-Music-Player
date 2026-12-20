@@ -16,6 +16,8 @@ data class Track(
     val trackNumber: Int?,
     val durationMs: Long,
     val art: ByteArray?,
+    /** The embedded cover written out where Coil can read it, or null. */
+    val artUri: String? = null,
 ) {
     val fileName: String get() = File(path).name
 
@@ -55,6 +57,32 @@ object Library {
         )
     }
 
+    /**
+     * Puts the embedded cover where Coil can fetch it: a file of its own in the
+     * cache, named from the track's path so the same cover is written once.
+     */
+    private fun writeArt(track: File, bytes: ByteArray): String? = try {
+        val dir = File(System.getProperty("java.io.tmpdir"), "bocchi-art").apply { mkdirs() }
+        val out = File(dir, track.absolutePath.hashCode().toString(16) + ".img")
+        if (!out.exists() || out.length() != bytes.size.toLong()) out.writeBytes(bytes)
+        out.toURI().toString()
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
+     * Puts the embedded cover somewhere Coil can fetch it: a file of its own in
+     * the temp folder, named from the track's path so it is written once.
+     */
+    private fun writeArt(track: File, bytes: ByteArray): String? = try {
+        val dir = File(System.getProperty("java.io.tmpdir"), "bocchi-art").apply { mkdirs() }
+        val out = File(dir, Integer.toHexString(track.absolutePath.hashCode()) + ".img")
+        if (!out.exists() || out.length() != bytes.size.toLong()) out.writeBytes(bytes)
+        out.toURI().toString()
+    } catch (_: Throwable) {
+        null
+    }
+
     private fun read(file: File): Track? = try {
         val audio = AudioFileIO.read(file)
         val tag = audio.tag
@@ -65,7 +93,7 @@ object Library {
         val number = tag?.getFirst(FieldKey.TRACK)?.trim()?.toIntOrNull()
         val ms = (audio.audioHeader?.trackLength ?: 0) * 1000L
         val art = runCatching { tag?.firstArtwork?.binaryData }.getOrNull()
-        Track(file.absolutePath, title, artist, album, number, ms, art)
+        Track(file.absolutePath, title, artist, album, number, ms, art, art?.let { writeArt(file, it) })
     } catch (_: Throwable) {
         // A file whose tags cannot be read is still a file worth listing.
         Track(file.absolutePath, file.nameWithoutExtension, "", "", null, 0, null)
