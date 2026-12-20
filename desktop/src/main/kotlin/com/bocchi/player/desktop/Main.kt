@@ -548,7 +548,7 @@ private fun PlayerBar(
  * rather than as a page to open.
  */
 private fun libraryPage(tracks: List<Track>, sort: LibrarySort = LibrarySort.DEFAULT): LibraryPage {
-    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.toList()
         .sortedFor(sort) { it.key }
         .associate { it.key to it.value }
     val albumCards = albums.map { (album, list) ->
@@ -884,7 +884,8 @@ private fun homeShelves(
 ): List<HomeShelf> {
     val byPath = tracks.associateBy { it.path }
     val recent = history.mapNotNull { byPath[it] }.take(10).map { it.toShelfItem() }
-    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.sortedFor(sort) { it.key }
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.toList()
+        .sortedFor(sort) { it.key }
         .map { (album, list) ->
         ShelfItem(
             title = album,
