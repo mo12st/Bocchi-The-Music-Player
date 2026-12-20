@@ -36,7 +36,17 @@ import java.io.File
  * the same composable the Android app draws, given a desktop host for
  * everything it cannot know by itself. Nothing here reimplements a screen.
  */
+/** The window the app opens at, overridable for a capture run. */
+private fun envSize(): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
+    val raw = System.getenv("BOCCHI_WINDOW") ?: return 430.dp to 900.dp
+    val parts = raw.split("x", "X")
+    val w = parts.getOrNull(0)?.toFloatOrNull()
+    val h = parts.getOrNull(1)?.toFloatOrNull()
+    return if (w != null && h != null) w.dp to h.dp else 430.dp to 900.dp
+}
+
 fun main() {
+    val (startWidth, startHeight) = envSize()
     val engine = AudioEngine()
     val settings = DesktopSettings()
     PlayerPlatform.install(DesktopHost(engine, settings))
@@ -45,7 +55,10 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Bocchi",
-            state = rememberWindowState(width = 430.dp, height = 900.dp),
+            // Phone-shaped by default: he asked for the look his phone has.
+            // The environment can ask for another size, which is how a headless
+            // capture compares the same screen at two widths.
+            state = rememberWindowState(width = startWidth, height = startHeight),
         ) {
             BocchiDesktopTheme { DesktopApp(engine, settings) }
         }
