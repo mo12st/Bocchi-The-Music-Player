@@ -639,7 +639,7 @@ private fun ContentColumn(
                 when {
                     showPlayer -> "قيد التشغيل"
                     page == DesktopPage.SEARCH -> "بحث"
-                    page == DesktopPage.HOME -> "أهلاً"
+                    page == DesktopPage.SETTINGS -> "الإعدادات"
                     else -> "أهلاً"
                 },
                 fontSize = 24.sp,

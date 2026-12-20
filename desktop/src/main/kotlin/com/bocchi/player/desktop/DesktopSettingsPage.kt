@@ -88,7 +88,7 @@ fun DesktopSettingsPage(
                 Slider(
                     value = startVolume,
                     onValueChange = onStartVolume,
-                    modifier = Modifier.width(200.dp),
+                    modifier = Modifier.width(240.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = BocchiColors.Accent,
                         activeTrackColor = BocchiColors.Accent,
