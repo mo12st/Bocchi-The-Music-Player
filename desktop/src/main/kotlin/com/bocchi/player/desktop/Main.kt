@@ -52,6 +52,9 @@ import com.bocchi.player.data.model.LikeStatus
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.ui.player.DesktopScrubberAndTransport
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,7 +110,16 @@ fun main() {
             title = "Bocchi",
             state = rememberWindowState(width = 1440.dp, height = 900.dp),
         ) {
-            BocchiDesktopTheme { DesktopApp(engine, settings) }
+            BocchiDesktopTheme {
+                // The window keeps the measured column order in every language.
+                // An Arabic JVM turns Compose's layout direction round, which
+                // mirrors the whole shell - library right, now-playing left -
+                // and that is not the grid this window was measured against.
+                // The strings still come out Arabic; only the axis is fixed.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    DesktopApp(engine, settings)
+                }
+            }
         }
     }
 }
