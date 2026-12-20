@@ -67,6 +67,10 @@ jobs:
         cp -r /tmp/jre $IMG/lib/runtime
         du -sh $IMG/lib/runtime
         du -sh $IMG
+        # gzip cannot compress a jimage that jlink already compressed, so the
+        # archive is xz, which can.
+        tar -C $IMG -cJf /tmp/bocchi-app-image.tar.xz .
+        ls -l /tmp/bocchi-app-image.tar.xz
         tar -C $IMG -czf /tmp/bocchi-app-image.tar.gz .
         ls -l /tmp/bocchi-app-image.tar.gz
 
@@ -75,7 +79,9 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: bocchi-app-image
-        path: /tmp/bocchi-app-image.tar.gz
+        path: |
+          /tmp/bocchi-app-image.tar.xz
+          /tmp/bocchi-app-image.tar.gz
         if-no-files-found: warn
 
     - name: Screenshot the player
