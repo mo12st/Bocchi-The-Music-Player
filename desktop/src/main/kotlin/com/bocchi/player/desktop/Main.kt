@@ -65,13 +65,16 @@ import java.io.File
  * The desktop window: the shell Spotify's desktop app is built from, measured
  * off the real thing, with his own player inside it.
  *
- * The grid is the measured one - a 64 px top bar, then three columns, then a
- * 72 px player bar, with 8 px between everything - and the transport in the bar
- * is his, from :sharedUi, not a second one drawn here.
+ * The grid is the measured one - a 64 px top bar, then three columns, then the
+ * player bar, with 8 px between everything - and the transport in the bar is
+ * his, from :sharedUi, not a second one drawn here.
  */
 private val Gap = 8.dp
 private val TopBarHeight = 64.dp
-private val BarHeight = 72.dp
+// 84, not the measured 72: his scrubber is a phone scrubber - a 40 px touch
+// target with the two times under it - and his transport is a phone transport.
+// 72 fits neither, and squeezing them in clipped the times off the bottom.
+private val BarHeight = 84.dp
 
 fun main() {
     val engine = AudioEngine()

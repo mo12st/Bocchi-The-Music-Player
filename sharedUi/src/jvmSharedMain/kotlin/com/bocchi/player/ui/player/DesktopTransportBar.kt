@@ -24,12 +24,12 @@ import androidx.compose.ui.unit.dp
  * its own scrubber would be a second player, and the point of this one is that
  * it is the same player.
  *
- * The bar is 72 px tall and the scrubber's own block is 42, so the transport
- * gets 36 of it: the two together have to fit the bar, and the scrubber keeps
- * the room its times need under the bar. The transport sits on top and the
- * progress bar under it, which is the order the desktop app uses.
+ * The scrubber's own block is 45 px - a 40 px touch target with the times under
+ * it - so the transport gets 38 of the bar and the scrubber the rest: the two
+ * together are what the bar has to be tall enough for. The transport sits on
+ * top and the progress bar under it, which is the order the desktop app uses.
  */
-private val TransportBoxHeight = 36.dp
+private val TransportBoxHeight = 38.dp
 
 /**
  * The row spreads its three targets across the width it is given, so it is
@@ -37,8 +37,8 @@ private val TransportBoxHeight = 36.dp
  * the measured bar has - and 0.53 makes the compact play button 31 px, the
  * 32 px circle the desktop app draws.
  */
-private val TransportScale = 0.474f
-private val TransportRowWidth = 394.dp
+private val TransportScale = 0.5f
+private val TransportRowWidth = 373.dp
 
 /** The measured progress bar: 518 px wide, 12 px tall. */
 private val ScrubberWidth = 518.dp
