@@ -1,10 +1,29 @@
 package com.bocchi.player.desktop
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,38 +34,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.bocchi.player.data.model.LikeStatus
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
+import com.bocchi.player.ui.player.DesktopTransportBar
 import com.bocchi.player.ui.player.NowPlayingScreen
 import com.bocchi.player.ui.player.PlayerPlatform
 import com.bocchi.player.ui.player.RepeatModes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image as SkiaImage
 import java.io.File
 
 /**
- * The desktop app.
+ * The desktop window: the shell Spotify's desktop app is built from, measured
+ * off the real thing, with his own player inside it.
  *
- * The player on screen is the phone's own: `NowPlayingScreen` out of :sharedUi,
- * the same composable the Android app draws, given a desktop host for
- * everything it cannot know by itself. Nothing here reimplements a screen.
+ * The grid is the measured one - a 64 px top bar, then three columns, then a
+ * 72 px player bar, with 8 px between everything - and the transport in the bar
+ * is his, from :sharedUi, not a second one drawn here.
  */
-/** The window the app opens at, overridable for a capture run. */
-private fun envSize(): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
-    val raw = System.getenv("BOCCHI_WINDOW") ?: return 430.dp to 900.dp
-    val parts = raw.split("x", "X")
-    val w = parts.getOrNull(0)?.toFloatOrNull()
-    val h = parts.getOrNull(1)?.toFloatOrNull()
-    return if (w != null && h != null) w.dp to h.dp else 430.dp to 900.dp
-}
+private val Gap = 8.dp
+private val TopBarHeight = 64.dp
+private val BarHeight = 72.dp
 
 fun main() {
-    val (startWidth, startHeight) = envSize()
     val engine = AudioEngine()
     val settings = DesktopSettings()
     PlayerPlatform.install(DesktopHost(engine, settings))
@@ -55,10 +77,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Bocchi",
-            // Phone-shaped by default: he asked for the look his phone has.
-            // The environment can ask for another size, which is how a headless
-            // capture compares the same screen at two widths.
-            state = rememberWindowState(width = startWidth, height = startHeight),
+            state = rememberWindowState(width = 1440.dp, height = 900.dp),
         ) {
             BocchiDesktopTheme { DesktopApp(engine, settings) }
         }
@@ -67,18 +86,16 @@ fun main() {
 
 @Composable
 private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
-    // A folder handed in by the environment, so a headless run has a library to
-    // draw without anyone clicking. The saved folder is the normal path.
     val initial = System.getenv("BOCCHI_LIBRARY") ?: java.util.prefs.Preferences
         .userRoot().node("bocchi-desktop").get("folder", "")
 
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var current by remember { mutableStateOf(-1) }
+    var volume by remember { mutableStateOf(0.85f) }
 
     val playing by engine.playing.collectAsState()
     val positionMs by engine.positionMs.collectAsState()
     val durationMs by engine.durationMs.collectAsState()
-    val error by engine.error.collectAsState()
 
     val position = remember { PlaybackPosition() }
     LaunchedEffect(positionMs, playing) { position.report(positionMs, isPlaying = playing) }
@@ -89,7 +106,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
             if (tracks.isNotEmpty()) {
                 current = 0
                 engine.load(File(tracks[0].path))
-                engine.setVolume(0.85f)
+                engine.setVolume(volume)
             }
         }
     }
@@ -98,73 +115,310 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
         val track = tracks.getOrNull(index) ?: return
         current = index
         engine.load(File(track.path))
+        engine.setVolume(volume)
     }
 
     val songs = remember(tracks) { tracks.map { it.toSong() } }
     val song = songs.getOrNull(current)
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        if (song == null) {
-            // Nothing to draw the player with yet. Deliberately not a layout of
-            // our own: one line, until a folder with music is given.
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = if (error != null) error!! else "Bocchi",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
+        Column(Modifier.fillMaxSize().padding(Gap)) {
+            TopBar(trackCount = tracks.size)
+
+            Spacer(Modifier.height(Gap))
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                LibraryRail(
+                    tracks = tracks,
+                    current = current,
+                    onPick = ::play,
+                    modifier = Modifier.width(420.dp).fillMaxHeight(),
                 )
+                Spacer(Modifier.width(Gap))
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                        .background(BocchiColors.SurfaceHigh),
+                ) {
+                    if (song != null) {
+                        NowPlayingScreen(
+                            song = song,
+                            isPlaying = playing,
+                            isLoading = false,
+                            position = position,
+                            durationMs = durationMs,
+                            audioVersionSwitching = false,
+                            qualityUpgraded = false,
+                            queue = songs,
+                            queueIndex = current,
+                            hasPrevious = current > 0,
+                            hasNext = current < songs.lastIndex,
+                            repeatMode = RepeatModes.OFF,
+                            shuffleEnabled = false,
+                            autoplayEnabled = true,
+                            signedIn = false,
+                            accountName = null,
+                            likeStatus = LikeStatus.INDIFFERENT,
+                            onToggleLike = {},
+                            onPlayPause = { engine.toggle() },
+                            onNext = { play(current + 1) },
+                            onPrevious = { if (current > 0) play(current - 1) },
+                            previousRestarts = { false },
+                            currentPlaybackSong = { song },
+                            onBlockedControl = {},
+                            onSeek = { engine.seekTo(it) },
+                            onSeekFraction = { f -> engine.seekTo((f * durationMs).toLong()) },
+                            onToggleShuffle = {},
+                            onCycleRepeat = {},
+                            onToggleAutoplay = {},
+                            onJumpTo = { play(it) },
+                            onRemoveFromQueue = {},
+                            onMoveInQueue = { _, _ -> },
+                            onClearQueue = {},
+                            onOpenMenu = {},
+                            onOpenAlbum = {},
+                            onOpenArtist = { _, _ -> },
+                            onOpenPlaybackSource = {},
+                            onListenTogether = {},
+                            lyrics = null,
+                            lyricsSource = null,
+                            lyricsProviderStates = emptyMap(),
+                            onSelectLyricsProvider = {},
+                            lyricsUnavailable = true,
+                            lyricsOffsetOpen = false,
+                            onDismissLyricsOffset = {},
+                            windowWidth = 960.dp,
+                            windowHeight = 720.dp,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Bocchi", color = BocchiColors.OnSurfaceMuted)
+                        }
+                    }
+                }
+                Spacer(Modifier.width(Gap))
+                NowPlayingRail(song = song, modifier = Modifier.width(420.dp).fillMaxHeight())
             }
-        } else {
-            val state = rememberWindowState()
-            NowPlayingScreen(
+
+            Spacer(Modifier.height(Gap))
+            PlayerBar(
                 song = song,
                 isPlaying = playing,
-                isLoading = false,
-                position = position,
                 durationMs = durationMs,
-                audioVersionSwitching = false,
-                qualityUpgraded = false,
-                queue = songs,
-                queueIndex = current,
-                hasPrevious = current > 0,
-                hasNext = current < songs.lastIndex,
-                repeatMode = RepeatModes.OFF,
-                shuffleEnabled = false,
-                autoplayEnabled = true,
-                signedIn = false,
-                accountName = null,
-                likeStatus = LikeStatus.INDIFFERENT,
-                onToggleLike = {},
-                onPlayPause = { engine.toggle() },
-                onNext = { play(current + 1) },
+                position = position,
+                volume = volume,
+                canPrevious = current > 0,
+                canNext = current < songs.lastIndex,
                 onPrevious = { if (current > 0) play(current - 1) },
-                previousRestarts = { false },
-                currentPlaybackSong = { song },
-                onBlockedControl = {},
-                onSeek = { engine.seekTo(it) },
-                onSeekFraction = { fraction -> engine.seekTo((fraction * durationMs).toLong()) },
-                onToggleShuffle = {},
-                onCycleRepeat = {},
-                onToggleAutoplay = {},
-                onJumpTo = { play(it) },
-                onRemoveFromQueue = {},
-                onMoveInQueue = { _, _ -> },
-                onClearQueue = {},
-                onOpenMenu = {},
-                onOpenAlbum = {},
-                onOpenArtist = { _, _ -> },
-                onOpenPlaybackSource = {},
-                onListenTogether = {},
-                lyrics = null,
-                lyricsSource = null,
-                lyricsProviderStates = emptyMap(),
-                onSelectLyricsProvider = {},
-                lyricsUnavailable = true,
-                lyricsOffsetOpen = false,
-                onDismissLyricsOffset = {},
-                windowWidth = state.size.width,
-                windowHeight = state.size.height,
+                onNext = { play(current + 1) },
+                onPlayPause = { engine.toggle() },
+                onScrub = { f -> engine.seekTo((f * durationMs).toLong()) },
+                onVolume = { v -> volume = v; engine.setVolume(v) },
             )
         }
+    }
+}
+
+@Composable
+private fun TopBar(trackCount: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(TopBarHeight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "بوتشي",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = BocchiColors.OnSurface,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+        Spacer(Modifier.width(24.dp))
+        Box(
+            Modifier.width(474.dp).height(48.dp).clip(CircleShape)
+                .background(BocchiColors.SurfaceHigher),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                "ابحث في مكتبتك",
+                color = BocchiColors.OnSurfaceMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 20.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "$trackCount",
+            color = BocchiColors.OnSurfaceMuted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(end = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun LibraryRail(
+    tracks: List<Track>,
+    current: Int,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(8.dp),
+    ) {
+        Text(
+            "مكتبتك",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = BocchiColors.OnSurface,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp),
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            itemsIndexed(tracks, key = { _, t -> t.path }) { index, track ->
+                val active = index == current
+                Row(
+                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (active) BocchiColors.SurfaceHigher else BocchiColors.SurfaceHigh)
+                        .clickable { onPick(index) }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val art = remember(track.path) { track.artUri?.let(::loadArtUri) }
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(4.dp))
+                            .background(BocchiColors.Surface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (art != null) Image(art, contentDescription = null, modifier = Modifier.fillMaxSize())
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            track.title,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (active) BocchiColors.Accent else BocchiColors.OnSurface,
+                        )
+                        if (track.artist.isNotBlank()) {
+                            Text(
+                                track.artist,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = BocchiColors.OnSurfaceMuted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingRail(song: Song?, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(16.dp),
+    ) {
+        Text("قيد التشغيل", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
+        Spacer(Modifier.height(16.dp))
+        if (song == null) {
+            Text("—", color = BocchiColors.OnSurfaceMuted)
+        } else {
+            val art = remember(song.thumbnailUrl) { song.thumbnailUrl?.let(::loadArtUri) }
+            Box(
+                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(8.dp))
+                    .background(BocchiColors.Surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (art != null) Image(art, contentDescription = null, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                song.title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = BocchiColors.OnSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (song.artist.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(song.artist, fontSize = 14.sp, color = BocchiColors.OnSurfaceMuted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBar(
+    song: Song?,
+    isPlaying: Boolean,
+    durationMs: Long,
+    position: PlaybackPosition,
+    volume: Float,
+    canPrevious: Boolean,
+    canNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onPlayPause: () -> Unit,
+    onScrub: (Float) -> Unit,
+    onVolume: (Float) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(BarHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Left: what is playing, the way the desktop app puts it.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            val art = remember(song?.thumbnailUrl) { song?.thumbnailUrl?.let(::loadArtUri) }
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(BocchiColors.SurfaceHigher),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (art != null) Image(art, contentDescription = null, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    song?.title ?: "—",
+                    fontSize = 14.sp,
+                    color = BocchiColors.OnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (song != null && song.artist.isNotBlank()) {
+                    Text(
+                        song.artist,
+                        fontSize = 12.sp,
+                        color = BocchiColors.OnSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Centre: his own scrubber, transport and volume, from :sharedUi.
+        Box(Modifier.weight(2f)) {
+            DesktopTransportBar(
+                isPlaying = isPlaying,
+                isLoading = false,
+                previousEnabled = canPrevious,
+                nextEnabled = canNext,
+                onPrevious = onPrevious,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                shown = { if (durationMs > 0) (position.positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
+                durationMs = durationMs,
+                onScrub = onScrub,
+                onScrubFinished = {},
+                volume = { volume },
+                onVolume = onVolume,
+                onVolumeFinished = {},
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -180,3 +434,8 @@ private fun Track.toSong(): Song = Song(
     localUri = null,
     trackNumber = trackNumber,
 )
+
+private fun loadArtUri(uri: String): ImageBitmap? = runCatching {
+    val file = if (uri.startsWith("file:")) File(java.net.URI(uri)) else File(uri)
+    SkiaImage.makeFromEncoded(file.readBytes()).toComposeImageBitmap()
+}.getOrNull()
