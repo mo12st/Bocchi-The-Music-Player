@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,18 +115,24 @@ fun DesktopSettingsPage(
             }
         }
 
-        // Ten bands, each on its own row: at the narrowest window the column
-        // still fits them, and the page scrolls rather than clipping.
-        DspChain(44_100f).centres.forEachIndexed { index, hz ->
-            BandRow(
-                label = if (hz >= 1_000f) "${(hz / 1_000f).toInt()} kHz" else "${hz.toInt()} Hz",
-                gainDb = eqGains.getOrElse(index) { 0f },
-                onChange = { value ->
-                    val next = eqGains.copyOf()
-                    next[index] = value
-                    onEqGains(next)
-                },
-            )
+        // Ten bands side by side, as an equalizer is drawn: each a vertical
+        // slider with its gain above and its frequency below, all of them in
+        // one view at the smallest window the app opens at.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            DspChain(44_100f).centres.forEachIndexed { index, hz ->
+                BandColumn(
+                    label = if (hz >= 1_000f) "${(hz / 1_000f).toInt()}k" else "${hz.toInt()}",
+                    gainDb = eqGains.getOrElse(index) { 0f },
+                    onChange = { value ->
+                        val next = eqGains.copyOf()
+                        next[index] = value
+                        onEqGains(next)
+                    },
+                )
+            }
         }
 
         SettingRow(
@@ -141,36 +148,39 @@ fun DesktopSettingsPage(
     }
 }
 
-/** One band: its frequency, a slider either side of flat, and the number. */
+/** One band: its gain above, a vertical slider either side of flat, its frequency below. */
 @Composable
-private fun BandRow(label: String, gainDb: Float, onChange: (Float) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(40.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun BandColumn(label: String, gainDb: Float, onChange: (Float) -> Unit) {
+    Column(
+        Modifier.width(40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            label,
-            fontSize = 13.sp,
-            color = BocchiColors.OnSurfaceMuted,
-            modifier = Modifier.width(64.dp),
-        )
-        androidx.compose.material3.Slider(
-            value = gainDb,
-            onValueChange = onChange,
-            valueRange = -12f..12f,
-            modifier = Modifier.weight(1f),
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = BocchiColors.Accent,
-                activeTrackColor = BocchiColors.Accent,
-            ),
-        )
         Text(
             // Locale.ROOT: an Arabic default locale would print the number in
             // Arabic-Indic digits, which at this size read as punctuation.
-            String.format(java.util.Locale.ROOT, "%+.0f dB", gainDb),
-            fontSize = 12.sp,
+            String.format(java.util.Locale.ROOT, "%+.0f", gainDb),
+            fontSize = 11.sp,
             color = BocchiColors.OnSurface,
-            modifier = Modifier.width(56.dp).padding(start = 8.dp),
+        )
+        Box(Modifier.height(120.dp).width(40.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Slider(
+                value = gainDb,
+                onValueChange = onChange,
+                valueRange = -12f..12f,
+                // Rotated so up is louder: the slider's own left end becomes
+                // the bottom of the band.
+                modifier = Modifier.rotate(-90f).width(120.dp),
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = BocchiColors.Accent,
+                    activeTrackColor = BocchiColors.Accent,
+                    inactiveTrackColor = BocchiColors.SurfaceHigher,
+                ),
+            )
+        }
+        Text(
+            label,
+            fontSize = 10.sp,
+            color = BocchiColors.OnSurfaceMuted,
         )
     }
 }
@@ -179,10 +189,10 @@ private fun BandRow(label: String, gainDb: Float, onChange: (Float) -> Unit) {
 private fun Section(title: String) {
     Text(
         title,
-        fontSize = 20.sp,
+        fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         color = BocchiColors.OnSurface,
-        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
     )
 }
 
@@ -196,7 +206,7 @@ private fun SettingRow(
     control: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(6.dp))
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(6.dp))
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
