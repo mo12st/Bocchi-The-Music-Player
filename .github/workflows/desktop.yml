@@ -72,7 +72,7 @@ jobs:
         du -sh $IMG/lib/runtime
         # material-icons-extended is 36 MB of every Material glyph; the app
         # draws a few dozen. Keep only the ones its bytecode references.
-        python3 ci/prune_icons.py $IMG/lib/app
+        python3 ci/prune_icons.py $IMG
         du -sh $IMG
         # gzip cannot compress a jimage that jlink already compressed, so the
         # archive is xz, which can.
@@ -194,7 +194,7 @@ jobs:
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         IMG=desktop/build/compose/binaries/main/app/Bocchi
         du -sh $IMG 2>/dev/null || true
-        python ci/prune_icons.py $IMG/lib/app
+        python ci/prune_icons.py $IMG
         du -sh $IMG 2>/dev/null || true
         ./gradlew :desktop:packageMsi --no-daemon --stacktrace
 

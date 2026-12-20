@@ -27,12 +27,17 @@ KEEP = re.compile(
 
 
 def main() -> int:
-    lib_app = Path(sys.argv[1] if len(sys.argv) > 1 else "lib/app")
-    extended = sorted(lib_app.glob("material-icons-extended*.jar"))
-    if not extended:
-        print("no material-icons-extended jar: nothing to prune")
+    # The jar sits in lib/app on Linux and in app on Windows, so the argument
+    # may be the app image itself or either of those directories.
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else "lib/app")
+    found = sorted(root.glob("material-icons-extended*.jar")) or \
+        sorted(root.glob("*/material-icons-extended*.jar")) or \
+        sorted(root.glob("**/material-icons-extended*.jar"))
+    if not found:
+        print(f"no material-icons-extended jar under {root}: nothing to prune")
         return 0
-    extended = extended[0]
+    extended = found[0]
+    lib_app = extended.parent
 
     referenced = set()
     for jar in sorted(lib_app.glob("*.jar")):
