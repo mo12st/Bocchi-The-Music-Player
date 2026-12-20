@@ -421,7 +421,7 @@ private fun PlayerBar(
             DesktopVolumeRow(
                 value = { volume },
                 onValueChange = onVolume,
-                onVolumeChangeFinished = {},
+                onValueChangeFinished = {},
             )
         }
     }
