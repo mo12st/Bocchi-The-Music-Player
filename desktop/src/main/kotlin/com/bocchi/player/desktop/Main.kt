@@ -71,10 +71,11 @@ import java.io.File
  */
 private val Gap = 8.dp
 private val TopBarHeight = 64.dp
-// 84, not the measured 72: his scrubber is a phone scrubber - a 40 px touch
-// target with the two times under it - and his transport is a phone transport.
-// 72 fits neither, and squeezing them in clipped the times off the bottom.
-private val BarHeight = 84.dp
+// 96, not the measured 72. His scrubber is a phone scrubber: a 53 px touch
+// target with the two times 9 px under it, so its block is 58, and his
+// transport needs 38 on top of that. At 72 or 84 the times were drawn past the
+// bottom edge and clipped; at 96 the bar holds both at their own size.
+private val BarHeight = 96.dp
 
 fun main() {
     val engine = AudioEngine()
