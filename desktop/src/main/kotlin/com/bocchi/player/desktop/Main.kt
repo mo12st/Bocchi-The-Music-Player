@@ -52,6 +52,17 @@ import com.bocchi.player.data.model.LikeStatus
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.ui.player.DesktopScrubberAndTransport
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.bocchi.player.data.model.HomeShelf
+import com.bocchi.player.data.model.LibraryPage
+import com.bocchi.player.data.model.ShelfItem
+import com.bocchi.player.data.model.ShelfLayout
+import com.bocchi.player.data.model.UiState
+import com.bocchi.player.ui.AppUi
+import com.bocchi.player.ui.screens.LibraryScreen
 import com.bocchi.player.ui.player.DesktopVolumeRow
 import com.bocchi.player.ui.player.NowPlayingScreen
 import com.bocchi.player.ui.player.PlayerPlatform
@@ -77,10 +88,18 @@ private val TopBarHeight = 64.dp
 // bottom edge and clipped; at 96 the bar holds both at their own size.
 private val BarHeight = 96.dp
 
+/**
+ * The tracks on disk, for the pages that mark what is downloaded. The host is
+ * installed before the first frame, so it reads through this rather than
+ * waiting for the scan to finish.
+ */
+private val onDiskIds = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
+
 fun main() {
     val engine = AudioEngine()
     val settings = DesktopSettings()
     PlayerPlatform.install(DesktopHost(engine, settings))
+    AppUi.install(DesktopAppUiHost { onDiskIds.get() })
 
     application {
         Window(
@@ -113,6 +132,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     LaunchedEffect(initial) {
         if (initial.isNotBlank()) {
             tracks = withContext(Dispatchers.IO) { Library.scan(File(initial)) }
+            onDiskIds.set(tracks.map { it.path }.toSet())
             if (tracks.isNotEmpty()) {
                 current = 0
                 engine.load(File(tracks[0].path))
@@ -453,6 +473,44 @@ private fun PlayerBar(
     }
 }
 
+/**
+ * The folder, as the page his Library screen expects.
+ *
+ * A shelf of albums and a shelf of tracks, which is what a folder of files can
+ * honestly say it has: no playlists, no account, no likes. Every card's
+ * [ShelfItem.videoId] is a track path, so a click comes back as a track to play
+ * rather than as a page to open.
+ */
+private fun libraryPage(tracks: List<Track>): LibraryPage {
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }
+    val albumCards = albums.map { (album, list) ->
+        ShelfItem(
+            title = album,
+            subtitle = "${list.size} أغاني",
+            thumbnailUrl = list.first().artUri,
+            videoId = list.first().path,
+            browseId = null,
+        )
+    }
+    val songRows = tracks.map { track ->
+        ShelfItem(
+            title = track.title,
+            subtitle = track.artist,
+            thumbnailUrl = track.artUri,
+            videoId = track.path,
+            browseId = null,
+        )
+    }
+    return LibraryPage(
+        likedSongs = emptyList(),
+        librarySongs = tracks.map { it.toSong() },
+        shelves = listOf(
+            HomeShelf(title = "الألبومات", items = albumCards, layout = ShelfLayout.CARDS),
+            HomeShelf(title = "الأغاني", items = songRows, layout = ShelfLayout.LIST),
+        ),
+    )
+}
+
 /** A library file as the player's own [Song]. */
 private fun Track.toSong(): Song = Song(
     videoId = path,
@@ -480,6 +538,7 @@ private fun loadArtUri(uri: String): ImageBitmap? = runCatching {
  * the header swaps the browsing view for `NowPlayingScreen`, which is the phone's
  * own composable. The column is the desktop's; the player inside it is his.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContentColumn(
     tracks: List<Track>,
@@ -573,103 +632,31 @@ private fun ContentColumn(
                 )
             }
         } else {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp),
-            ) {
-                val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.take(3)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    albums.forEach { (album, list) ->
-                        Column(Modifier.weight(1f)) {
-                            val art = remember(list.first().artUri) { list.first().artUri?.let(::loadArtUri) }
-                            Box(
-                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                                    .background(BocchiColors.Surface),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (art != null) {
-                                    Image(
-                                        art,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                album,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = BocchiColors.OnSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${list.size} أغاني",
-                                fontSize = 12.sp,
-                                color = BocchiColors.OnSurfaceMuted,
-                            )
-                        }
-                    }
-                    repeat((3 - albums.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-                }
-
-                Spacer(Modifier.height(32.dp))
-                Text(
-                    "الأغاني",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BocchiColors.OnSurface,
-                )
-                Spacer(Modifier.height(8.dp))
-                tracks.forEachIndexed { index, track ->
-                    val active = index == current
-                    Row(
-                        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(6.dp))
-                            .background(if (active) BocchiColors.SurfaceHigher else BocchiColors.SurfaceHigh)
-                            .clickable { onPick(index) }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val art = remember(track.artUri) { track.artUri?.let(::loadArtUri) }
-                        Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(4.dp))
-                                .background(BocchiColors.Surface),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (art != null) {
-                                Image(
-                                    art,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                track.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) BocchiColors.Accent else BocchiColors.OnSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (track.artist.isNotBlank()) {
-                                Text(
-                                    track.artist,
-                                    fontSize = 12.sp,
-                                    color = BocchiColors.OnSurfaceMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-            }
+            // His own Library page with the folder's tracks behind it: the
+            // shelves, the rows and the cards are sharedUi's, not drawn here.
+            val page = remember(tracks) { libraryPage(tracks) }
+            LibraryScreen(
+                signedIn = true,
+                state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(page),
+                listState = rememberLazyListState(),
+                onShelfItemClick = { item ->
+                    val index = songs.indexOfFirst { it.videoId == item.videoId }
+                    if (index >= 0) onPick(index)
+                },
+                onShelfItemLongPress = {},
+                onNewPlaylist = {},
+                onShowAll = {},
+                replay = {},
+                onSignIn = {},
+                onRetry = {},
+                refreshing = false,
+                onRefresh = {},
+                pullState = rememberPullToRefreshState(),
+                contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
+                links = emptyList(),
+                deviceItems = emptyList(),
+                showTitle = false,
+            )
         }
     }
 }
