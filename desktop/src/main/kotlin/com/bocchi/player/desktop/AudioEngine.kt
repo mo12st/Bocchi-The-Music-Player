@@ -38,6 +38,10 @@ class AudioEngine {
     @Volatile private var startFrame: Long = 0
     @Volatile private var gain: Float = 1f
 
+    /** The equalizer and 8D, built for whatever format the last load decoded. */
+    @Volatile var chain: DspChain? = null
+        private set
+
     private var line: SourceDataLine? = null
     private var worker: Thread? = null
     private val lock = Any()
@@ -55,6 +59,9 @@ class AudioEngine {
                 frameRate = decoded.second.frameRate.coerceAtLeast(1f)
                 val frames = decoded.first.size / frameBytes
                 _durationMs.value = (frames * 1000.0 / frameRate).toLong()
+                val c = chain
+                if (c == null || c.centres.size == 0) chain = DspChain(frameRate)
+                chain?.let { it.enabled = eqEnabled; it.eightD = eightD; it.gainsDb = eqGains }
                 startFrame = 0
                 _positionMs.value = 0
             } catch (t: Throwable) {
@@ -97,9 +104,21 @@ class AudioEngine {
                 try {
                     var at = startAt
                     while (at < data.size) {
-                        val w = out.write(data, at, minOf(16_384, data.size - at))
-                        if (w <= 0) break
-                        at += w
+                        val n = minOf(16_384, data.size - at)
+                        val chunk = ByteArray(n)
+                        System.arraycopy(data, at, chunk, 0, n)
+                        // The chain works on a copy: the decoded track stays
+                        // untouched, so turning the equalizer off is instant
+                        // and a seek replays exactly the same samples.
+                        chain?.process(chunk, 0, n)
+                        var written = 0
+                        while (written < n) {
+                            val w = out.write(chunk, written, n - written)
+                            if (w <= 0) break
+                            written += w
+                        }
+                        if (written <= 0) break
+                        at += n
                         startFrame = (at / frameBytes).toLong()
                         _positionMs.value = (startFrame * 1000.0 / frameRate).toLong()
                     }
@@ -145,6 +164,23 @@ class AudioEngine {
     fun setVolume(level: Float) {
         gain = level.coerceIn(0f, 1f)
         line?.let { applyGain(it) }
+    }
+
+    // What the chain should be doing, kept here so a chain built later (on the
+    // next load, at that file's sample rate) starts in the right state.
+    @Volatile private var eqEnabled = false
+    @Volatile private var eightD = false
+    @Volatile private var eqGains = FloatArray(10)
+
+    fun setEqualizer(enabled: Boolean, gains: FloatArray) {
+        eqEnabled = enabled
+        eqGains = gains.copyOf()
+        chain?.let { it.enabled = enabled; it.gainsDb = eqGains }
+    }
+
+    fun setEightD(on: Boolean) {
+        eightD = on
+        chain?.let { it.eightD = on }
     }
 
     fun release() {

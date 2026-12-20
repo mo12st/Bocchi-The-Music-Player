@@ -50,6 +50,12 @@ fun DesktopSettingsPage(
     onSort: (LibrarySort) -> Unit,
     startVolume: Float,
     onStartVolume: (Float) -> Unit,
+    eqGains: FloatArray,
+    onEqGains: (FloatArray) -> Unit,
+    eqPreset: EqPreset,
+    onEqPreset: (EqPreset) -> Unit,
+    eightD: Boolean,
+    onEightD: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -95,6 +101,74 @@ fun DesktopSettingsPage(
                     ),
                 )
             },
+        )
+
+        Section("المعادل")
+
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EqPreset.entries.forEach { preset ->
+                SortChip(preset.label, preset == eqPreset) { onEqPreset(preset) }
+            }
+        }
+
+        // Ten bands, each on its own row: at the narrowest window the column
+        // still fits them, and the page scrolls rather than clipping.
+        DspChain(44_100f).centres.forEachIndexed { index, hz ->
+            BandRow(
+                label = if (hz >= 1_000f) "${(hz / 1_000f).toInt()} kHz" else "${hz.toInt()} Hz",
+                gainDb = eqGains.getOrElse(index) { 0f },
+                onChange = { value ->
+                    val next = eqGains.copyOf()
+                    next[index] = value
+                    onEqGains(next)
+                },
+            )
+        }
+
+        SettingRow(
+            title = "8D",
+            subtitle = "يدور الصوت حوالين راسك",
+            control = {
+                androidx.compose.material3.Switch(
+                    checked = eightD,
+                    onCheckedChange = onEightD,
+                )
+            },
+        )
+    }
+}
+
+/** One band: its frequency, a slider either side of flat, and the number. */
+@Composable
+private fun BandRow(label: String, gainDb: Float, onChange: (Float) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            fontSize = 13.sp,
+            color = BocchiColors.OnSurfaceMuted,
+            modifier = Modifier.width(64.dp),
+        )
+        androidx.compose.material3.Slider(
+            value = gainDb,
+            onValueChange = onChange,
+            valueRange = -12f..12f,
+            modifier = Modifier.weight(1f),
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = BocchiColors.Accent,
+                activeTrackColor = BocchiColors.Accent,
+            ),
+        )
+        Text(
+            "%+.0f dB".format(gainDb),
+            fontSize = 12.sp,
+            color = BocchiColors.OnSurface,
+            modifier = Modifier.width(56.dp).padding(start = 8.dp),
         )
     }
 }
@@ -210,6 +284,33 @@ object DesktopPrefs {
     fun startVolume(): Float = node().getFloat(KEY_START_VOLUME, 0.85f)
 
     fun setStartVolume(value: Float) = node().putFloat(KEY_START_VOLUME, value)
+
+    private const val KEY_EQ_PRESET = "eq_preset"
+    private const val KEY_EQ_GAINS = "eq_gains"
+    private const val KEY_EQ_ENABLED = "equalizer_enabled"
+    private const val KEY_EIGHT_D = "eight_d"
+
+    fun eqPreset(): EqPreset = EqPreset.byName(node().get(KEY_EQ_PRESET, EqPreset.FLAT.name))
+
+    fun setEqPreset(value: EqPreset) = node().put(KEY_EQ_PRESET, value.name)
+
+    /** The per-band gains, as a comma-separated list in band order. */
+    fun eqGains(): FloatArray {
+        val stored = node().get(KEY_EQ_GAINS, "")
+        if (stored.isBlank()) return EqPreset.eqPresetFor(eqPreset())
+        val parsed = stored.split(',').mapNotNull { it.toFloatOrNull() }
+        return if (parsed.size == 10) parsed.toFloatArray() else EqPreset.eqPresetFor(eqPreset())
+    }
+
+    fun setEqGains(gains: FloatArray) = node().put(KEY_EQ_GAINS, gains.joinToString(","))
+
+    fun eqEnabled(): Boolean = node().getBoolean(KEY_EQ_ENABLED, false)
+
+    fun setEqEnabled(value: Boolean) = node().putBoolean(KEY_EQ_ENABLED, value)
+
+    fun eightD(): Boolean = node().getBoolean(KEY_EIGHT_D, false)
+
+    fun setEightD(value: Boolean) = node().putBoolean(KEY_EIGHT_D, value)
 }
 
 /** The order a shelf's items are drawn in, for the sort the settings page sets. */

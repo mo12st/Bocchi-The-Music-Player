@@ -141,6 +141,10 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var current by remember { mutableStateOf(-1) }
     var folder by remember { mutableStateOf(initial) }
     var sort by remember { mutableStateOf(DesktopPrefs.sort()) }
+    var eqPreset by remember { mutableStateOf(DesktopPrefs.eqPreset()) }
+    var eqGains by remember { mutableStateOf(DesktopPrefs.eqGains()) }
+    var eqEnabled by remember { mutableStateOf(DesktopPrefs.eqEnabled()) }
+    var eightD by remember { mutableStateOf(DesktopPrefs.eightD()) }
     var volume by remember { mutableStateOf(DesktopPrefs.startVolume()) }
     var showPlayer by remember { mutableStateOf(false) }
     // Which page the window opens on. The capture sets this so each page gets
@@ -161,6 +165,11 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
     val position = remember { PlaybackPosition() }
     LaunchedEffect(positionMs, playing) { position.report(positionMs, isPlaying = playing) }
+
+    // The chain is rebuilt for each file's own sample rate, so the settings are
+    // pushed again whenever a track loads; these keep the engine in step.
+    LaunchedEffect(eqEnabled, eqGains) { engine.setEqualizer(eqEnabled || eqGains.any { it != 0f }, eqGains) }
+    LaunchedEffect(eightD) { engine.setEightD(eightD) }
 
     LaunchedEffect(folder) {
         if (folder.isNotBlank()) {
@@ -214,6 +223,25 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         onSort = { DesktopPrefs.setSort(it); sort = it },
                         volume = volume,
                         onVolume = { volume = it; DesktopPrefs.setStartVolume(it) },
+                        eqGains = eqGains,
+                        onEqGains = {
+                            eqGains = it
+                            DesktopPrefs.setEqGains(it)
+                            DesktopPrefs.setEqEnabled(true)
+                            eqEnabled = true
+                        },
+                        eqPreset = eqPreset,
+                        onEqPreset = {
+                            eqPreset = it
+                            DesktopPrefs.setEqPreset(it)
+                            val gains = EqPreset.eqPresetFor(it)
+                            eqGains = gains
+                            DesktopPrefs.setEqGains(gains)
+                            DesktopPrefs.setEqEnabled(true)
+                            eqEnabled = true
+                        },
+                        eightD = eightD,
+                        onEightD = { eightD = it; DesktopPrefs.setEightD(it) },
                         page = page,
                         onPage = { page = it },
                         history = history,
@@ -618,6 +646,12 @@ private fun ContentColumn(
     onSort: (LibrarySort) -> Unit,
     volume: Float,
     onVolume: (Float) -> Unit,
+    eqGains: FloatArray,
+    onEqGains: (FloatArray) -> Unit,
+    eqPreset: EqPreset,
+    onEqPreset: (EqPreset) -> Unit,
+    eightD: Boolean,
+    onEightD: (Boolean) -> Unit,
     page: DesktopPage,
     onPage: (DesktopPage) -> Unit,
     history: List<String>,
@@ -722,6 +756,12 @@ private fun ContentColumn(
                 onSort = onSort,
                 startVolume = volume,
                 onStartVolume = onVolume,
+                eqGains = eqGains,
+                onEqGains = onEqGains,
+                eqPreset = eqPreset,
+                onEqPreset = onEqPreset,
+                eightD = eightD,
+                onEightD = onEightD,
             )
         } else if (page == DesktopPage.HOME) {
             val shelves = remember(tracks, history, sort) { homeShelves(tracks, history, sort) }

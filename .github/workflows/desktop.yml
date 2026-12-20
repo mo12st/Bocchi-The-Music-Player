@@ -81,6 +81,12 @@ jobs:
         tar -C $IMG -czf /tmp/bocchi-app-image.tar.gz .
         ls -l /tmp/bocchi-app-image.tar.gz
 
+    - name: Measure the equalizer
+      continue-on-error: true
+      run: |
+        IMG=desktop/build/compose/binaries/main/app/Bocchi
+        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.EqProbeKt
+
     - name: Upload app image
       if: always()
       uses: actions/upload-artifact@v4

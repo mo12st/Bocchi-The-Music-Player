@@ -141,7 +141,10 @@ class DesktopSettings : PlayerSettingsSource {
     override val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
     override val canvasOverCellular = bool("canvas_over_cellular", false)
     override val fullBleedArtwork = bool("full_bleed_artwork", true)
-    override val showTotalDuration = bool("show_total_duration", false)
+    // Elapsed on the left and the track's length on the right, not a countdown
+    // with a minus in front of it: the same preference the phone has, on by
+    // default here because a desktop bar has the room for the total.
+    override val showTotalDuration = bool("show_total_duration", true)
     override val hideSongStatus = bool("hide_song_status", false)
     override val hideLyricsPreview = bool("hide_lyrics_preview", false)
     override val showQueueHistory = bool("show_queue_history", true)
