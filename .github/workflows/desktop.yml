@@ -50,36 +50,37 @@ jobs:
       continue-on-error: true
       run: |
         set +e
-        sudo apt-get install -y -qq imagemagick x11-apps > /dev/null 2>&1
+        sudo apt-get install -y -qq imagemagick ffmpeg > /dev/null 2>&1
         mkdir -p /tmp/music
-        python3 - <<'PYEOF'
-        import wave, struct, math
-        w = wave.open('/tmp/music/Bocchi Test.wav', 'w')
-        w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
-        frames = bytearray()
-        for i in range(44100 * 20):
-            v = int(12000 * math.sin(2 * math.pi * 220 * i / 44100))
-            frames += struct.pack('<hh', v, v)
-        w.writeframes(bytes(frames)); w.close()
-        PYEOF
+        # A cover worth looking at, then a track that carries it in its tags:
+        # an empty sleeve proves nothing about the full-bleed path.
+        convert -size 700x700 gradient:'#f07a8e-#241a33' -swirl 140 /tmp/cover.png
+        ffmpeg -y -f lavfi -i "sine=frequency=220:duration=20" -i /tmp/cover.png \
+          -map 0:a -map 1:v -c:a libmp3lame -b:a 192k -c:v copy -id3v2_version 3 \
+          -metadata title="Bocchi" -metadata artist="Bocchi" -metadata album="Desktop" \
+          -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
+          "/tmp/music/Bocchi.mp3" > /dev/null 2>&1
+        ls -l /tmp/music
         export BOCCHI_LIBRARY=/tmp/music
+        export BOCCHI_REDUCE_ANIMATION=1
         export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE"
         xvfb-run -a -s "-screen 0 900x1000x24" bash -c '
           desktop/build/compose/binaries/main/app/Bocchi/bin/Bocchi &
           app=$!
-          sleep 18
-          import -window root /tmp/bocchi-player.png 2>/dev/null || xwd -root -silent | convert xwd:- /tmp/bocchi-player.png
-          sleep 1
+          sleep 40
+          import -window root /tmp/bocchi-player-40s.png 2>/dev/null
+          sleep 15
+          import -window root /tmp/bocchi-player-55s.png 2>/dev/null
           kill $app 2>/dev/null
         '
-        ls -l /tmp/bocchi-player.png
+        ls -l /tmp/bocchi-player-*.png
 
     - name: Upload screenshot
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: bocchi-desktop-screenshot
-        path: /tmp/bocchi-player.png
+        path: /tmp/bocchi-player-*.png
         if-no-files-found: warn
 
     - name: Smoke run the app image

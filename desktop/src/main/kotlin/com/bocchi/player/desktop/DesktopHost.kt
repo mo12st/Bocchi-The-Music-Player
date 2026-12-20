@@ -158,7 +158,11 @@ class DesktopSettings : PlayerSettingsSource {
     override val preferUsbDac = MutableStateFlow(false)
     override val disableSpotifyCanvas = bool("disable_spotify_canvas", false)
     override val prioritizeSpotifyCanvas = bool("prioritize_spotify_canvas", false)
-    override val reduceAnimation = bool("reduce_animation", false)
+    // A capture rig has no GPU and no patience: the env switch lets a headless
+    // run ask for the resting state instead of waiting out the entry animation.
+    override val reduceAnimation = MutableStateFlow(
+        System.getenv("BOCCHI_REDUCE_ANIMATION") == "1" || prefs.getBoolean("reduce_animation", false)
+    )
     override val reduceDynamicBlur = bool("reduce_dynamic_blur", false)
     override val disableBlendEffects = bool("disable_blend_effects", false)
     override val showNerdStats = bool("show_nerd_stats", false)
