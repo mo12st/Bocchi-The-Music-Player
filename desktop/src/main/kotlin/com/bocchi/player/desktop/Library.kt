@@ -58,19 +58,6 @@ object Library {
     }
 
     /**
-     * Puts the embedded cover where Coil can fetch it: a file of its own in the
-     * cache, named from the track's path so the same cover is written once.
-     */
-    private fun writeArt(track: File, bytes: ByteArray): String? = try {
-        val dir = File(System.getProperty("java.io.tmpdir"), "bocchi-art").apply { mkdirs() }
-        val out = File(dir, track.absolutePath.hashCode().toString(16) + ".img")
-        if (!out.exists() || out.length() != bytes.size.toLong()) out.writeBytes(bytes)
-        out.toURI().toString()
-    } catch (_: Throwable) {
-        null
-    }
-
-    /**
      * Puts the embedded cover somewhere Coil can fetch it: a file of its own in
      * the temp folder, named from the track's path so it is written once.
      */

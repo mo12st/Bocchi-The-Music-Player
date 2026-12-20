@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -102,7 +101,6 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                 )
             }
         } else {
-            val density = LocalDensity.current
             val state = rememberWindowState()
             NowPlayingScreen(
                 song = song,
@@ -150,8 +148,8 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                 lyricsUnavailable = true,
                 lyricsOffsetOpen = false,
                 onDismissLyricsOffset = {},
-                windowWidth = with(density) { state.size.width.toDp() },
-                windowHeight = with(density) { state.size.height.toDp() },
+                windowWidth = state.size.width,
+                windowHeight = state.size.height,
             )
         }
     }
