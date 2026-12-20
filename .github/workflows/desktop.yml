@@ -142,6 +142,7 @@ jobs:
         capture 1440x900 /tmp/bocchi-player-search.png 1500x980x24 SEARCH
         capture 1440x900 /tmp/bocchi-player-settings.png 1500x980x24 SETTINGS
         capture 1100x800 /tmp/bocchi-player-1100x800.png 1180x900x24 LIBRARY
+        capture 1100x800 /tmp/bocchi-player-settings-small.png 1180x900x24 SETTINGS
         ls -l /tmp/bocchi-player-*.png
 
     - name: Upload screenshot

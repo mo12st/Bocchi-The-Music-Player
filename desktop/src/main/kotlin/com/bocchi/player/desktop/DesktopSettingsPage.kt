@@ -89,7 +89,7 @@ fun DesktopSettingsPage(
 
         SettingRow(
             title = "الصوت عند البدء",
-            subtitle = "${(startVolume * 100).toInt()}%",
+            subtitle = String.format(java.util.Locale.ROOT, "%d%%", (startVolume * 100).toInt()),
             control = {
                 Slider(
                     value = startVolume,
@@ -165,7 +165,9 @@ private fun BandRow(label: String, gainDb: Float, onChange: (Float) -> Unit) {
             ),
         )
         Text(
-            "%+.0f dB".format(gainDb),
+            // Locale.ROOT: an Arabic default locale would print the number in
+            // Arabic-Indic digits, which at this size read as punctuation.
+            String.format(java.util.Locale.ROOT, "%+.0f dB", gainDb),
             fontSize = 12.sp,
             color = BocchiColors.OnSurface,
             modifier = Modifier.width(56.dp).padding(start = 8.dp),
