@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +66,11 @@ import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.ShelfLayout
 import com.bocchi.player.data.model.UiState
 import com.bocchi.player.ui.AppUi
+import com.bocchi.player.data.model.SearchFilter
+import com.bocchi.player.data.model.SearchResult
+import com.bocchi.player.ui.icons.BocchiIcons
+import com.bocchi.player.ui.screens.HomeScreen
+import com.bocchi.player.ui.screens.SearchScreen
 import com.bocchi.player.ui.screens.LibraryScreen
 import com.bocchi.player.ui.player.DesktopVolumeRow
 import com.bocchi.player.ui.player.NowPlayingScreen
@@ -133,6 +139,10 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var current by remember { mutableStateOf(-1) }
     var volume by remember { mutableStateOf(0.85f) }
     var showPlayer by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(DesktopPage.LIBRARY) }
+    // What has been played, most recent first. Real history, kept in prefs, so
+    // Home's "recently played" shelf has something true to show.
+    var history by remember { mutableStateOf(History.load()) }
 
     val playing by engine.playing.collectAsState()
     val positionMs by engine.positionMs.collectAsState()
@@ -158,6 +168,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
         current = index
         engine.load(File(track.path))
         engine.setVolume(volume)
+        history = History.record(track.path)
     }
 
     val songs = remember(tracks) { tracks.map { it.toSong() } }
@@ -173,6 +184,8 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                     tracks = tracks,
                     current = current,
                     onPick = ::play,
+                    page = page,
+                    onPage = { page = it },
                     modifier = Modifier.width(420.dp).fillMaxHeight(),
                 )
                 Spacer(Modifier.width(Gap))
@@ -184,6 +197,10 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         tracks = tracks,
                         songs = songs,
                         current = current,
+                        page = page,
+                        onPage = { page = it },
+                        history = history,
+                        nowPlaying = song,
                         showPlayer = showPlayer,
                         onTogglePlayer = { showPlayer = !showPlayer },
                         onPick = ::play,
@@ -264,11 +281,20 @@ private fun LibraryRail(
     tracks: List<Track>,
     current: Int,
     onPick: (Int) -> Unit,
+    page: DesktopPage,
+    onPage: (DesktopPage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(8.dp),
     ) {
+        // Where the phone's tab bar goes on a desktop: the same three pages,
+        // as rows at the head of the rail, which is where the desktop app puts
+        // its own. The grid underneath is untouched.
+        RailNavItem("الرئيسية", BocchiIcons.Home, page == DesktopPage.HOME) { onPage(DesktopPage.HOME) }
+        RailNavItem("بحث", BocchiIcons.Search, page == DesktopPage.SEARCH) { onPage(DesktopPage.SEARCH) }
+        RailNavItem("مكتبتك", BocchiIcons.TabLibrary, page == DesktopPage.LIBRARY) { onPage(DesktopPage.LIBRARY) }
+        Spacer(Modifier.height(8.dp))
         Text(
             "مكتبتك",
             fontSize = 16.sp,
@@ -556,6 +582,10 @@ private fun ContentColumn(
     tracks: List<Track>,
     songs: List<Song>,
     current: Int,
+    page: DesktopPage,
+    onPage: (DesktopPage) -> Unit,
+    history: List<String>,
+    nowPlaying: Song?,
     showPlayer: Boolean,
     onTogglePlayer: () -> Unit,
     onPick: (Int) -> Unit,
@@ -570,7 +600,12 @@ private fun ContentColumn(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (showPlayer) "قيد التشغيل" else "أهلاً",
+                when {
+                    showPlayer -> "قيد التشغيل"
+                    page == DesktopPage.SEARCH -> "بحث"
+                    page == DesktopPage.HOME -> "أهلاً"
+                    else -> "أهلاً"
+                },
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = BocchiColors.OnSurface,
@@ -643,13 +678,78 @@ private fun ContentColumn(
                     windowHeight = 720.dp,
                 )
             }
+        } else if (page == DesktopPage.HOME) {
+            val shelves = remember(tracks, history) { homeShelves(tracks, history) }
+            HomeScreen(
+                state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelves),
+                listState = rememberLazyListState(),
+                onItemClick = { item, _ ->
+                    val index = songs.indexOfFirst { it.videoId == item.videoId }
+                    if (index >= 0) onPick(index)
+                },
+                onRetry = {},
+                refreshing = false,
+                onRefresh = {},
+                pullState = rememberPullToRefreshState(),
+                contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
+                title = null,
+                currentSong = nowPlaying,
+                isPlaying = playing,
+            )
+        } else if (page == DesktopPage.SEARCH) {
+            // His search page, over the folder: the query filters the tracks
+            // that are here rather than asking a service for ones that are not.
+            var query by remember { mutableStateOf("") }
+            val matches = remember(query, songs) {
+                val q = query.trim()
+                if (q.isEmpty()) emptyList()
+                else songs.filter {
+                    it.title.contains(q, true) || it.artist.contains(q, true) ||
+                        it.albumName.orEmpty().contains(q, true)
+                }
+            }
+            SearchScreen(
+                query = query,
+                onQueryChange = { query = it },
+                filter = SearchFilter.ALL,
+                currentSong = nowPlaying,
+                isPlaying = playing,
+                onFilterChange = {},
+                results = if (query.isBlank()) null else UiState.Success(matches.map { SearchResult.Track(it) }),
+                loadingMore = false,
+                onLoadMore = {},
+                listState = rememberLazyListState(),
+                scrollResetTrigger = 0,
+                focusRequested = false,
+                onFocusHandled = {},
+                onSongClick = { list, index ->
+                    val song = list.getOrNull(index) ?: return@SearchScreen
+                    val position = songs.indexOfFirst { it.videoId == song.videoId }
+                    if (position >= 0) onPick(position)
+                },
+                onSongLongPress = {},
+                onSongSwipe = {},
+                onTopResultPlay = {},
+                onTopResultPlaylist = {},
+                onBrowseClick = {},
+                history = emptyList(),
+                suggestions = emptyList(),
+                typeaheadResults = emptyList(),
+                onSubmit = {},
+                onSuggestionClick = {},
+                onHistoryClick = {},
+                onHistoryRemove = {},
+                onHistoryClear = {},
+                contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
+                topPadding = 0.dp,
+            )
         } else {
             // His own Library page with the folder's tracks behind it: the
             // shelves, the rows and the cards are sharedUi's, not drawn here.
-            val page = remember(tracks) { libraryPage(tracks) }
+            val shelvesPage = remember(tracks) { libraryPage(tracks) }
             LibraryScreen(
                 signedIn = true,
-                state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(page),
+                state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelvesPage),
                 listState = rememberLazyListState(),
                 onShelfItemClick = { item ->
                     val index = songs.indexOfFirst { it.videoId == item.videoId }
@@ -673,3 +773,82 @@ private fun ContentColumn(
         }
     }
 }
+
+/** The pages the rail's head switches between, as the phone's tab bar does. */
+private enum class DesktopPage { HOME, SEARCH, LIBRARY }
+
+/** One row of that head: his icon, his label, the page it opens. */
+@Composable
+private fun RailNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(6.dp))
+            .background(if (selected) BocchiColors.SurfaceHigher else BocchiColors.SurfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (selected) BocchiColors.OnSurface else BocchiColors.OnSurfaceMuted,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) BocchiColors.OnSurface else BocchiColors.OnSurfaceMuted,
+        )
+    }
+}
+
+/**
+ * What has been played, newest first, kept in the same preferences node the
+ * folder comes from. Small on purpose: it is a history, not a log.
+ */
+private object History {
+    private const val KEY = "history"
+    private const val LIMIT = 40
+    private fun node() = java.util.prefs.Preferences.userRoot().node("bocchi-desktop")
+
+    fun load(): List<String> =
+        node().get(KEY, "").split('\u0001').filter { it.isNotBlank() }
+
+    fun record(path: String): List<String> {
+        val next = (listOf(path) + load().filterNot { it == path }).take(LIMIT)
+        node().put(KEY, next.joinToString("\u0001"))
+        return next
+    }
+}
+
+/**
+ * Home's shelves, from the folder and the history behind it: what was played
+ * recently, then the albums that are here. No account, so nothing invented.
+ */
+private fun homeShelves(tracks: List<Track>, history: List<String>): List<HomeShelf> {
+    val byPath = tracks.associateBy { it.path }
+    val recent = history.mapNotNull { byPath[it] }.take(10).map { it.toShelfItem() }
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.map { (album, list) ->
+        ShelfItem(
+            title = album,
+            subtitle = "${list.size} أغاني",
+            thumbnailUrl = list.first().artUri,
+            videoId = list.first().path,
+            browseId = null,
+        )
+    }
+    return buildList {
+        if (recent.isNotEmpty()) add(HomeShelf("شُغّل مؤخراً", recent, layout = ShelfLayout.CARDS))
+        add(HomeShelf("الألبومات", albums, layout = ShelfLayout.CARDS))
+        add(HomeShelf("الأغاني", tracks.map { it.toShelfItem() }, layout = ShelfLayout.CARDS))
+    }
+}
+
+private fun Track.toShelfItem() = ShelfItem(
+    title = title,
+    subtitle = artist,
+    thumbnailUrl = artUri,
+    videoId = path,
+    browseId = null,
+)
