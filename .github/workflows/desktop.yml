@@ -122,8 +122,8 @@ jobs:
         # the shared strings are his own resources, not text written here.
         export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE -Duser.language=ar -Duser.country=EG"
         capture() {
-          local size="$1" out="$2" screen="$3"
-          BOCCHI_WINDOW="$size" xvfb-run -a -s "-screen 0 $screen" bash -c "
+          local size="$1" out="$2" screen="$3" page="$4"
+          BOCCHI_WINDOW="$size" BOCCHI_PAGE="$page" xvfb-run -a -s "-screen 0 $screen" bash -c "
             desktop/build/compose/binaries/main/app/Bocchi/bin/Bocchi &
             app=\$!
             sleep 40
@@ -131,8 +131,10 @@ jobs:
             kill \$app 2>/dev/null
           "
         }
-        capture 1440x900 /tmp/bocchi-player-430x900.png 1500x980x24
-        capture 1100x800 /tmp/bocchi-player-1100x800.png 1180x900x24
+        capture 1440x900 /tmp/bocchi-player-430x900.png 1500x980x24 LIBRARY
+        capture 1440x900 /tmp/bocchi-player-home.png 1500x980x24 HOME
+        capture 1440x900 /tmp/bocchi-player-search.png 1500x980x24 SEARCH
+        capture 1100x800 /tmp/bocchi-player-1100x800.png 1180x900x24 LIBRARY
         ls -l /tmp/bocchi-player-*.png
 
     - name: Upload screenshot

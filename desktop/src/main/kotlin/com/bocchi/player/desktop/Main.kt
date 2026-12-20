@@ -139,7 +139,14 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var current by remember { mutableStateOf(-1) }
     var volume by remember { mutableStateOf(0.85f) }
     var showPlayer by remember { mutableStateOf(false) }
-    var page by remember { mutableStateOf(DesktopPage.LIBRARY) }
+    // Which page the window opens on. The capture sets this so each page gets
+    // a frame of its own; a person just clicks the rail.
+    var page by remember {
+        mutableStateOf(
+            runCatching { DesktopPage.valueOf(System.getenv("BOCCHI_PAGE") ?: "LIBRARY") }
+                .getOrDefault(DesktopPage.LIBRARY),
+        )
+    }
     // What has been played, most recent first. Real history, kept in prefs, so
     // Home's "recently played" shelf has something true to show.
     var history by remember { mutableStateOf(History.load()) }
