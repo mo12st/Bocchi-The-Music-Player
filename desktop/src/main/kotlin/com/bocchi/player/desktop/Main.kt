@@ -187,31 +187,39 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
 @Composable
 private fun TopBar() {
+    // The bar is the same three columns as the body, so the wordmark sits over
+    // the library and the search field is exactly the content column: nothing
+    // in it lands on a line the panels below do not also sit on.
     Row(
         modifier = Modifier.fillMaxWidth().height(TopBarHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "بوتشي",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = BocchiColors.OnSurface,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-        Spacer(Modifier.width(24.dp))
-        Box(
-            Modifier.width(474.dp).height(48.dp).clip(CircleShape)
-                .background(BocchiColors.SurfaceHigher),
-            contentAlignment = Alignment.CenterStart,
-        ) {
+        Box(Modifier.width(420.dp), contentAlignment = Alignment.CenterStart) {
             Text(
-                "ابحث في مكتبتك",
-                color = BocchiColors.OnSurfaceMuted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(start = 20.dp),
+                "بوتشي",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = BocchiColors.OnSurface,
+                modifier = Modifier.padding(start = 16.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(Gap))
+        Box(Modifier.weight(1f)) {
+            Box(
+                Modifier.fillMaxWidth().height(40.dp).clip(CircleShape)
+                    .background(BocchiColors.SurfaceHigher),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    "ابحث في مكتبتك",
+                    color = BocchiColors.OnSurfaceMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(start = 20.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(Gap))
+        Spacer(Modifier.width(420.dp))
     }
 }
 
@@ -291,8 +299,10 @@ private fun NowPlayingRail(
             Text("—", color = BocchiColors.OnSurfaceMuted)
         } else {
             val art = remember(song.thumbnailUrl) { song.thumbnailUrl?.let(::loadArtUri) }
+            // Square, full rail width: a cover is square art, and a slot that
+            // letterboxes it is the one thing Spotify never does.
             Box(
-                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
                     .background(BocchiColors.Surface),
                 contentAlignment = Alignment.Center,
             ) {
@@ -321,11 +331,11 @@ private fun NowPlayingRail(
             Spacer(Modifier.height(24.dp))
             Text("التالي", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
             Spacer(Modifier.height(8.dp))
-            upcoming.forEach { track ->
+            LazyColumn(Modifier.weight(1f)) {
+                itemsIndexed(upcoming, key = { _, t -> t.path }) { offset, track ->
                 Row(
                     Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(6.dp))
-                        .clickable { onPick(upcoming.indexOf(track)) }
-                        .padding(horizontal = 4.dp),
+                        .clickable { onPick(offset) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val art = remember(track.artUri) { track.artUri?.let(::loadArtUri) }
@@ -354,6 +364,7 @@ private fun NowPlayingRail(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
                 }
             }
         }
@@ -480,7 +491,7 @@ private fun ContentColumn(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 20.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
