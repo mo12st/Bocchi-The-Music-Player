@@ -1,9 +1,14 @@
 package com.bocchi.player.ui.player
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 
 /**
  * The phone's own transport, in a column, for a window that puts it in a bar
@@ -41,16 +46,23 @@ fun DesktopScrubberAndTransport(
             onScrub = onScrub,
             onScrubFinished = onScrubFinished,
         )
-        TransportRow(
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            previousEnabled = previousEnabled,
-            nextEnabled = nextEnabled,
-            onPrevious = onPrevious,
-            onPlayPause = onPlayPause,
-            onNext = onNext,
-            compact = true,
-        )
+        // The bar is 72 px: a progress row plus the transport, with the
+        // transport drawn at the size that fits it rather than the size it
+        // takes on a phone. Same composable, scaled to the bar.
+        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.scale(0.62f)) {
+                TransportRow(
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    previousEnabled = previousEnabled,
+                    nextEnabled = nextEnabled,
+                    onPrevious = onPrevious,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    compact = true,
+                )
+            }
+        }
     }
 }
 

@@ -3,6 +3,10 @@ package com.bocchi.player.desktop
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +97,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var current by remember { mutableStateOf(-1) }
     var volume by remember { mutableStateOf(0.85f) }
+    var showPlayer by remember { mutableStateOf(false) }
 
     val playing by engine.playing.collectAsState()
     val positionMs by engine.positionMs.collectAsState()
@@ -124,7 +129,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
     Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
         Column(Modifier.fillMaxSize().padding(Gap)) {
-            TopBar(trackCount = tracks.size)
+            TopBar()
 
             Spacer(Modifier.height(Gap))
             Row(Modifier.fillMaxWidth().weight(1f)) {
@@ -139,61 +144,18 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                         .background(BocchiColors.SurfaceHigh),
                 ) {
-                    if (song != null) {
-                        NowPlayingScreen(
-                            song = song,
-                            isPlaying = playing,
-                            isLoading = false,
-                            position = position,
-                            durationMs = durationMs,
-                            audioVersionSwitching = false,
-                            qualityUpgraded = false,
-                            queue = songs,
-                            queueIndex = current,
-                            hasPrevious = current > 0,
-                            hasNext = current < songs.lastIndex,
-                            repeatMode = RepeatModes.OFF,
-                            shuffleEnabled = false,
-                            autoplayEnabled = true,
-                            signedIn = false,
-                            accountName = null,
-                            likeStatus = LikeStatus.INDIFFERENT,
-                            onToggleLike = {},
-                            onPlayPause = { engine.toggle() },
-                            onNext = { play(current + 1) },
-                            onPrevious = { if (current > 0) play(current - 1) },
-                            previousRestarts = { false },
-                            currentPlaybackSong = { song },
-                            onBlockedControl = {},
-                            onSeek = { engine.seekTo(it) },
-                            onSeekFraction = { f -> engine.seekTo((f * durationMs).toLong()) },
-                            onToggleShuffle = {},
-                            onCycleRepeat = {},
-                            onToggleAutoplay = {},
-                            onJumpTo = { play(it) },
-                            onRemoveFromQueue = {},
-                            onMoveInQueue = { _, _ -> },
-                            onClearQueue = {},
-                            onOpenMenu = {},
-                            onOpenAlbum = {},
-                            onOpenArtist = { _, _ -> },
-                            onOpenPlaybackSource = {},
-                            onListenTogether = {},
-                            lyrics = null,
-                            lyricsSource = null,
-                            lyricsProviderStates = emptyMap(),
-                            onSelectLyricsProvider = {},
-                            lyricsUnavailable = true,
-                            lyricsOffsetOpen = false,
-                            onDismissLyricsOffset = {},
-                            windowWidth = 960.dp,
-                            windowHeight = 720.dp,
-                        )
-                    } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Bocchi", color = BocchiColors.OnSurfaceMuted)
-                        }
-                    }
+                    ContentColumn(
+                        tracks = tracks,
+                        songs = songs,
+                        current = current,
+                        showPlayer = showPlayer,
+                        onTogglePlayer = { showPlayer = !showPlayer },
+                        onPick = ::play,
+                        playing = playing,
+                        position = position,
+                        durationMs = durationMs,
+                        engine = engine,
+                    )
                 }
                 Spacer(Modifier.width(Gap))
                 NowPlayingRail(song = song, modifier = Modifier.width(420.dp).fillMaxHeight())
@@ -219,7 +181,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 }
 
 @Composable
-private fun TopBar(trackCount: Int) {
+private fun TopBar() {
     Row(
         modifier = Modifier.fillMaxWidth().height(TopBarHeight),
         verticalAlignment = Alignment.CenterVertically,
@@ -245,12 +207,6 @@ private fun TopBar(trackCount: Int) {
             )
         }
         Spacer(Modifier.weight(1f))
-        Text(
-            "$trackCount",
-            color = BocchiColors.OnSurfaceMuted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(end = 16.dp),
-        )
     }
 }
 
@@ -330,7 +286,14 @@ private fun NowPlayingRail(song: Song?, modifier: Modifier = Modifier) {
                     .background(BocchiColors.Surface),
                 contentAlignment = Alignment.Center,
             ) {
-                if (art != null) Image(art, contentDescription = null, modifier = Modifier.fillMaxSize())
+                if (art != null) {
+                    Image(
+                        art,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -444,3 +407,206 @@ private fun loadArtUri(uri: String): ImageBitmap? = runCatching {
     val file = if (uri.startsWith("file:")) File(java.net.URI(uri)) else File(uri)
     SkiaImage.makeFromEncoded(file.readBytes()).toComposeImageBitmap()
 }.getOrNull()
+
+/**
+ * Spotify's content column, at the numbers measured off the real app: 40 px
+ * side padding, 24 px / 700 section titles, compact rows on a 56 px pitch with
+ * 48 px thumbnails.
+ *
+ * His player is a mode inside this column, not the column itself: the button in
+ * the header swaps the browsing view for `NowPlayingScreen`, which is the phone's
+ * own composable. The column is the desktop's; the player inside it is his.
+ */
+@Composable
+private fun ContentColumn(
+    tracks: List<Track>,
+    songs: List<Song>,
+    current: Int,
+    showPlayer: Boolean,
+    onTogglePlayer: () -> Unit,
+    onPick: (Int) -> Unit,
+    playing: Boolean,
+    position: PlaybackPosition,
+    durationMs: Long,
+    engine: AudioEngine,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 20.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (showPlayer) "قيد التشغيل" else "أهلاً",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = BocchiColors.OnSurface,
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(BocchiColors.SurfaceHigher)
+                    .clickable { onTogglePlayer() }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    if (showPlayer) "المكتبة" else "المشغّل",
+                    fontSize = 13.sp,
+                    color = BocchiColors.OnSurface,
+                )
+            }
+        }
+
+        if (showPlayer && songs.getOrNull(current) != null) {
+            val song = songs[current]
+            Box(Modifier.fillMaxSize()) {
+                NowPlayingScreen(
+                    song = song,
+                    isPlaying = playing,
+                    isLoading = false,
+                    position = position,
+                    durationMs = durationMs,
+                    audioVersionSwitching = false,
+                    qualityUpgraded = false,
+                    queue = songs,
+                    queueIndex = current,
+                    hasPrevious = current > 0,
+                    hasNext = current < songs.lastIndex,
+                    repeatMode = RepeatModes.OFF,
+                    shuffleEnabled = false,
+                    autoplayEnabled = true,
+                    signedIn = false,
+                    accountName = null,
+                    likeStatus = LikeStatus.INDIFFERENT,
+                    onToggleLike = {},
+                    onPlayPause = { engine.toggle() },
+                    onNext = { onPick(current + 1) },
+                    onPrevious = { if (current > 0) onPick(current - 1) },
+                    previousRestarts = { false },
+                    currentPlaybackSong = { song },
+                    onBlockedControl = {},
+                    onSeek = { engine.seekTo(it) },
+                    onSeekFraction = { f -> engine.seekTo((f * durationMs).toLong()) },
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onToggleAutoplay = {},
+                    onJumpTo = { onPick(it) },
+                    onRemoveFromQueue = {},
+                    onMoveInQueue = { _, _ -> },
+                    onClearQueue = {},
+                    onOpenMenu = {},
+                    onOpenAlbum = {},
+                    onOpenArtist = { _, _ -> },
+                    onOpenPlaybackSource = {},
+                    onListenTogether = {},
+                    lyrics = null,
+                    lyricsSource = null,
+                    lyricsProviderStates = emptyMap(),
+                    onSelectLyricsProvider = {},
+                    lyricsUnavailable = true,
+                    lyricsOffsetOpen = false,
+                    onDismissLyricsOffset = {},
+                    windowWidth = 960.dp,
+                    windowHeight = 720.dp,
+                )
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp),
+            ) {
+                val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.take(3)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    albums.forEach { (album, list) ->
+                        Column(Modifier.weight(1f)) {
+                            val art = remember(list.first().artUri) { list.first().artUri?.let(::loadArtUri) }
+                            Box(
+                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+                                    .background(BocchiColors.Surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (art != null) {
+                                    Image(
+                                        art,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                album,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BocchiColors.OnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "${list.size} أغنية",
+                                fontSize = 12.sp,
+                                color = BocchiColors.OnSurfaceMuted,
+                            )
+                        }
+                    }
+                    repeat((3 - albums.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                }
+
+                Spacer(Modifier.height(32.dp))
+                Text(
+                    "الأغاني",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BocchiColors.OnSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                tracks.forEachIndexed { index, track ->
+                    val active = index == current
+                    Row(
+                        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(6.dp))
+                            .background(if (active) BocchiColors.SurfaceHigher else BocchiColors.SurfaceHigh)
+                            .clickable { onPick(index) }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val art = remember(track.artUri) { track.artUri?.let(::loadArtUri) }
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(4.dp))
+                                .background(BocchiColors.Surface),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (art != null) {
+                                Image(
+                                    art,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                track.title,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) BocchiColors.Accent else BocchiColors.OnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (track.artist.isNotBlank()) {
+                                Text(
+                                    track.artist,
+                                    fontSize = 12.sp,
+                                    color = BocchiColors.OnSurfaceMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
