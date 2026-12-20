@@ -136,6 +136,13 @@ fun SearchScreen(
      */
     topPadding: Dp,
     /**
+     * What the field asks for and what the page says when there is nothing to
+     * show. The phone leaves both to its resources, which promise a catalogue;
+     * a desktop searching a folder says what it actually searches.
+     */
+    fieldHint: String? = null,
+    emptyHint: String? = null,
+    /**
      * Whether the page draws its own search field. The desktop's sidebar has
      * the one search box the window needs, so the page there is results only.
      */
@@ -239,7 +246,7 @@ fun SearchScreen(
                     } else if (searchingAddons) {
                         stringResource(Res.string.search_addons_hint)
                     } else {
-                        stringResource(Res.string.search_hint)
+                        fieldHint ?: stringResource(Res.string.search_hint)
                     },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
                 )
@@ -330,7 +337,7 @@ fun SearchScreen(
                     }
                 }
                 results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
+                    item { MessageState(emptyHint ?: stringResource(Res.string.search_empty)) }
                 } else {
                     recentSearches(
                         history = history,

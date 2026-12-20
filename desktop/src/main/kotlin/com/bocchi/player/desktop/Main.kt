@@ -749,6 +749,8 @@ private fun ContentColumn(
                 onHistoryClear = {},
                 contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
                 topPadding = 0.dp,
+                fieldHint = "ابحث في مكتبتك",
+                emptyHint = "اكتب اسم أغنية أو فنان من مكتبتك",
             )
         } else {
             // His own Library page with the folder's tracks behind it: the
