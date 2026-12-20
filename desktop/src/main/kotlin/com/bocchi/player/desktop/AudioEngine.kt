@@ -75,7 +75,15 @@ class AudioEngine {
             val fmt = format ?: return
             if (worker != null) return
             val info = DataLine.Info(SourceDataLine::class.java, fmt)
-            val out = AudioSystem.getLine(info) as? SourceDataLine ?: run {
+            // getLine throws rather than answering null on a machine with no
+            // sound card at all, which is every headless build box. That is a
+            // missing output, not a crash: say so and let the player draw.
+            val out = try {
+                AudioSystem.getLine(info) as? SourceDataLine
+            } catch (t: Throwable) {
+                null
+            }
+            if (out == null) {
                 _error.value = "no audio output for ${fmt.sampleRate.toInt()} Hz"
                 return
             }
