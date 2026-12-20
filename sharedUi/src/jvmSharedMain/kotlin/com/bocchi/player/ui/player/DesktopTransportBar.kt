@@ -2,6 +2,8 @@ package com.bocchi.player.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -22,10 +24,12 @@ import androidx.compose.ui.unit.dp
  * its own scrubber would be a second player, and the point of this one is that
  * it is the same player.
  *
- * The bar is 72 px tall, so the two rows are 40 and 32: the transport sits on
- * top and the progress bar under it, which is the order the desktop app uses.
+ * The bar is 72 px tall and the scrubber's own block is 42, so the transport
+ * gets 36 of it: the two together have to fit the bar, and the scrubber keeps
+ * the room its times need under the bar. The transport sits on top and the
+ * progress bar under it, which is the order the desktop app uses.
  */
-private val TransportBoxHeight = 40.dp
+private val TransportBoxHeight = 36.dp
 
 /**
  * The row spreads its three targets across the width it is given, so it is
@@ -33,8 +37,8 @@ private val TransportBoxHeight = 40.dp
  * the measured bar has - and 0.53 makes the compact play button 31 px, the
  * 32 px circle the desktop app draws.
  */
-private val TransportScale = 0.53f
-private val TransportRowWidth = 353.dp
+private val TransportScale = 0.474f
+private val TransportRowWidth = 394.dp
 
 /** The measured progress bar: 518 px wide, 12 px tall. */
 private val ScrubberWidth = 518.dp
@@ -54,7 +58,11 @@ fun DesktopScrubberAndTransport(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.fillMaxWidth().fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         // Same composable, drawn at the size the bar has room for rather than
         // the size it takes on a phone. The box reports the scaled height so
         // the row does not push the progress bar out of the bar.
@@ -74,8 +82,10 @@ fun DesktopScrubberAndTransport(
         }
         // The measured bar runs 518 px between its two times; the centre zone
         // is wider than that, so the progress bar stops at the measured width
-        // instead of stretching to the zone.
-        Box(Modifier.widthIn(max = ScrubberWidth).fillMaxWidth()) {
+        // instead of stretching to the zone. It takes the height that is left,
+        // which is the height it asks for: compressing it would put its times
+        // under the bar and out of the window.
+        Box(Modifier.weight(1f).widthIn(max = ScrubberWidth).fillMaxWidth()) {
             PlayerScrubber(
                 shown = shown,
                 durationMs = durationMs,
