@@ -46,17 +46,27 @@ jobs:
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
 
-    - name: Trim and measure the image
+    - name: jlink runtime and measure
       continue-on-error: true
       run: |
+        set -x
         IMG=desktop/build/compose/binaries/main/app/Bocchi
         du -sh $IMG
-        # The JDK's own source zip is 20 MB of source code no runtime reads.
-        rm -f $IMG/lib/runtime/lib/src.zip
-        # Debug symbols in the JVM and Skia libraries.
-        find $IMG/lib -name "*.so" -exec strip --strip-unneeded {} \; 2>/dev/null || true
-        du -sh $IMG
         du -sh $IMG/lib/runtime
+        JDK_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
+        echo "jdk: $JDK_HOME"
+        rm -rf /tmp/jre
+        "$JDK_HOME/bin/jlink" \
+          --module-path "$JDK_HOME/jmods" \
+          --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.prefs,java.xml,java.datatransfer,java.instrument,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.localedata \
+          --include-locales=en,ar \
+          --strip-debug --no-header-files --no-man-pages --compress=2 \
+          --output /tmp/jre
+        du -sh /tmp/jre
+        rm -rf $IMG/lib/runtime
+        cp -r /tmp/jre $IMG/lib/runtime
+        du -sh $IMG/lib/runtime
+        du -sh $IMG
         tar -C $IMG -czf /tmp/bocchi-app-image.tar.gz .
         ls -l /tmp/bocchi-app-image.tar.gz
 

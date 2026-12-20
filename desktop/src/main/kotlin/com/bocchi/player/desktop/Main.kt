@@ -158,7 +158,12 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                     )
                 }
                 Spacer(Modifier.width(Gap))
-                NowPlayingRail(song = song, modifier = Modifier.width(420.dp).fillMaxHeight())
+                NowPlayingRail(
+                    song = song,
+                    upcoming = tracks.drop(current + 1).take(6),
+                    onPick = { offset -> play(current + 1 + offset) },
+                    modifier = Modifier.width(420.dp).fillMaxHeight(),
+                )
             }
 
             Spacer(Modifier.height(Gap))
@@ -271,7 +276,12 @@ private fun LibraryRail(
 }
 
 @Composable
-private fun NowPlayingRail(song: Song?, modifier: Modifier = Modifier) {
+private fun NowPlayingRail(
+    song: Song?,
+    upcoming: List<Track>,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(16.dp),
     ) {
@@ -307,6 +317,44 @@ private fun NowPlayingRail(song: Song?, modifier: Modifier = Modifier) {
             if (song.artist.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(song.artist, fontSize = 14.sp, color = BocchiColors.OnSurfaceMuted)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("التالي", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
+            Spacer(Modifier.height(8.dp))
+            upcoming.forEach { track ->
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(6.dp))
+                        .clickable { onPick(upcoming.indexOf(track)) }
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val art = remember(track.artUri) { track.artUri?.let(::loadArtUri) }
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(BocchiColors.Surface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (art != null) {
+                            Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            track.title,
+                            fontSize = 13.sp,
+                            color = BocchiColors.OnSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            track.artist,
+                            fontSize = 11.sp,
+                            color = BocchiColors.OnSurfaceMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
@@ -542,7 +590,7 @@ private fun ContentColumn(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                "${list.size} أغنية",
+                                "${list.size} أغاني",
                                 fontSize = 12.sp,
                                 color = BocchiColors.OnSurfaceMuted,
                             )
