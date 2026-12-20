@@ -85,7 +85,7 @@ class DspChain(private val sampleRate: Float) {
                 delayAt = (delayAt + 1) % delayFrames
 
                 val angle = phase
-                val pan = sin(angle)            // -1 left .. +1 right
+                val pan = sin(angle).toFloat()   // -1 left .. +1 right
                 val wide = 0.55f + 0.45f * cos(angle).toFloat()
                 val leftOut = (l * (1f - 0.35f * pan) + tailR * 0.28f * wide)
                 val rightOut = (r * (1f + 0.35f * pan) + tailL * 0.28f * wide)

@@ -11,7 +11,7 @@ import kotlin.math.abs
  * band's centre, which is what says the bands are separate rather than one
  * wide tone control. Run from the packaged app image:
  *
- *     java -cp "app/lib/app/*" com.bocchi.player.desktop.EqProbeKt
+ *     java -cp "app/lib/app" + the jars inside it, com.bocchi.player.desktop.EqProbeKt
  */
 fun main() {
     val rate = 44_100f
