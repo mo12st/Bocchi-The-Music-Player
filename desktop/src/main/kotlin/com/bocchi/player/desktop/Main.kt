@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.IconButton
@@ -67,6 +68,7 @@ import com.bocchi.player.data.model.ShelfLayout
 import com.bocchi.player.data.model.UiState
 import com.bocchi.player.ui.AppUi
 import com.bocchi.player.data.model.SearchFilter
+import com.bocchi.player.data.settings.LibrarySort
 import com.bocchi.player.data.model.SearchResult
 import com.bocchi.player.ui.icons.BocchiIcons
 import com.bocchi.player.ui.screens.HomeScreen
@@ -137,7 +139,9 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var current by remember { mutableStateOf(-1) }
-    var volume by remember { mutableStateOf(0.85f) }
+    var folder by remember { mutableStateOf(initial) }
+    var sort by remember { mutableStateOf(DesktopPrefs.sort()) }
+    var volume by remember { mutableStateOf(DesktopPrefs.startVolume()) }
     var showPlayer by remember { mutableStateOf(false) }
     // Which page the window opens on. The capture sets this so each page gets
     // a frame of its own; a person just clicks the rail.
@@ -158,9 +162,9 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     val position = remember { PlaybackPosition() }
     LaunchedEffect(positionMs, playing) { position.report(positionMs, isPlaying = playing) }
 
-    LaunchedEffect(initial) {
-        if (initial.isNotBlank()) {
-            tracks = withContext(Dispatchers.IO) { Library.scan(File(initial)) }
+    LaunchedEffect(folder) {
+        if (folder.isNotBlank()) {
+            tracks = withContext(Dispatchers.IO) { Library.scan(File(folder)) }
             onDiskIds.set(tracks.map { it.path }.toSet())
             if (tracks.isNotEmpty()) {
                 current = 0
@@ -183,7 +187,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
     Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
         Column(Modifier.fillMaxSize().padding(Gap)) {
-            TopBar()
+            TopBar(onSettings = { page = DesktopPage.SETTINGS })
 
             Spacer(Modifier.height(Gap))
             Row(Modifier.fillMaxWidth().weight(1f)) {
@@ -204,6 +208,12 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         tracks = tracks,
                         songs = songs,
                         current = current,
+                        folder = folder,
+                        onFolder = { DesktopPrefs.setFolder(it); folder = it },
+                        sort = sort,
+                        onSort = { DesktopPrefs.setSort(it); sort = it },
+                        volume = volume,
+                        onVolume = { volume = it; DesktopPrefs.setStartVolume(it) },
                         page = page,
                         onPage = { page = it },
                         history = history,
@@ -246,7 +256,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 }
 
 @Composable
-private fun TopBar() {
+private fun TopBar(onSettings: () -> Unit) {
     // The bar is the same three columns as the body, so the wordmark sits over
     // the library and the search field is exactly the content column: nothing
     // in it lands on a line the panels below do not also sit on.
@@ -279,7 +289,18 @@ private fun TopBar() {
             }
         }
         Spacer(Modifier.width(Gap))
-        Spacer(Modifier.width(420.dp))
+        // The right end of the bar was empty; this is where the settings live,
+        // the same place the desktop app puts its own.
+        Box(Modifier.width(420.dp), contentAlignment = Alignment.CenterEnd) {
+            IconButton(onClick = onSettings, modifier = Modifier.padding(end = 8.dp)) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = "الإعدادات",
+                    tint = BocchiColors.OnSurfaceMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
     }
 }
 
@@ -526,8 +547,10 @@ private fun PlayerBar(
  * [ShelfItem.videoId] is a track path, so a click comes back as a track to play
  * rather than as a page to open.
  */
-private fun libraryPage(tracks: List<Track>): LibraryPage {
-    val albums = tracks.groupBy { it.album.ifBlank { "—" } }
+private fun libraryPage(tracks: List<Track>, sort: LibrarySort = LibrarySort.DEFAULT): LibraryPage {
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries
+        .sortedFor(sort) { it.key }
+        .associate { it.key to it.value }
     val albumCards = albums.map { (album, list) ->
         ShelfItem(
             title = album,
@@ -537,7 +560,7 @@ private fun libraryPage(tracks: List<Track>): LibraryPage {
             browseId = null,
         )
     }
-    val songRows = tracks.map { track ->
+    val songRows = tracks.sortedFor(sort) { it.title }.map { track ->
         ShelfItem(
             title = track.title,
             subtitle = track.artist,
@@ -589,6 +612,12 @@ private fun ContentColumn(
     tracks: List<Track>,
     songs: List<Song>,
     current: Int,
+    folder: String,
+    onFolder: (String) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
+    volume: Float,
+    onVolume: (Float) -> Unit,
     page: DesktopPage,
     onPage: (DesktopPage) -> Unit,
     history: List<String>,
@@ -685,8 +714,17 @@ private fun ContentColumn(
                     windowHeight = 720.dp,
                 )
             }
+        } else if (page == DesktopPage.SETTINGS) {
+            DesktopSettingsPage(
+                folder = folder,
+                onFolder = onFolder,
+                sort = sort,
+                onSort = onSort,
+                startVolume = volume,
+                onStartVolume = onVolume,
+            )
         } else if (page == DesktopPage.HOME) {
-            val shelves = remember(tracks, history) { homeShelves(tracks, history) }
+            val shelves = remember(tracks, history, sort) { homeShelves(tracks, history, sort) }
             HomeScreen(
                 state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelves),
                 listState = rememberLazyListState(),
@@ -759,7 +797,7 @@ private fun ContentColumn(
         } else {
             // His own Library page with the folder's tracks behind it: the
             // shelves, the rows and the cards are sharedUi's, not drawn here.
-            val shelvesPage = remember(tracks) { libraryPage(tracks) }
+            val shelvesPage = remember(tracks, sort) { libraryPage(tracks, sort) }
             LibraryScreen(
                 signedIn = true,
                 state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelvesPage),
@@ -788,7 +826,7 @@ private fun ContentColumn(
 }
 
 /** The pages the rail's head switches between, as the phone's tab bar does. */
-private enum class DesktopPage { HOME, SEARCH, LIBRARY }
+private enum class DesktopPage { HOME, SEARCH, LIBRARY, SETTINGS }
 
 /** One row of that head: his icon, his label, the page it opens. */
 @Composable
@@ -839,10 +877,15 @@ private object History {
  * Home's shelves, from the folder and the history behind it: what was played
  * recently, then the albums that are here. No account, so nothing invented.
  */
-private fun homeShelves(tracks: List<Track>, history: List<String>): List<HomeShelf> {
+private fun homeShelves(
+    tracks: List<Track>,
+    history: List<String>,
+    sort: LibrarySort = LibrarySort.DEFAULT,
+): List<HomeShelf> {
     val byPath = tracks.associateBy { it.path }
     val recent = history.mapNotNull { byPath[it] }.take(10).map { it.toShelfItem() }
-    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.map { (album, list) ->
+    val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.sortedFor(sort) { it.key }
+        .map { (album, list) ->
         ShelfItem(
             title = album,
             subtitle = "${list.size} أغاني",
@@ -854,7 +897,13 @@ private fun homeShelves(tracks: List<Track>, history: List<String>): List<HomeSh
     return buildList {
         if (recent.isNotEmpty()) add(HomeShelf("شُغّل مؤخراً", recent, layout = ShelfLayout.CARDS))
         add(HomeShelf("الألبومات", albums, layout = ShelfLayout.CARDS))
-        add(HomeShelf("الأغاني", tracks.map { it.toShelfItem() }, layout = ShelfLayout.CARDS))
+        add(
+            HomeShelf(
+                "الأغاني",
+                tracks.sortedFor(sort) { it.title }.map { it.toShelfItem() },
+                layout = ShelfLayout.CARDS,
+            ),
+        )
     }
 }
 

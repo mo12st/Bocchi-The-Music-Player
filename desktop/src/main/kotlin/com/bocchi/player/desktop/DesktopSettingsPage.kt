@@ -1,0 +1,220 @@
+package com.bocchi.player.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bocchi.player.data.settings.LibrarySort
+import java.io.File
+import java.util.prefs.Preferences
+import javax.swing.JFileChooser
+
+/**
+ * The desktop's settings page, in the phone's row shape.
+ *
+ * Only rows that do something are here. Every one of them is backed by a
+ * preference key that already exists in `AppSettings` on the phone - the folder
+ * is the desktop's own, since a computer has no download directory to inherit -
+ * and every one of them changes the app the moment it is touched. Rows for
+ * features the desktop does not have yet (equalizer, scrobbling, accounts,
+ * plugins) are absent rather than present and inert.
+ */
+@Composable
+fun DesktopSettingsPage(
+    folder: String,
+    onFolder: (String) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
+    startVolume: Float,
+    onStartVolume: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 32.dp)),
+    ) {
+        Section("المكتبة")
+
+        SettingRow(
+            title = "مجلد المكتبة",
+            subtitle = folder.ifBlank { "لم يُحدَّد مجلد بعد" },
+            action = "تغيير",
+            onAction = {
+                pickFolder(folder)?.let(onFolder)
+            },
+        )
+
+        SettingRow(
+            title = "ترتيب المكتبة",
+            subtitle = "ترتيب الألبومات والأغاني في المكتبة",
+            control = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SortChip("كما هو", sort == LibrarySort.DEFAULT) { onSort(LibrarySort.DEFAULT) }
+                    SortChip("أبجدي", sort == LibrarySort.TITLE_ASC) { onSort(LibrarySort.TITLE_ASC) }
+                    SortChip("تنازلي", sort == LibrarySort.TITLE_DESC) { onSort(LibrarySort.TITLE_DESC) }
+                }
+            },
+        )
+
+        Section("التشغيل")
+
+        SettingRow(
+            title = "الصوت عند البدء",
+            subtitle = "${(startVolume * 100).toInt()}%",
+            control = {
+                Slider(
+                    value = startVolume,
+                    onValueChange = onStartVolume,
+                    modifier = Modifier.width(200.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = BocchiColors.Accent,
+                        activeTrackColor = BocchiColors.Accent,
+                    ),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(
+        title,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        color = BocchiColors.OnSurface,
+        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+    )
+}
+
+/** One row: what it is, what it is set to, and the control that changes it. */
+@Composable
+private fun SettingRow(
+    title: String,
+    subtitle: String,
+    action: String? = null,
+    onAction: () -> Unit = {},
+    control: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(6.dp))
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 15.sp,
+                color = BocchiColors.OnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                fontSize = 13.sp,
+                color = BocchiColors.OnSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        if (control != null) {
+            control()
+        } else if (action != null) {
+            Box(
+                Modifier.clip(RoundedCornerShape(999.dp)).background(BocchiColors.SurfaceHigher)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(action, fontSize = 13.sp, color = BocchiColors.OnSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(999.dp))
+            .background(if (selected) BocchiColors.Accent else BocchiColors.SurfaceHigher)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = if (selected) BocchiColors.Surface else BocchiColors.OnSurface,
+        )
+    }
+}
+
+/** A folder picker. Null when the dialog is dismissed. */
+private fun pickFolder(current: String): String? {
+    val chooser = JFileChooser(
+        current.takeIf { it.isNotBlank() && File(it).isDirectory }?.let(::File),
+    )
+    chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+    chooser.dialogTitle = "اختر مجلد المكتبة"
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+        chooser.selectedFile?.absolutePath
+    } else {
+        null
+    }
+}
+
+/**
+ * The preferences this page writes, in the same node the folder already lives
+ * in. `library_sort` is the phone's own key and value name, so the setting
+ * means the same thing on both.
+ */
+object DesktopPrefs {
+    private const val KEY_FOLDER = "folder"
+    private const val KEY_SORT = "library_sort"
+    private const val KEY_START_VOLUME = "start_volume"
+
+    private fun node() = Preferences.userRoot().node("bocchi-desktop")
+
+    fun folder(): String = node().get(KEY_FOLDER, "")
+
+    fun setFolder(path: String) = node().put(KEY_FOLDER, path)
+
+    fun sort(): LibrarySort =
+        runCatching { LibrarySort.valueOf(node().get(KEY_SORT, LibrarySort.DEFAULT.name)) }
+            .getOrDefault(LibrarySort.DEFAULT)
+
+    fun setSort(value: LibrarySort) = node().put(KEY_SORT, value.name)
+
+    fun startVolume(): Float = node().getFloat(KEY_START_VOLUME, 0.85f)
+
+    fun setStartVolume(value: Float) = node().putFloat(KEY_START_VOLUME, value)
+}
+
+/** The order a shelf's items are drawn in, for the sort the settings page sets. */
+fun <T> List<T>.sortedFor(sort: LibrarySort, name: (T) -> String): List<T> = when (sort) {
+    LibrarySort.DEFAULT -> this
+    LibrarySort.TITLE_ASC -> sortedBy { name(it).lowercase() }
+    LibrarySort.TITLE_DESC -> sortedByDescending { name(it).lowercase() }
+}
