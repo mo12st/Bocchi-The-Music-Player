@@ -164,6 +164,8 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     pullState: PullToRefreshState,
     modifier: Modifier = Modifier,
+    /** Card width for the shelves, where the platform wants a wider one than the phone's. */
+    cardWidth: Dp? = null,
     /** Whether the Christmas snow falls behind the feed — see [rememberSnowfall]. */
     snowfall: Boolean = false,
     contentPadding: PaddingValues,
@@ -380,6 +382,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             } else {
                 Shelf(
                     shelf = shelf,
+                    cardWidthOverride = cardWidth,
                     onItemClick = openItem,
                     onItemLongPress = onItemLongPress,
                     currentSong = currentSong,
@@ -1233,6 +1236,12 @@ internal fun localizeCardSubtitle(subtitle: String): String {
 @Composable
 internal fun Shelf(
     shelf: HomeShelf,
+    /**
+     * How wide a card is. The phone draws four to a screen at 116 px; a window
+     * has the room for a width their titles are not cut off in, and four names
+     * all ending in an ellipsis reads as broken rather than as tight.
+     */
+    cardWidthOverride: Dp? = null,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
     leadingCard: (@Composable () -> Unit)? = null,
@@ -1247,7 +1256,7 @@ internal fun Shelf(
         // instead of leaving a third of the width empty.
         val twoUp = shelf.items.size == 2 &&
             shelf.layout != ShelfLayout.LIST && shelf.layout != ShelfLayout.CIRCLES
-        val cardWidth = if (twoUp) (maxWidth - PAGE_GUTTER * 2 - 12.dp) / 2 else HOME_CARD_WIDTH
+        val cardWidth = if (twoUp) (maxWidth - PAGE_GUTTER * 2 - 12.dp) / 2 else (cardWidthOverride ?: HOME_CARD_WIDTH)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

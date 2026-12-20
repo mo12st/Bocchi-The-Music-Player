@@ -702,6 +702,10 @@ private fun ContentColumn(
                 title = null,
                 currentSong = nowPlaying,
                 isPlaying = playing,
+                // The phone fits four cards to a screen at 116 px, which on a
+                // window cuts every title to "Golden Tap...". His own wider
+                // shelf card is what the Library page uses, and titles fit.
+                cardWidth = 150.dp,
             )
         } else if (page == DesktopPage.SEARCH) {
             // His search page, over the folder: the query filters the tracks
