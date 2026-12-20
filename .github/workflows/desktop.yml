@@ -46,6 +46,28 @@ jobs:
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
 
+    - name: Trim and measure the image
+      continue-on-error: true
+      run: |
+        IMG=desktop/build/compose/binaries/main/app/Bocchi
+        du -sh $IMG
+        # The JDK's own source zip is 20 MB of source code no runtime reads.
+        rm -f $IMG/lib/runtime/lib/src.zip
+        # Debug symbols in the JVM and Skia libraries.
+        find $IMG/lib -name "*.so" -exec strip --strip-unneeded {} \; 2>/dev/null || true
+        du -sh $IMG
+        du -sh $IMG/lib/runtime
+        tar -C $IMG -czf /tmp/bocchi-app-image.tar.gz .
+        ls -l /tmp/bocchi-app-image.tar.gz
+
+    - name: Upload app image
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: bocchi-app-image
+        path: /tmp/bocchi-app-image.tar.gz
+        if-no-files-found: warn
+
     - name: Screenshot the player
       continue-on-error: true
       run: |
@@ -54,13 +76,23 @@ jobs:
         mkdir -p /tmp/music
         # A cover worth looking at, then a track that carries it in its tags:
         # an empty sleeve proves nothing about the full-bleed path.
-        convert -size 700x700 gradient:'#f07a8e-#241a33' -swirl 140 /tmp/cover.png
-        ffmpeg -y -f lavfi -i "sine=frequency=220:duration=20" -i /tmp/cover.png \
-          -map 0:a -map 1:v -c:a libmp3lame -b:a 192k -c:v copy -id3v2_version 3 \
-          -metadata title="Bocchi" -metadata artist="Bocchi" -metadata album="Desktop" \
-          -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
-          "/tmp/music/Bocchi.mp3" > /dev/null 2>&1
-        ls -l /tmp/music
+        i=0
+        for album in "Neon Nights|#f07a8e|#241a33" "Quiet Hours|#7ab0f0|#101a33" "Golden Tape|#f0c47a|#33240f"; do
+          i=$((i+1))
+          name=$(echo "$album" | cut -d'|' -f1)
+          a=$(echo "$album" | cut -d'|' -f2)
+          b=$(echo "$album" | cut -d'|' -f3)
+          convert -size 700x700 gradient:"$a-$b" -swirl 140 "/tmp/cover$i.png"
+          for t in 1 2 3; do
+            ffmpeg -y -f lavfi -i "sine=frequency=$((160 + i*40 + t*20)):duration=20" -i "/tmp/cover$i.png" \
+              -map 0:a -map 1:v -c:a libmp3lame -b:a 192k -c:v copy -id3v2_version 3 \
+              -metadata title="$name $t" -metadata artist="Bocchi" -metadata album="$name" \
+              -metadata track="$t" \
+              -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
+              "/tmp/music/$name $t.mp3" > /dev/null 2>&1
+          done
+        done
+        ls -l /tmp/music | head
         export BOCCHI_LIBRARY=/tmp/music
         export BOCCHI_REDUCE_ANIMATION=1
         export JAVA_TOOL_OPTIONS="-Dskiko.renderApi=SOFTWARE"
