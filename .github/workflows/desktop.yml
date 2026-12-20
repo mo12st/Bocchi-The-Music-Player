@@ -43,9 +43,12 @@ jobs:
 
     - name: Build desktop package
       run: |
-        # Packaging runs last, after the runtime and the icon jar are trimmed,
-        # so the .deb carries the trimmed image instead of the full one.
+        # Packaging first, on purpose: Compose's packageAppImage rewrites the
+        # app directory, so anything trimmed before it is thrown away. The trim
+        # happens below and everything after it - the archive, the screenshot,
+        # the smoke run - sees the trimmed image.
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
+        ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
 
     - name: jlink runtime and measure
       continue-on-error: true
@@ -87,12 +90,6 @@ jobs:
           /tmp/bocchi-app-image.tar.xz
           /tmp/bocchi-app-image.tar.gz
         if-no-files-found: warn
-
-    - name: Package the distribution
-      run: |
-        ./gradlew :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
-        du -sh desktop/build/compose/binaries/main/app/Bocchi
-        ls -l desktop/build/compose/binaries/main/deb/*.deb 2>/dev/null
 
     - name: Screenshot the player
       continue-on-error: true
