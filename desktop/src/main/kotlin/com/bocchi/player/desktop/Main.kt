@@ -604,8 +604,13 @@ private fun NowPlayingRail(
             Spacer(Modifier.height(24.dp))
             Text(DesktopStrings.up_next, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
             Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.weight(1f)) {
-                itemsIndexed(upcoming, key = { _, t -> t.path }) { offset, track ->
+            // Whole rows only. A row cut in half at the panel's edge reads as a
+            // mistake rather than as a list that goes on, and the player page
+            // behind this rail carries the whole queue anyway.
+            BoxWithConstraints(Modifier.weight(1f)) {
+            val rows = (maxHeight / 48.dp).toInt().coerceAtLeast(0)
+            LazyColumn(Modifier.fillMaxSize()) {
+                itemsIndexed(upcoming.take(rows), key = { _, t -> t.path }) { offset, track ->
                 Row(
                     Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(6.dp))
                         .clickable { onPick(offset) },
@@ -639,6 +644,7 @@ private fun NowPlayingRail(
                     }
                 }
                 }
+            }
             }
         }
     }
