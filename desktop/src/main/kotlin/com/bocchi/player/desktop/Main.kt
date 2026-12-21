@@ -65,6 +65,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.bocchi.player.data.lyrics.LyricLine
+import com.bocchi.player.data.lyrics.LyricsRepository
+import com.bocchi.player.data.lyrics.LyricsSource
+import com.bocchi.player.ui.LyricsProviderState
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.data.model.LibraryPage
 import com.bocchi.player.data.model.ShelfItem
@@ -284,6 +288,44 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
 
     val songs = remember(tracks) { tracks.map { it.toSong() } }
     val song = songs.getOrNull(current)
+
+    // Lyrics come from his own repository, the same providers his phone asks,
+    // asked once per track rather than on every recomposition. A miss is his
+    // "no lyrics" state, not a spinner that never stops.
+    var lyrics by remember { mutableStateOf<List<LyricLine>?>(null) }
+    var lyricsSource by remember { mutableStateOf<LyricsSource?>(null) }
+    var lyricsStates by remember { mutableStateOf<Map<LyricsSource, LyricsProviderState>>(emptyMap()) }
+    var lyricsUnavailable by remember { mutableStateOf(false) }
+    var lyricsAsked by remember { mutableStateOf("") }
+    LaunchedEffect(song?.videoId, durationMs) {
+        val playing = song ?: return@LaunchedEffect
+        if (playing.videoId == lyricsAsked) return@LaunchedEffect
+        lyricsAsked = playing.videoId
+        lyrics = null
+        lyricsSource = null
+        lyricsUnavailable = false
+        lyricsStates = LyricsSource.offered.associateWith { LyricsProviderState.FETCHING }
+        val result = runCatching {
+            LyricsRepository.lyrics(
+                videoId = playing.videoId,
+                title = playing.title,
+                artist = playing.artist,
+                durationMs = durationMs,
+                album = playing.albumName,
+            )
+        }.getOrNull()
+        if (result == null) {
+            lyricsStates = LyricsSource.offered.associateWith { LyricsProviderState.NOT_FOUND }
+            lyricsUnavailable = true
+        } else {
+            lyrics = result.lines
+            lyricsSource = result.source
+            lyricsStates = LyricsSource.offered.associateWith {
+                if (it == result.source) LyricsProviderState.FOUND else LyricsProviderState.NOT_FOUND
+            }
+            lyricsUnavailable = result.lines.isEmpty()
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
         // The measured grid is 420 / content / 420. A narrower window keeps the
@@ -935,11 +977,11 @@ private fun ContentColumn(
                     onOpenArtist = { _, _ -> },
                     onOpenPlaybackSource = {},
                     onListenTogether = {},
-                    lyrics = null,
-                    lyricsSource = null,
-                    lyricsProviderStates = emptyMap(),
+                    lyrics = lyrics,
+                    lyricsSource = lyricsSource,
+                    lyricsProviderStates = lyricsStates,
                     onSelectLyricsProvider = {},
-                    lyricsUnavailable = true,
+                    lyricsUnavailable = lyricsUnavailable,
                     lyricsOffsetOpen = false,
                     onDismissLyricsOffset = {},
                     windowWidth = windowWidthDp,
