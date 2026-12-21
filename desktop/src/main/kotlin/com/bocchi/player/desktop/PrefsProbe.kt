@@ -44,9 +44,20 @@ fun main(args: Array<String>) {
     val chain = DspChain(rate)
     chain.enabled = enabled
     chain.gainsDb = restoredGains
+    // The same chain built from the bands that were written, as the reference:
+    // a band's own centre also carries some of its neighbours, so the number to
+    // match is what the written bands measure, not the band's gain on its own.
+    val reference = DspChain(rate)
+    reference.enabled = true
+    reference.gainsDb = written
     val loudest = chain.centres.indices.maxByOrNull { abs(restoredGains.getOrElse(it) { 0f }) } ?: 0
-    val measured = measureBandGainDb(chain, chain.centres[loudest], rate)
-    println("read  %5.0f Hz measures %+.2f dB through the restored chain".format(chain.centres[loudest], measured))
+    val centre = chain.centres[loudest]
+    val measured = measureBandGainDb(chain, centre, rate)
+    val expected = measureBandGainDb(reference, centre, rate)
+    println(
+        "read  %5.0f Hz measures %+.2f dB through the restored chain, %+.2f dB through the written bands"
+            .format(centre, measured, expected),
+    )
 
     val sameBands = restoredGains.size == written.size &&
         written.indices.all { abs(restoredGains[it] - written[it]) < 0.01f }
@@ -55,7 +66,7 @@ fun main(args: Array<String>) {
         if (!sameBands) add("bands came back changed")
         if (!enabled) add("the equalizer came back switched off")
         if (!eightD) add("the 8D switch came back off")
-        if (abs(measured - written[loudest]) > 0.2f) add("the restored chain does not measure what was written")
+        if (abs(measured - expected) > 0.01f) add("the restored chain measures differently from the written bands")
     }
     if (problems.isEmpty()) {
         println("RESTART: the preset survived a restart and shapes the sound")
