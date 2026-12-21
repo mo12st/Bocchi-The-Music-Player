@@ -108,7 +108,7 @@ fun DesktopSettingsPage(
         Section("المعادل")
 
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             EqPreset.entries.forEach { preset ->
@@ -172,7 +172,7 @@ private fun BandColumn(label: String, gainDb: Float, onChange: (Float) -> Unit) 
     }
 }
 
-private val FaderHeight = 112.dp
+private val FaderHeight = 88.dp
 private val FaderRange = 12f
 
 @Composable
@@ -227,7 +227,7 @@ private fun Section(title: String) {
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         color = BocchiColors.OnSurface,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
     )
 }
 
