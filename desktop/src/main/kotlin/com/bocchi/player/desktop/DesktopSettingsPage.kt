@@ -2,13 +2,14 @@ package com.bocchi.player.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,7 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -148,13 +149,17 @@ fun DesktopSettingsPage(
     }
 }
 
-/** One band: its gain above, a vertical slider either side of flat, its frequency below. */
+/**
+ * One band: its gain above, a fader either side of flat, its frequency below.
+ *
+ * Drawn rather than rotated out of a horizontal slider: a rotated slider keeps
+ * its own layout box and its thumb lands in the wrong place, and a fader is a
+ * line, a fill from the middle and a knob, which is four draw calls and drags
+ * exactly where the finger is.
+ */
 @Composable
 private fun BandColumn(label: String, gainDb: Float, onChange: (Float) -> Unit) {
-    Column(
-        Modifier.width(40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             // Locale.ROOT: an Arabic default locale would print the number in
             // Arabic-Indic digits, which at this size read as punctuation.
@@ -162,26 +167,56 @@ private fun BandColumn(label: String, gainDb: Float, onChange: (Float) -> Unit) 
             fontSize = 11.sp,
             color = BocchiColors.OnSurface,
         )
-        Box(Modifier.height(120.dp).width(40.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Slider(
-                value = gainDb,
-                onValueChange = onChange,
-                valueRange = -12f..12f,
-                // Rotated so up is louder: the slider's own left end becomes
-                // the bottom of the band.
-                modifier = Modifier.rotate(-90f).width(120.dp),
-                colors = androidx.compose.material3.SliderDefaults.colors(
-                    thumbColor = BocchiColors.Accent,
-                    activeTrackColor = BocchiColors.Accent,
-                    inactiveTrackColor = BocchiColors.SurfaceHigher,
-                ),
+        BandFader(gainDb, onChange)
+        Text(label, fontSize = 10.sp, color = BocchiColors.OnSurfaceMuted)
+    }
+}
+
+private val FaderHeight = 112.dp
+private val FaderRange = 12f
+
+@Composable
+private fun BandFader(value: Float, onValueChange: (Float) -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val inset = with(density) { 8.dp.toPx() }
+    fun valueAt(y: Float, heightPx: Float): Float {
+        val half = (heightPx / 2f - inset).coerceAtLeast(1f)
+        val frac = ((heightPx / 2f - y) / half).coerceIn(-1f, 1f)
+        return frac * FaderRange
+    }
+    Box(
+        Modifier.width(32.dp).height(FaderHeight)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { offset -> onValueChange(valueAt(offset.y, size.height.toFloat())) },
+                ) { change, _ -> onValueChange(valueAt(change.position.y, size.height.toFloat())) }
+            },
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val mid = size.height / 2f
+            val half = (size.height / 2f - inset).coerceAtLeast(1f)
+            val y = mid - (value / FaderRange).coerceIn(-1f, 1f) * half
+            drawLine(
+                color = BocchiColors.SurfaceHigher,
+                start = androidx.compose.ui.geometry.Offset(cx, inset),
+                end = androidx.compose.ui.geometry.Offset(cx, size.height - inset),
+                strokeWidth = 4.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+            drawLine(
+                color = BocchiColors.Accent,
+                start = androidx.compose.ui.geometry.Offset(cx, mid),
+                end = androidx.compose.ui.geometry.Offset(cx, y),
+                strokeWidth = 4.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+            drawCircle(
+                color = BocchiColors.Accent,
+                radius = 6.dp.toPx(),
+                center = androidx.compose.ui.geometry.Offset(cx, y),
             )
         }
-        Text(
-            label,
-            fontSize = 10.sp,
-            color = BocchiColors.OnSurfaceMuted,
-        )
     }
 }
 
