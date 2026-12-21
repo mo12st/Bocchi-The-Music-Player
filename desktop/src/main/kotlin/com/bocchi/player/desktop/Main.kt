@@ -165,7 +165,10 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var volume by remember { mutableStateOf(DesktopPrefs.startVolume()) }
     var repeatMode by remember { mutableStateOf(DesktopPrefs.repeatMode()) }
     var shuffle by remember { mutableStateOf(DesktopPrefs.shuffle()) }
-    var shuffleOrder by remember { mutableStateOf(List(0) { 0 }) }
+    // The order the player walks: empty means the folder as it is, and it is
+    // filled in when the shuffle goes on or the queue is edited.
+    var order by remember { mutableStateOf(List(0) { 0 }) }
+    var autoplay by remember { mutableStateOf(DesktopPrefs.autoplay()) }
     // The player page is a toggle here, and a capture can open on it so the
     // page has a frame of its own.
     var showPlayer by remember {
@@ -220,30 +223,39 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
      * shuffled order when the shuffle is on. Repeat one is handled by the
      * caller because it does not move; repeat all wraps the ends.
      */
+    /** The order the player walks right now: the folder, or the one that was built. */
+    fun playOrder(): List<Int> =
+        if (order.isNotEmpty()) order else tracks.indices.toList()
+
+    /** Edits the queue by changing a copy of the order that is playing now. */
+    fun editOrder(edit: (MutableList<Int>) -> Unit) {
+        val working = playOrder().toMutableList()
+        edit(working)
+        order = working
+    }
+
     fun step(by: Int): Int {
         if (tracks.isEmpty()) return -1
-        // Pure: the order is built when the shuffle goes on or the folder
-        // changes, so asking for the next track never changes anything.
-        if (shuffle && shuffleOrder.size == tracks.size) {
-            val at = shuffleOrder.indexOf(current).let { if (it < 0) 0 else it }
-            val next = at + by
-            if (next in shuffleOrder.indices) return shuffleOrder[next]
-            return if (repeatMode == RepeatModes.ALL) {
-                if (by > 0) shuffleOrder.first() else shuffleOrder.last()
-            } else {
-                -1
-            }
+        // Pure: the order is built when the shuffle goes on or the queue is
+        // edited, so asking for the next track never changes anything.
+        val walking = playOrder()
+        val at = walking.indexOf(current).let { if (it < 0) 0 else it }
+        val next = at + by
+        if (next in walking.indices) return walking[next]
+        return if (repeatMode == RepeatModes.ALL) {
+            if (by > 0) walking.first() else walking.last()
+        } else {
+            -1
         }
-        val next = current + by
-        if (next in tracks.indices) return next
-        return if (repeatMode == RepeatModes.ALL) (if (by > 0) 0 else tracks.lastIndex) else -1
     }
 
     // A fresh order for a new folder, or when the shuffle goes on, so the
     // order is always one the player can walk without building it mid-song.
     LaunchedEffect(tracks, shuffle) {
-        if (shuffle) {
-            shuffleOrder = (tracks.indices - current).shuffled().toMutableList().also { it.add(0, current) }
+        order = if (shuffle) {
+            (tracks.indices - current).shuffled().toMutableList().also { it.add(0, current) }
+        } else {
+            emptyList()
         }
     }
 
@@ -260,7 +272,14 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
             return@LaunchedEffect
         }
         val next = step(1)
-        if (next >= 0) play(next)
+        if (next >= 0) {
+            play(next)
+        } else if (autoplay && tracks.size > 1) {
+            // The order has run out and autoplay is on: keep the music going
+            // from somewhere else in the folder rather than stopping dead.
+            val others = tracks.indices.filter { it != current }
+            others.randomOrNull()?.let { play(it) }
+        }
     }
 
     val songs = remember(tracks) { tracks.map { it.toSong() } }
@@ -334,12 +353,30 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         onPage = { page = it },
                         repeatMode = repeatMode,
                         shuffle = shuffle,
+                        autoplay = autoplay,
+                        onToggleAutoplay = {
+                            autoplay = !autoplay
+                            DesktopPrefs.setAutoplay(autoplay)
+                        },
+                        queue = playOrder().mapNotNull { songs.getOrNull(it) },
+                        queueIndex = playOrder().indexOf(current).coerceAtLeast(0),
+                        onRemoveFromQueue = { at ->
+                            editOrder { if (it.isNotEmpty()) it.removeAt(at.coerceIn(0, it.lastIndex)) }
+                        },
+                        onMoveInQueue = { from, to ->
+                            editOrder {
+                                if (from in it.indices && to in it.indices) {
+                                    it.add(to, it.removeAt(from))
+                                }
+                            }
+                        },
+                        onClearQueue = { order = listOf(current) },
                         onToggleShuffle = {
                             shuffle = !shuffle
                             DesktopPrefs.setShuffle(shuffle)
                             // A fresh order each time it goes on, starting where the
                             // player already is rather than jumping somewhere.
-                            shuffleOrder = if (shuffle) {
+                            order = if (shuffle) {
                                 (tracks.indices - current).shuffled().toMutableList().also {
                                     it.add(0, current)
                                 }
@@ -528,8 +565,9 @@ private fun NowPlayingRail(
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(16.dp),
     ) {
-        Text(DesktopStrings.now_playing, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
-        Spacer(Modifier.height(16.dp))
+        // No heading here: the player page behind this rail already says what is
+        // playing, and two identical headings side by side is a hierarchy fault.
+        Spacer(Modifier.height(8.dp))
         if (song == null) {
             Text("—", color = BocchiColors.OnSurfaceMuted)
         } else {
@@ -779,8 +817,16 @@ private fun ContentColumn(
     onPage: (DesktopPage) -> Unit,
     repeatMode: Int,
     shuffle: Boolean,
+    autoplay: Boolean,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
+    /** The queue as the player walks it, and the edits the page can make to it. */
+    queue: List<Song>,
+    queueIndex: Int,
+    onRemoveFromQueue: (Int) -> Unit,
+    onMoveInQueue: (Int, Int) -> Unit,
+    onClearQueue: () -> Unit,
     /** The next track in the order playing now, or -1 at the end of it. */
     step: (Int) -> Int,
     positionMs: Long,
@@ -842,15 +888,15 @@ private fun ContentColumn(
                     durationMs = durationMs,
                     audioVersionSwitching = false,
                     qualityUpgraded = false,
-                    queue = songs,
-                    queueIndex = current,
+                    queue = queue,
+                    queueIndex = queueIndex,
                     // What the transport can reach, which is the repeat and the
                     // shuffle showing on it rather than the folder alone.
                     hasPrevious = step(-1) >= 0,
                     hasNext = step(1) >= 0,
                     repeatMode = repeatMode,
                     shuffleEnabled = shuffle,
-                    autoplayEnabled = true,
+                    autoplayEnabled = autoplay,
                     signedIn = false,
                     accountName = null,
                     likeStatus = LikeStatus.INDIFFERENT,
@@ -872,11 +918,11 @@ private fun ContentColumn(
                     onSeekFraction = { f -> engine.seekTo((f * durationMs).toLong()) },
                     onToggleShuffle = onToggleShuffle,
                     onCycleRepeat = onCycleRepeat,
-                    onToggleAutoplay = {},
+                    onToggleAutoplay = onToggleAutoplay,
                     onJumpTo = { onPick(it) },
-                    onRemoveFromQueue = {},
-                    onMoveInQueue = { _, _ -> },
-                    onClearQueue = {},
+                    onRemoveFromQueue = onRemoveFromQueue,
+                    onMoveInQueue = onMoveInQueue,
+                    onClearQueue = onClearQueue,
                     onOpenMenu = {},
                     onOpenAlbum = {},
                     onOpenArtist = { _, _ -> },

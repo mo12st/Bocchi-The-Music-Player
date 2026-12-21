@@ -346,6 +346,12 @@ object DesktopPrefs {
 
     fun shuffle(): Boolean = node().getBoolean(KEY_SHUFFLE, false)
 
+    private const val KEY_AUTOPLAY = "autoplay"
+
+    fun autoplay(): Boolean = node().getBoolean(KEY_AUTOPLAY, true)
+
+    fun setAutoplay(value: Boolean) = node().putBoolean(KEY_AUTOPLAY, value)
+
     fun setShuffle(value: Boolean) = node().putBoolean(KEY_SHUFFLE, value)
 
     fun setEqEnabled(value: Boolean) = node().putBoolean(KEY_EQ_ENABLED, value)

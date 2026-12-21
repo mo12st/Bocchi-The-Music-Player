@@ -1,6 +1,7 @@
 package com.bocchi.player.desktop
 
 import androidx.compose.runtime.Composable
+import javax.sound.sampled.AudioSystem
 import androidx.compose.ui.Modifier
 import com.bocchi.player.data.canvas.CanvasArtwork
 import com.bocchi.player.data.lyrics.LyricLine
@@ -61,7 +62,14 @@ class DesktopHost(
 
     @Composable
     override fun rememberAudioOutputs(): List<AudioOutputDevice> =
-        listOf(AudioOutputDevice(id = 0, name = "Speakers", kind = AudioOutputKind.OTHER, isActive = true))
+        // The name under the capsule is the machine's own, read from the mixer
+        // the player actually plays through, never a word written here.
+        val name = runCatching { AudioSystem.getMixer(null).mixerInfo.name }.getOrNull()
+        if (name.isNullOrBlank()) {
+            emptyList()
+        } else {
+            listOf(AudioOutputDevice(id = 0, name = name, kind = AudioOutputKind.OTHER, isActive = true))
+        }
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = onOpen
