@@ -159,7 +159,7 @@ jobs:
       continue-on-error: true
       run: |
         IMG=desktop/build/compose/binaries/main/app/Bocchi
-        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.LyricsProbeKt
+        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.probe.LyricsProbeKt
 
     - name: The equalizer survives a restart
       run: |

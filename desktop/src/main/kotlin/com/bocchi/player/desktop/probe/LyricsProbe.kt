@@ -1,4 +1,4 @@
-package com.bocchi.player.desktop
+package com.bocchi.player.desktop.probe
 
 import com.bocchi.player.data.lyrics.LyricsRepository
 import kotlinx.coroutines.runBlocking
