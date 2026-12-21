@@ -38,6 +38,14 @@ class AudioEngine {
     private val _completed = MutableStateFlow(0L)
     val completed: StateFlow<Long> = _completed
 
+    /**
+     * What the file that is playing actually is: "16-bit PCM · 44.1 kHz".
+     * The player shows it, so it is the decoded format rather than the
+     * file's name or a guess from its extension.
+     */
+    private val _formatSummary = MutableStateFlow("")
+    val formatSummary: StateFlow<String> = _formatSummary
+
     @Volatile private var pcm: ByteArray? = null
     @Volatile private var format: AudioFormat? = null
     @Volatile private var frameBytes: Int = 4
@@ -89,6 +97,7 @@ class AudioEngine {
                 format = decoded.second
                 frameBytes = decoded.second.frameSize.coerceAtLeast(1)
                 frameRate = decoded.second.frameRate.coerceAtLeast(1f)
+                _formatSummary.value = describe(decoded.second)
                 val frames = decoded.first.size / frameBytes
                 _durationMs.value = (frames * 1000.0 / frameRate).toLong()
                 val c = chain
@@ -106,6 +115,19 @@ class AudioEngine {
             }
         }
         if (autoplay) play()
+    }
+
+    private fun describe(format: AudioFormat): String {
+        val bits = format.sampleSizeInBits
+        val encoding = when {
+            format.encoding == AudioFormat.Encoding.PCM_SIGNED ||
+                format.encoding == AudioFormat.Encoding.PCM_UNSIGNED -> "PCM"
+            format.encoding == AudioFormat.Encoding.PCM_FLOAT -> "PCM float"
+            else -> format.encoding.toString()
+        }
+        val khz = format.sampleRate / 1000.0
+        val rate = if (khz % 1.0 == 0.0) "${khz.toInt()} kHz" else String.format(java.util.Locale.ROOT, "%.1f kHz", khz)
+        return "$bits-bit $encoding · $rate"
     }
 
     fun play() {

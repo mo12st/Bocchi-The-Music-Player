@@ -26,6 +26,7 @@ import com.bocchi.player.ui.player.PlayerSettingsSource
 import com.bocchi.player.ui.player.SystemVolume
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import java.util.prefs.Preferences
 
@@ -104,7 +105,27 @@ class DesktopHost(
         }
     }.getOrDefault(emptyList())
 
-    override val outputFormat: StateFlow<OutputFormatUi> = MutableStateFlow(OutputFormatUi())
+    /** Everything the host starts lives as long as the window does. */
+    private val hostScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
+
+    /**
+     * The format of the track that is playing, from the decoded samples. It is
+     * never bit-perfect here: the samples go through the system's own mixer on
+     * their way to the output, which is what makes a desktop player's output a
+     * remix rather than the file. Saying so is better than a badge that claims
+     * otherwise.
+     */
+    override val outputFormat: StateFlow<OutputFormatUi> = run {
+        val state = MutableStateFlow(OutputFormatUi())
+        hostScope.launch {
+            engine.formatSummary.collect { summary ->
+                state.value = OutputFormatUi(summary = summary, bitPerfect = false, dacLimited = false)
+            }
+        }
+        state
+    }
 
     // ── Listen Together ─────────────────────────────────────────────────────
 
