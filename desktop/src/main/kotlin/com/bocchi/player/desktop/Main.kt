@@ -856,6 +856,7 @@ private fun ContentColumn(
                     showPlayer -> DesktopStrings.now_playing
                     page == DesktopPage.SEARCH -> DesktopStrings.search
                     page == DesktopPage.SETTINGS -> DesktopStrings.settings
+                    page == DesktopPage.HOME -> DesktopStrings.home
                     else -> DesktopStrings.library
                 },
                 fontSize = 24.sp,
