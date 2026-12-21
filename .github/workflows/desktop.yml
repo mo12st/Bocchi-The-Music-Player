@@ -155,6 +155,12 @@ jobs:
         path: /tmp/bocchi-player-*.png
         if-no-files-found: warn
 
+    - name: Ask his lyrics providers for a track with words
+      continue-on-error: true
+      run: |
+        IMG=desktop/build/compose/binaries/main/app/Bocchi
+        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.LyricsProbeKt
+
     - name: The equalizer survives a restart
       run: |
         IMG=desktop/build/compose/binaries/main/app/Bocchi
