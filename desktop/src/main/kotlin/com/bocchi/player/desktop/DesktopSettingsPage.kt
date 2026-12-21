@@ -337,6 +337,17 @@ object DesktopPrefs {
 
     fun eqEnabled(): Boolean = node().getBoolean(KEY_EQ_ENABLED, false)
 
+    private const val KEY_REPEAT = "repeat_mode"
+    private const val KEY_SHUFFLE = "shuffle"
+
+    fun repeatMode(): Int = node().getInt(KEY_REPEAT, 0)
+
+    fun setRepeatMode(value: Int) = node().putInt(KEY_REPEAT, value)
+
+    fun shuffle(): Boolean = node().getBoolean(KEY_SHUFFLE, false)
+
+    fun setShuffle(value: Boolean) = node().putBoolean(KEY_SHUFFLE, value)
+
     fun setEqEnabled(value: Boolean) = node().putBoolean(KEY_EQ_ENABLED, value)
 
     fun eightD(): Boolean = node().getBoolean(KEY_EIGHT_D, false)

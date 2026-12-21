@@ -57,7 +57,9 @@ import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.ui.player.DesktopScrubberAndTransport
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -161,6 +163,9 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var eqEnabled by remember { mutableStateOf(DesktopPrefs.eqEnabled()) }
     var eightD by remember { mutableStateOf(DesktopPrefs.eightD()) }
     var volume by remember { mutableStateOf(DesktopPrefs.startVolume()) }
+    var repeatMode by remember { mutableStateOf(DesktopPrefs.repeatMode()) }
+    var shuffle by remember { mutableStateOf(DesktopPrefs.shuffle()) }
+    var shuffleOrder by remember { mutableStateOf(List(0) { 0 }) }
     var showPlayer by remember { mutableStateOf(false) }
     // Which page the window opens on. The capture sets this so each page gets
     // a frame of its own; a person just clicks the rail.
@@ -204,6 +209,54 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
         engine.load(File(track.path))
         engine.setVolume(volume)
         history = History.record(track.path)
+    }
+
+    /**
+     * The next track in the order that is playing now: the folder, or the
+     * shuffled order when the shuffle is on. Repeat one is handled by the
+     * caller because it does not move; repeat all wraps the ends.
+     */
+    fun step(by: Int): Int {
+        if (tracks.isEmpty()) return -1
+        // Pure: the order is built when the shuffle goes on or the folder
+        // changes, so asking for the next track never changes anything.
+        if (shuffle && shuffleOrder.size == tracks.size) {
+            val at = shuffleOrder.indexOf(current).let { if (it < 0) 0 else it }
+            val next = at + by
+            if (next in shuffleOrder.indices) return shuffleOrder[next]
+            return if (repeatMode == RepeatModes.ALL) {
+                if (by > 0) shuffleOrder.first() else shuffleOrder.last()
+            } else {
+                -1
+            }
+        }
+        val next = current + by
+        if (next in tracks.indices) return next
+        return if (repeatMode == RepeatModes.ALL) (if (by > 0) 0 else tracks.lastIndex) else -1
+    }
+
+    // A fresh order for a new folder, or when the shuffle goes on, so the
+    // order is always one the player can walk without building it mid-song.
+    LaunchedEffect(tracks, shuffle) {
+        if (shuffle) {
+            shuffleOrder = (tracks.indices - current).shuffled().toMutableList().also { it.add(0, current) }
+        }
+    }
+
+    // A track that played to its end advances on its own, and what it advances
+    // to is the repeat and shuffle the transport is showing.
+    val completed by engine.completed.collectAsState()
+    var lastCompleted by remember { mutableStateOf(0L) }
+    LaunchedEffect(completed) {
+        if (completed <= lastCompleted) return@LaunchedEffect
+        lastCompleted = completed
+        if (repeatMode == RepeatModes.ONE) {
+            engine.seekTo(0)
+            engine.play()
+            return@LaunchedEffect
+        }
+        val next = step(1)
+        if (next >= 0) play(next)
     }
 
     val songs = remember(tracks) { tracks.map { it.toSong() } }
@@ -275,6 +328,31 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         onEightD = { eightD = it; DesktopPrefs.setEightD(it) },
                         page = page,
                         onPage = { page = it },
+                        repeatMode = repeatMode,
+                        shuffle = shuffle,
+                        onToggleShuffle = {
+                            shuffle = !shuffle
+                            DesktopPrefs.setShuffle(shuffle)
+                            // A fresh order each time it goes on, starting where the
+                            // player already is rather than jumping somewhere.
+                            shuffleOrder = if (shuffle) {
+                                (tracks.indices - current).shuffled().toMutableList().also {
+                                    it.add(0, current)
+                                }
+                            } else {
+                                emptyList()
+                            }
+                        },
+                        onCycleRepeat = {
+                            repeatMode = when (repeatMode) {
+                                RepeatModes.OFF -> RepeatModes.ALL
+                                RepeatModes.ALL -> RepeatModes.ONE
+                                else -> RepeatModes.OFF
+                            }
+                            DesktopPrefs.setRepeatMode(repeatMode)
+                        },
+                        step = { by -> step(by) },
+                        positionMs = positionMs,
                         history = history,
                         nowPlaying = song,
                         showPlayer = showPlayer,
@@ -695,6 +773,13 @@ private fun ContentColumn(
     onEightD: (Boolean) -> Unit,
     page: DesktopPage,
     onPage: (DesktopPage) -> Unit,
+    repeatMode: Int,
+    shuffle: Boolean,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    /** The next track in the order playing now, or -1 at the end of it. */
+    step: (Int) -> Int,
+    positionMs: Long,
     history: List<String>,
     nowPlaying: Song?,
     showPlayer: Boolean,
@@ -738,6 +823,12 @@ private fun ContentColumn(
 
         if (showPlayer && songs.getOrNull(current) != null) {
             val song = songs[current]
+            // The player page lays itself out from the window it is in, so it
+            // gets the window and not a number written here.
+            val density = LocalDensity.current
+            val container = LocalWindowInfo.current.containerSize
+            val windowWidthDp = with(density) { container.width.toDp() }
+            val windowHeightDp = with(density) { container.height.toDp() }
             Box(Modifier.fillMaxSize()) {
                 NowPlayingScreen(
                     song = song,
@@ -749,25 +840,34 @@ private fun ContentColumn(
                     qualityUpgraded = false,
                     queue = songs,
                     queueIndex = current,
-                    hasPrevious = current > 0,
-                    hasNext = current < songs.lastIndex,
-                    repeatMode = RepeatModes.OFF,
-                    shuffleEnabled = false,
+                    // What the transport can reach, which is the repeat and the
+                    // shuffle showing on it rather than the folder alone.
+                    hasPrevious = step(-1) >= 0,
+                    hasNext = step(1) >= 0,
+                    repeatMode = repeatMode,
+                    shuffleEnabled = shuffle,
                     autoplayEnabled = true,
                     signedIn = false,
                     accountName = null,
                     likeStatus = LikeStatus.INDIFFERENT,
                     onToggleLike = {},
                     onPlayPause = { engine.toggle() },
-                    onNext = { onPick(current + 1) },
-                    onPrevious = { if (current > 0) onPick(current - 1) },
-                    previousRestarts = { false },
+                    onNext = { val next = step(1); if (next >= 0) onPick(next) },
+                    onPrevious = {
+                        // His player restarts the track when it is past three
+                        // seconds, and steps back when it is not.
+                        if (positionMs > 3_000) engine.seekTo(0) else {
+                            val previous = step(-1)
+                            if (previous >= 0) onPick(previous)
+                        }
+                    },
+                    previousRestarts = { positionMs > 3_000 },
                     currentPlaybackSong = { song },
                     onBlockedControl = {},
                     onSeek = { engine.seekTo(it) },
                     onSeekFraction = { f -> engine.seekTo((f * durationMs).toLong()) },
-                    onToggleShuffle = {},
-                    onCycleRepeat = {},
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
                     onToggleAutoplay = {},
                     onJumpTo = { onPick(it) },
                     onRemoveFromQueue = {},
@@ -785,8 +885,8 @@ private fun ContentColumn(
                     lyricsUnavailable = true,
                     lyricsOffsetOpen = false,
                     onDismissLyricsOffset = {},
-                    windowWidth = 960.dp,
-                    windowHeight = 720.dp,
+                    windowWidth = windowWidthDp,
+                    windowHeight = windowHeightDp,
                 )
             }
         } else if (page == DesktopPage.SETTINGS) {

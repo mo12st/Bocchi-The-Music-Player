@@ -31,6 +31,13 @@ class AudioEngine {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    /**
+     * How many tracks have played to their own end. The player advances when
+     * this changes, so a pause or a seek never looks like a finished track.
+     */
+    private val _completed = MutableStateFlow(0L)
+    val completed: StateFlow<Long> = _completed
+
     @Volatile private var pcm: ByteArray? = null
     @Volatile private var format: AudioFormat? = null
     @Volatile private var frameBytes: Int = 4
@@ -101,6 +108,9 @@ class AudioEngine {
             _playing.value = true
             val startAt = (startFrame * frameBytes).toInt()
             worker = Thread({
+                // A track that reaches the end of its own samples is finished;
+                // one that is stopped early is not, and must not advance the queue.
+                var reachedEnd = false
                 try {
                     var at = startAt
                     while (at < data.size) {
@@ -122,6 +132,7 @@ class AudioEngine {
                         startFrame = (at / frameBytes).toLong()
                         _positionMs.value = (startFrame * 1000.0 / frameRate).toLong()
                     }
+                    reachedEnd = true
                 } catch (_: Throwable) {
                     // A closed line on stop lands here; it is not an error worth showing.
                 } finally {
@@ -131,6 +142,7 @@ class AudioEngine {
                             line = null
                             worker = null
                             _playing.value = false
+                            if (reachedEnd) _completed.value = _completed.value + 1
                         }
                     }
                 }
