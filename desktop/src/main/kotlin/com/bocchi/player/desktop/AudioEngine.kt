@@ -45,6 +45,30 @@ class AudioEngine {
     @Volatile private var startFrame: Long = 0
     @Volatile private var gain: Float = 1f
 
+    /** The mixer to play through, or null for whatever the system calls the default. */
+    @Volatile private var output: javax.sound.sampled.Mixer? = null
+
+    /** The file that is loaded, so a change of output can pick it up where it was. */
+    @Volatile private var loaded: File? = null
+
+    fun outputMixer(): javax.sound.sampled.Mixer? = output
+
+    /**
+     * Plays through [mixer] from now on, keeping the track and the place in it.
+     * A machine with several outputs expects the choice to hold while the music
+     * is playing, not only for the next track.
+     */
+    fun setOutput(mixer: javax.sound.sampled.Mixer?) {
+        if (mixer === output) return
+        val file = loaded
+        val wasPlaying = _playing.value
+        val at = _positionMs.value
+        output = mixer
+        if (file == null) return
+        load(file, autoplay = wasPlaying)
+        seekTo(at)
+    }
+
     /** The equalizer and 8D, built for whatever format the last load decoded. */
     @Volatile var chain: DspChain? = null
         private set
@@ -60,6 +84,7 @@ class AudioEngine {
             _error.value = null
             try {
                 val decoded = decode(file)
+                loaded = file
                 pcm = decoded.first
                 format = decoded.second
                 frameBytes = decoded.second.frameSize.coerceAtLeast(1)
@@ -93,7 +118,8 @@ class AudioEngine {
             // sound card at all, which is every headless build box. That is a
             // missing output, not a crash: say so and let the player draw.
             val out = try {
-                AudioSystem.getLine(info) as? SourceDataLine
+                // The chosen mixer if there is one, otherwise the system default.
+                output?.getLine(info) as? SourceDataLine ?: AudioSystem.getLine(info) as? SourceDataLine
             } catch (t: Throwable) {
                 null
             }

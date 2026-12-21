@@ -1,6 +1,7 @@
 package com.bocchi.player.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import javax.sound.sampled.AudioSystem
 import androidx.compose.ui.Modifier
 import com.bocchi.player.data.canvas.CanvasArtwork
@@ -62,20 +63,44 @@ class DesktopHost(
 
     @Composable
     override fun rememberAudioOutputs(): List<AudioOutputDevice> {
-        // The name under the capsule is the machine's own, read from the mixer
-        // the player actually plays through, never a word written here.
-        val name = runCatching { AudioSystem.getMixer(null).mixerInfo.name }.getOrNull()
-        return if (name.isNullOrBlank()) {
-            emptyList()
-        } else {
-            listOf(AudioOutputDevice(id = 0, name = name, kind = AudioOutputKind.OTHER, isActive = true))
+        // Every output on the machine that can actually play a line, named the
+        // way the system names it. The chosen one is the one the engine is
+        // playing through, not a made-up "current".
+        val chosen = engine.outputMixer()
+        return remember(chosen) {
+            outputs()
+                .mapIndexed { index, mixer ->
+                    AudioOutputDevice(
+                        id = index,
+                        name = mixer.mixerInfo.name,
+                        kind = AudioOutputKind.OTHER,
+                        isActive = mixer === chosen ||
+                            (chosen == null && index == 0),
+                    )
+                }
         }
     }
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = onOpen
 
-    override fun selectAudioOutput(id: Int?) = Unit
+    override fun selectAudioOutput(id: Int?) {
+        val all = outputs()
+        engine.setOutput(id?.let { all.getOrNull(it) })
+    }
+
+    /** The machine's mixers that can play a stereo line, in the system's order. */
+    private fun outputs(): List<javax.sound.sampled.Mixer> = runCatching {
+        val format = javax.sound.sampled.AudioFormat(44_100f, 16, 2, true, false)
+        val info = javax.sound.sampled.DataLine.Info(
+            javax.sound.sampled.SourceDataLine::class.java,
+            format,
+        )
+        (0 until AudioSystem.getMixerInfo().size).mapNotNull { index ->
+            val mixer = runCatching { AudioSystem.getMixer(AudioSystem.getMixerInfo()[index]) }.getOrNull()
+            if (mixer != null && mixer.isLineSupported(info)) mixer else null
+        }
+    }.getOrDefault(emptyList())
 
     override val outputFormat: StateFlow<OutputFormatUi> = MutableStateFlow(OutputFormatUi())
 
