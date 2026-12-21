@@ -13,7 +13,8 @@ import kotlinx.coroutines.runBlocking
  *
  *     java -cp "the app image's jars" com.bocchi.player.desktop.LyricsProbeKt
  */
-fun main(args: Array<String>) = runBlocking {
+fun main(args: Array<String>) {
+    runBlocking {
     val title = "Bohemian Rhapsody"
     val artist = "Queen"
     val durationMs = 354_000L
@@ -35,4 +36,5 @@ fun main(args: Array<String>) = runBlocking {
         println("LYRICS: ${found.source.name} returned ${found.lines.size} lines")
         found.lines.firstOrNull { it.text.isNotBlank() }?.let { println("LYRICS: first line — ${it.text}") }
     }
+}
 }
