@@ -225,6 +225,17 @@ jobs:
         # before it is thrown away. The same order the Linux job uses.
         ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         du -sh $IMG 2>/dev/null || true
+        # What the installer will actually carry: the largest things in the
+        # image jpackage is about to pack, before anything is trimmed.
+        echo "--- the ten largest things in the image ---"
+        find $IMG -type f -printf '%s %p\n' 2>/dev/null | sort -rn | head -10 | while read -r bytes path; do
+          echo "$(awk -v b="$bytes" 'BEGIN { printf "%.1f MB", b/1048576 }')  $path"
+        done
+        # jpackage can be told which runtime to copy into the installer, if
+        # this JDK has the option; the answer decides whether the installer can
+        # ever be as small as the zip.
+        echo "--- jpackage runtime options ---"
+        "$JAVA_HOME/bin/jpackage" --help 2>&1 | grep -iE "runtime-image|app-image|add-modules" || true
         ./gradlew :desktop:packageMsi --no-daemon --stacktrace
         du -sh $IMG 2>/dev/null || true
 
