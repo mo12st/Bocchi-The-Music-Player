@@ -166,7 +166,11 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     var repeatMode by remember { mutableStateOf(DesktopPrefs.repeatMode()) }
     var shuffle by remember { mutableStateOf(DesktopPrefs.shuffle()) }
     var shuffleOrder by remember { mutableStateOf(List(0) { 0 }) }
-    var showPlayer by remember { mutableStateOf(false) }
+    // The player page is a toggle here, and a capture can open on it so the
+    // page has a frame of its own.
+    var showPlayer by remember {
+        mutableStateOf("PLAYER".equals(System.getenv("BOCCHI_PAGE"), ignoreCase = true))
+    }
     // Which page the window opens on. The capture sets this so each page gets
     // a frame of its own; a person just clicks the rail.
     var page by remember {
