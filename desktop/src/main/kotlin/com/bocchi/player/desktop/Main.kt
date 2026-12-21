@@ -218,6 +218,13 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 1280.dp
             val railWidth = if (wide) 420.dp else 320.dp
+            // A shelf is a row of fixed cards, so a column that does not hold a
+            // whole number of them cuts the next title in half at the window edge.
+            // The pages below take the count and show that many cards; the rail
+            // still lists every track, so a card that does not fit hides nothing.
+            val contentWidth = maxWidth - Gap * 2f - railWidth - Gap -
+                (if (wide) Gap + 420.dp else 0.dp)
+            val shelfColumns = ((contentWidth - 80.dp + 12.dp) / 162.dp).toInt().coerceAtLeast(1)
         Column(Modifier.fillMaxSize().padding(Gap)) {
             TopBar(onSettings = { page = DesktopPage.SETTINGS }, railWidth = railWidth, wide = wide)
 
@@ -237,6 +244,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         .background(BocchiColors.SurfaceHigh),
                 ) {
                     ContentColumn(
+                        shelfColumns = shelfColumns,
                         tracks = tracks,
                         songs = songs,
                         current = current,
@@ -320,7 +328,7 @@ private fun TopBar(onSettings: () -> Unit, railWidth: Dp, wide: Boolean) {
     ) {
         Box(Modifier.width(railWidth), contentAlignment = Alignment.CenterStart) {
             Text(
-                "بوتشي",
+                DesktopStrings.app_name,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = BocchiColors.OnSurface,
@@ -335,7 +343,7 @@ private fun TopBar(onSettings: () -> Unit, railWidth: Dp, wide: Boolean) {
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    "ابحث في مكتبتك",
+                    DesktopStrings.search_library_hint,
                     color = BocchiColors.OnSurfaceMuted,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(start = 20.dp),
@@ -350,7 +358,7 @@ private fun TopBar(onSettings: () -> Unit, railWidth: Dp, wide: Boolean) {
             IconButton(onClick = onSettings, modifier = Modifier.padding(end = 8.dp)) {
                 Icon(
                     Icons.Filled.Settings,
-                    contentDescription = "الإعدادات",
+                    contentDescription = DesktopStrings.settings,
                     tint = BocchiColors.OnSurfaceMuted,
                     modifier = Modifier.size(22.dp),
                 )
@@ -374,12 +382,12 @@ private fun LibraryRail(
         // Where the phone's tab bar goes on a desktop: the same three pages,
         // as rows at the head of the rail, which is where the desktop app puts
         // its own. The grid underneath is untouched.
-        RailNavItem("الرئيسية", BocchiIcons.Home, page == DesktopPage.HOME) { onPage(DesktopPage.HOME) }
-        RailNavItem("بحث", BocchiIcons.Search, page == DesktopPage.SEARCH) { onPage(DesktopPage.SEARCH) }
-        RailNavItem("مكتبتك", BocchiIcons.TabLibrary, page == DesktopPage.LIBRARY) { onPage(DesktopPage.LIBRARY) }
+        RailNavItem(DesktopStrings.home, BocchiIcons.Home, page == DesktopPage.HOME) { onPage(DesktopPage.HOME) }
+        RailNavItem(DesktopStrings.search, BocchiIcons.Search, page == DesktopPage.SEARCH) { onPage(DesktopPage.SEARCH) }
+        RailNavItem(DesktopStrings.library, BocchiIcons.TabLibrary, page == DesktopPage.LIBRARY) { onPage(DesktopPage.LIBRARY) }
         Spacer(Modifier.height(8.dp))
         Text(
-            "مكتبتك",
+            DesktopStrings.library,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = BocchiColors.OnSurface,
@@ -438,7 +446,7 @@ private fun NowPlayingRail(
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).background(BocchiColors.SurfaceHigh).padding(16.dp),
     ) {
-        Text("قيد التشغيل", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
+        Text(DesktopStrings.now_playing, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
         Spacer(Modifier.height(16.dp))
         if (song == null) {
             Text("—", color = BocchiColors.OnSurfaceMuted)
@@ -474,7 +482,7 @@ private fun NowPlayingRail(
                 Text(song.artist, fontSize = 14.sp, color = BocchiColors.OnSurfaceMuted)
             }
             Spacer(Modifier.height(24.dp))
-            Text("التالي", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
+            Text(DesktopStrings.up_next, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BocchiColors.OnSurface)
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.weight(1f)) {
                 itemsIndexed(upcoming, key = { _, t -> t.path }) { offset, track ->
@@ -602,14 +610,18 @@ private fun PlayerBar(
  * [ShelfItem.videoId] is a track path, so a click comes back as a track to play
  * rather than as a page to open.
  */
-private fun libraryPage(tracks: List<Track>, sort: LibrarySort = LibrarySort.DEFAULT): LibraryPage {
+private fun libraryPage(
+    tracks: List<Track>,
+    sort: LibrarySort = LibrarySort.DEFAULT,
+    columns: Int = Int.MAX_VALUE,
+): LibraryPage {
     val albums = tracks.groupBy { it.album.ifBlank { "—" } }.entries.toList()
         .sortedFor(sort) { it.key }
         .associate { it.key to it.value }
     val albumCards = albums.map { (album, list) ->
         ShelfItem(
             title = album,
-            subtitle = "${list.size} أغاني",
+            subtitle = songCount(list.size),
             thumbnailUrl = list.first().artUri,
             videoId = list.first().path,
             browseId = null,
@@ -628,8 +640,8 @@ private fun libraryPage(tracks: List<Track>, sort: LibrarySort = LibrarySort.DEF
         likedSongs = emptyList(),
         librarySongs = tracks.map { it.toSong() },
         shelves = listOf(
-            HomeShelf(title = "الألبومات", items = albumCards, layout = ShelfLayout.CARDS),
-            HomeShelf(title = "الأغاني", items = songRows, layout = ShelfLayout.LIST),
+            HomeShelf(title = DesktopStrings.albums, items = albumCards.take(columns), layout = ShelfLayout.CARDS),
+            HomeShelf(title = DesktopStrings.songs, items = songRows.take(columns), layout = ShelfLayout.LIST),
         ),
     )
 }
@@ -664,6 +676,8 @@ private fun loadArtUri(uri: String): ImageBitmap? = runCatching {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContentColumn(
+    /** How many shelf cards the content column holds whole. */
+    shelfColumns: Int,
     tracks: List<Track>,
     songs: List<Song>,
     current: Int,
@@ -698,10 +712,10 @@ private fun ContentColumn(
         ) {
             Text(
                 when {
-                    showPlayer -> "قيد التشغيل"
-                    page == DesktopPage.SEARCH -> "بحث"
-                    page == DesktopPage.SETTINGS -> "الإعدادات"
-                    else -> "أهلاً"
+                    showPlayer -> DesktopStrings.now_playing
+                    page == DesktopPage.SEARCH -> DesktopStrings.search
+                    page == DesktopPage.SETTINGS -> DesktopStrings.settings
+                    else -> DesktopStrings.library
                 },
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -715,7 +729,7 @@ private fun ContentColumn(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
-                    if (showPlayer) "المكتبة" else "المشغّل",
+                    if (showPlayer) DesktopStrings.library else DesktopStrings.now_playing,
                     fontSize = 13.sp,
                     color = BocchiColors.OnSurface,
                 )
@@ -791,7 +805,9 @@ private fun ContentColumn(
                 onEightD = onEightD,
             )
         } else if (page == DesktopPage.HOME) {
-            val shelves = remember(tracks, history, sort) { homeShelves(tracks, history, sort) }
+            val shelves = remember(tracks, history, sort, shelfColumns) {
+                homeShelves(tracks, history, sort, shelfColumns)
+            }
             HomeScreen(
                 state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelves),
                 listState = rememberLazyListState(),
@@ -858,13 +874,13 @@ private fun ContentColumn(
                 onHistoryClear = {},
                 contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
                 topPadding = 0.dp,
-                fieldHint = "ابحث في مكتبتك",
-                emptyHint = "اكتب اسم أغنية أو فنان من مكتبتك",
+                fieldHint = DesktopStrings.search_library_hint,
+                emptyHint = DesktopStrings.search_library_empty,
             )
         } else {
             // His own Library page with the folder's tracks behind it: the
             // shelves, the rows and the cards are sharedUi's, not drawn here.
-            val shelvesPage = remember(tracks, sort) { libraryPage(tracks, sort) }
+            val shelvesPage = remember(tracks, sort, shelfColumns) { libraryPage(tracks, sort, shelfColumns) }
             LibraryScreen(
                 signedIn = true,
                 state = if (tracks.isEmpty()) UiState.Loading else UiState.Success(shelvesPage),
@@ -948,6 +964,7 @@ private fun homeShelves(
     tracks: List<Track>,
     history: List<String>,
     sort: LibrarySort = LibrarySort.DEFAULT,
+    columns: Int = Int.MAX_VALUE,
 ): List<HomeShelf> {
     val byPath = tracks.associateBy { it.path }
     val recent = history.mapNotNull { byPath[it] }.take(10).map { it.toShelfItem() }
@@ -956,24 +973,28 @@ private fun homeShelves(
         .map { (album, list) ->
         ShelfItem(
             title = album,
-            subtitle = "${list.size} أغاني",
+            subtitle = songCount(list.size),
             thumbnailUrl = list.first().artUri,
             videoId = list.first().path,
             browseId = null,
         )
     }
     return buildList {
-        if (recent.isNotEmpty()) add(HomeShelf("شُغّل مؤخراً", recent, layout = ShelfLayout.CARDS))
-        add(HomeShelf("الألبومات", albums, layout = ShelfLayout.CARDS))
+        if (recent.isNotEmpty()) add(HomeShelf(DesktopStrings.home_local_played, recent, layout = ShelfLayout.CARDS))
+        add(HomeShelf(DesktopStrings.albums, albums, layout = ShelfLayout.CARDS))
         add(
             HomeShelf(
-                "الأغاني",
+                DesktopStrings.songs,
                 tracks.sortedFor(sort) { it.title }.map { it.toShelfItem() },
                 layout = ShelfLayout.CARDS,
             ),
         )
-    }
+    }.map { it.copy(items = it.items.take(columns)) }
 }
+
+/** "3 songs", in the app's own words: the number goes through its own format. */
+private fun songCount(count: Int): String =
+    String.format(java.util.Locale.ROOT, DesktopStrings.card_songs_format, count)
 
 private fun Track.toShelfItem() = ShelfItem(
     title = title,

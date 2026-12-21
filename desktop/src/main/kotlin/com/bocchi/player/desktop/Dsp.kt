@@ -171,14 +171,14 @@ class Biquad {
 }
 
 /** The presets, in dB per band, in [DspChain.centres] order. */
-enum class EqPreset(val label: String, val gains: FloatArray) {
-    FLAT("مسطّح", floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
-    BASS("باص", floatArrayOf(9f, 7f, 5f, 2f, 0f, 0f, 0f, 0f, 0f, 0f)),
-    VOCAL("صوت", floatArrayOf(-2f, -1f, 0f, 2f, 4f, 5f, 4f, 2f, 0f, -1f)),
-    ROCK("روك", floatArrayOf(5f, 4f, 2f, -1f, -2f, 0f, 2f, 4f, 5f, 5f)),
-    JAZZ("جاز", floatArrayOf(4f, 3f, 1f, 2f, -1f, -1f, 0f, 1f, 3f, 4f)),
-    CLASSICAL("كلاسيك", floatArrayOf(3f, 2f, 0f, 0f, 0f, 0f, -1f, 0f, 2f, 3f)),
-    LOUD("عالٍ", floatArrayOf(6f, 5f, 3f, 1f, 0f, -1f, 0f, 2f, 4f, 6f)),
+enum class EqPreset(val labelKey: String, val gains: FloatArray) {
+    FLAT("eq_preset_flat", floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
+    BASS("eq_preset_bass_boost", floatArrayOf(9f, 7f, 5f, 2f, 0f, 0f, 0f, 0f, 0f, 0f)),
+    VOCAL("eq_preset_vocal", floatArrayOf(-2f, -1f, 0f, 2f, 4f, 5f, 4f, 2f, 0f, -1f)),
+    ROCK("eq_preset_rock", floatArrayOf(5f, 4f, 2f, -1f, -2f, 0f, 2f, 4f, 5f, 5f)),
+    JAZZ("eq_preset_jazz", floatArrayOf(4f, 3f, 1f, 2f, -1f, -1f, 0f, 1f, 3f, 4f)),
+    CLASSICAL("eq_preset_classical", floatArrayOf(3f, 2f, 0f, 0f, 0f, 0f, -1f, 0f, 2f, 3f)),
+    LOUD("eq_preset_treble_boost", floatArrayOf(6f, 5f, 3f, 1f, 0f, -1f, 0f, 2f, 4f, 6f)),
     ;
 
     companion object {

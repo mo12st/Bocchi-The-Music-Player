@@ -64,55 +64,39 @@ fun DesktopSettingsPage(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 32.dp)),
     ) {
-        Section("المكتبة")
+        Section(DesktopStrings.library)
 
         SettingRow(
-            title = "مجلد المكتبة",
-            subtitle = folder.ifBlank { "لم يُحدَّد مجلد بعد" },
-            action = "تغيير",
+            title = DesktopStrings.local_music_folder,
+            subtitle = folder,
+            action = DesktopStrings.change,
             onAction = {
                 pickFolder(folder)?.let(onFolder)
             },
         )
 
         SettingRow(
-            title = "ترتيب المكتبة",
-            subtitle = "ترتيب الألبومات والأغاني في المكتبة",
+            title = DesktopStrings.sort_music,
+            subtitle = "",
             control = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SortChip("كما هو", sort == LibrarySort.DEFAULT) { onSort(LibrarySort.DEFAULT) }
-                    SortChip("أبجدي", sort == LibrarySort.TITLE_ASC) { onSort(LibrarySort.TITLE_ASC) }
-                    SortChip("تنازلي", sort == LibrarySort.TITLE_DESC) { onSort(LibrarySort.TITLE_DESC) }
+                    SortChip(DesktopStrings.sort_default, sort == LibrarySort.DEFAULT) { onSort(LibrarySort.DEFAULT) }
+                    SortChip(DesktopStrings.sort_compact_title_asc, sort == LibrarySort.TITLE_ASC) { onSort(LibrarySort.TITLE_ASC) }
+                    SortChip(DesktopStrings.sort_compact_title_desc, sort == LibrarySort.TITLE_DESC) { onSort(LibrarySort.TITLE_DESC) }
                 }
             },
         )
 
-        Section("التشغيل")
-
-        SettingRow(
-            title = "الصوت عند البدء",
-            subtitle = String.format(java.util.Locale.ROOT, "%d%%", (startVolume * 100).toInt()),
-            control = {
-                Slider(
-                    value = startVolume,
-                    onValueChange = onStartVolume,
-                    modifier = Modifier.width(240.dp),
-                    colors = SliderDefaults.colors(
-                        thumbColor = BocchiColors.Accent,
-                        activeTrackColor = BocchiColors.Accent,
-                    ),
-                )
-            },
-        )
-
-        Section("المعادل")
+        // No row here for the level the player starts at: the app has no string
+        // for it, and a label invented in this module is not one of his.
+        Section(DesktopStrings.equalizer)
 
         Row(
             Modifier.fillMaxWidth().padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             EqPreset.entries.forEach { preset ->
-                SortChip(preset.label, preset == eqPreset) { onEqPreset(preset) }
+                SortChip(DesktopStrings[preset.labelKey], preset == eqPreset) { onEqPreset(preset) }
             }
         }
 
@@ -137,8 +121,8 @@ fun DesktopSettingsPage(
         }
 
         SettingRow(
-            title = "8D",
-            subtitle = "يدور الصوت حوالين راسك",
+            title = DesktopStrings.eight_d_title,
+            subtitle = DesktopStrings.eight_d_subtitle,
             control = {
                 androidx.compose.material3.Switch(
                     checked = eightD,
@@ -298,7 +282,7 @@ private fun pickFolder(current: String): String? {
         current.takeIf { it.isNotBlank() && File(it).isDirectory }?.let(::File),
     )
     chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-    chooser.dialogTitle = "اختر مجلد المكتبة"
+    chooser.dialogTitle = DesktopStrings.local_music_folder
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
         chooser.selectedFile?.absolutePath
     } else {
