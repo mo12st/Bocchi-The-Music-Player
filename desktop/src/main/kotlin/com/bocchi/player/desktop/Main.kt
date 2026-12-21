@@ -58,6 +58,14 @@ import com.bocchi.player.data.model.Song
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.ui.player.DesktopScrubberAndTransport
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -351,7 +359,44 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
+    // Keys the way a desktop player has them: space plays and pauses, the
+    // arrows seek, N and P move through the same order the transport walks.
+    // On the bubbling pass, so a field that is being typed in keeps its own
+    // keys and only the unclaimed ones reach the player.
+    val rootFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+    Box(
+        Modifier.fillMaxSize().background(BocchiColors.Surface)
+            .focusRequester(rootFocus).focusable()
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    Key.Spacebar -> {
+                        engine.toggle()
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        engine.seekTo((positionMs + 5_000).coerceAtMost(durationMs))
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        engine.seekTo((positionMs - 5_000).coerceAtLeast(0))
+                        true
+                    }
+                    Key.N -> {
+                        val next = step(1)
+                        if (next >= 0) play(next)
+                        next >= 0
+                    }
+                    Key.P -> {
+                        val previous = step(-1)
+                        if (previous >= 0) play(previous)
+                        previous >= 0
+                    }
+                    else -> false
+                }
+            },
+    ) {
         // The measured grid is 420 / content / 420. A narrower window keeps the
         // library and the content column and drops the now-playing rail rather
         // than slicing it: a panel cut in half by the window edge is worse than
