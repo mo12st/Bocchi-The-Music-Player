@@ -400,6 +400,10 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                             autoplay = !autoplay
                             DesktopPrefs.setAutoplay(autoplay)
                         },
+                        lyrics = lyrics,
+                        lyricsSource = lyricsSource,
+                        lyricsStates = lyricsStates,
+                        lyricsUnavailable = lyricsUnavailable,
                         queue = playOrder().mapNotNull { songs.getOrNull(it) },
                         queueIndex = playOrder().indexOf(current).coerceAtLeast(0),
                         onRemoveFromQueue = { at ->
@@ -869,6 +873,11 @@ private fun ContentColumn(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    /** The words for the track that is playing, from his own repository. */
+    lyrics: List<LyricLine>?,
+    lyricsSource: LyricsSource?,
+    lyricsStates: Map<LyricsSource, LyricsProviderState>,
+    lyricsUnavailable: Boolean,
     /** The queue as the player walks it, and the edits the page can make to it. */
     queue: List<Song>,
     queueIndex: Int,
