@@ -233,8 +233,12 @@ jobs:
       run: |
         set -x
         IMG=desktop/build/compose/binaries/main/app/Bocchi
+        # jpackage puts the runtime in lib/runtime on Linux and in runtime on
+        # Windows, so the same step serves both layouts.
+        RUNTIME="$IMG/lib/runtime"
+        [ -d "$RUNTIME" ] || RUNTIME="$IMG/runtime"
         du -sh $IMG
-        du -sh $IMG/lib/runtime
+        du -sh $RUNTIME
         echo "jdk: $JAVA_HOME"
         rm -rf /tmp/jre
         "$JAVA_HOME/bin/jlink" \
@@ -244,9 +248,9 @@ jobs:
           --strip-debug --no-header-files --no-man-pages --compress=2 \
           --output /tmp/jre
         du -sh /tmp/jre
-        rm -rf $IMG/lib/runtime
-        cp -r /tmp/jre $IMG/lib/runtime
-        du -sh $IMG/lib/runtime
+        rm -rf "$RUNTIME"
+        cp -r /tmp/jre "$RUNTIME"
+        du -sh $RUNTIME
         # material-icons-extended is 36 MB of every Material glyph; the app
         # draws a few dozen. Keep only the ones its bytecode references.
         python ci/prune_icons.py $IMG
