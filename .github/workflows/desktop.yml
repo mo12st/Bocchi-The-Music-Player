@@ -153,6 +153,13 @@ jobs:
         path: /tmp/bocchi-player-*.png
         if-no-files-found: warn
 
+    - name: The equalizer survives a restart
+      run: |
+        IMG=desktop/build/compose/binaries/main/app/Bocchi
+        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.PrefsProbeKt write
+        # A second process, so this is a restart and not a field still in memory.
+        "$IMG/lib/runtime/bin/java" -cp "$IMG/lib/app/*" com.bocchi.player.desktop.PrefsProbeKt read
+
     - name: Smoke run the app image
       continue-on-error: true
       run: |
