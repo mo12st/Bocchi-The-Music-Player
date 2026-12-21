@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -106,6 +108,15 @@ private val BarHeight = 96.dp
  */
 private val onDiskIds = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
 
+/** The window's size: what the capture asked for, or the measured 1440x900. */
+private fun windowSize(): Pair<Dp, Dp> {
+    val raw = System.getenv("BOCCHI_WINDOW") ?: return 1440.dp to 900.dp
+    val parts = raw.lowercase().split('x')
+    val w = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: return 1440.dp to 900.dp
+    val h = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return 1440.dp to 900.dp
+    return w.dp to h.dp
+}
+
 fun main() {
     val engine = AudioEngine()
     val settings = DesktopSettings()
@@ -116,7 +127,11 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Bocchi",
-            state = rememberWindowState(width = 1440.dp, height = 900.dp),
+            // A capture sets BOCCHI_WINDOW; a person gets the measured size.
+            state = rememberWindowState(
+                width = windowSize().first,
+                height = windowSize().second,
+            ),
         ) {
             BocchiDesktopTheme {
                 // The window keeps the measured column order in every language.
@@ -195,8 +210,16 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     val song = songs.getOrNull(current)
 
     Box(Modifier.fillMaxSize().background(BocchiColors.Surface)) {
+        // The measured grid is 420 / content / 420. A narrower window keeps the
+        // library and the content column and drops the now-playing rail rather
+        // than slicing it: a panel cut in half by the window edge is worse than
+        // a panel that is not there, and the same album is one click away in the
+        // library. The bar underneath is always the full width.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 1280.dp
+            val railWidth = if (wide) 420.dp else 320.dp
         Column(Modifier.fillMaxSize().padding(Gap)) {
-            TopBar(onSettings = { page = DesktopPage.SETTINGS })
+            TopBar(onSettings = { page = DesktopPage.SETTINGS }, railWidth = railWidth, wide = wide)
 
             Spacer(Modifier.height(Gap))
             Row(Modifier.fillMaxWidth().weight(1f)) {
@@ -206,7 +229,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                     onPick = ::play,
                     page = page,
                     onPage = { page = it },
-                    modifier = Modifier.width(420.dp).fillMaxHeight(),
+                    modifier = Modifier.width(railWidth).fillMaxHeight(),
                 )
                 Spacer(Modifier.width(Gap))
                 Box(
@@ -255,6 +278,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                         engine = engine,
                     )
                 }
+                if (wide) {
                 Spacer(Modifier.width(Gap))
                 NowPlayingRail(
                     song = song,
@@ -262,6 +286,7 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                     onPick = { offset -> play(current + 1 + offset) },
                     modifier = Modifier.width(420.dp).fillMaxHeight(),
                 )
+                }
             }
 
             Spacer(Modifier.height(Gap))
@@ -280,11 +305,12 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
                 onVolume = { v -> volume = v; engine.setVolume(v) },
             )
         }
+        }
     }
 }
 
 @Composable
-private fun TopBar(onSettings: () -> Unit) {
+private fun TopBar(onSettings: () -> Unit, railWidth: Dp, wide: Boolean) {
     // The bar is the same three columns as the body, so the wordmark sits over
     // the library and the search field is exactly the content column: nothing
     // in it lands on a line the panels below do not also sit on.
@@ -292,7 +318,7 @@ private fun TopBar(onSettings: () -> Unit) {
         modifier = Modifier.fillMaxWidth().height(TopBarHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(420.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.width(railWidth), contentAlignment = Alignment.CenterStart) {
             Text(
                 "بوتشي",
                 fontSize = 22.sp,
@@ -318,8 +344,9 @@ private fun TopBar(onSettings: () -> Unit) {
         }
         Spacer(Modifier.width(Gap))
         // The right end of the bar was empty; this is where the settings live,
-        // the same place the desktop app puts its own.
-        Box(Modifier.width(420.dp), contentAlignment = Alignment.CenterEnd) {
+        // the same place the desktop app puts its own. It keeps its place when
+        // the now-playing rail is gone, so the gear does not move.
+        Box(Modifier.width(if (wide) 420.dp else railWidth), contentAlignment = Alignment.CenterEnd) {
             IconButton(onClick = onSettings, modifier = Modifier.padding(end = 8.dp)) {
                 Icon(
                     Icons.Filled.Settings,
