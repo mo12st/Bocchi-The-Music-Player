@@ -13,7 +13,7 @@ import kotlinx.coroutines.runBlocking
  *
  *     java -cp "the app image's jars" com.bocchi.player.desktop.LyricsProbeKt
  */
-fun main() = runBlocking {
+fun main(args: Array<String>) = runBlocking {
     val title = "Bohemian Rhapsody"
     val artist = "Queen"
     val durationMs = 354_000L
