@@ -142,7 +142,13 @@ private fun windowSize(): Pair<Dp, Dp> {
 fun main() {
     val engine = AudioEngine()
     val settings = DesktopSettings()
-    PlayerPlatform.install(DesktopHost(engine, settings))
+    // The player asks for the sound controls through its host; on a desktop they
+    // are rows on the settings page, so the request travels as a count the
+    // window watches rather than a second sheet drawn here.
+    val soundRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
+    PlayerPlatform.install(
+        DesktopHost(engine, settings, onSound = { soundRequests.value = soundRequests.value + 1 }),
+    )
     AppUi.install(DesktopAppUiHost { onDiskIds.get() })
 
     application {
@@ -178,7 +184,7 @@ fun main() {
                 // and that is not the grid this window was measured against.
                 // The strings still come out Arabic; only the axis is fixed.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    DesktopApp(engine, settings)
+                    DesktopApp(engine, settings, soundRequests)
                 }
             }
         }
@@ -186,7 +192,11 @@ fun main() {
 }
 
 @Composable
-private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
+private fun DesktopApp(
+    engine: AudioEngine,
+    settings: DesktopSettings,
+    soundRequests: kotlinx.coroutines.flow.StateFlow<Int>,
+) {
     val initial = System.getenv("BOCCHI_LIBRARY") ?: java.util.prefs.Preferences
         .userRoot().node("bocchi-desktop").get("folder", "")
 
@@ -363,6 +373,16 @@ private fun DesktopApp(engine: AudioEngine, settings: DesktopSettings) {
     // arrows seek, N and P move through the same order the transport walks.
     // On the bubbling pass, so a field that is being typed in keeps its own
     // keys and only the unclaimed ones reach the player.
+    // The player's sound request lands on the page that holds those rows.
+    LaunchedEffect(Unit) {
+        soundRequests.collect { count ->
+            if (count > 0) {
+                page = DesktopPage.SETTINGS
+                showPlayer = false
+            }
+        }
+    }
+
     val rootFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
     Box(

@@ -41,6 +41,8 @@ import java.util.prefs.Preferences
 class DesktopHost(
     val engine: AudioEngine,
     private val settingsStore: DesktopSettings,
+    /** Called when the player asks for the sound controls, which live in settings here. */
+    private val onSound: () -> Unit = {},
 ) : PlayerHost {
 
     override val settings: PlayerSettingsSource get() = settingsStore
@@ -125,7 +127,15 @@ class DesktopHost(
     // ── Sheets and notices ──────────────────────────────────────────────────
 
     @Composable
-    override fun SoundSheet(onDismiss: () -> Unit) = Unit
+    /**
+     * The player's sound sheet is the phone's: the equalizer, 8D and balance it
+     * gathers live in this window's settings page instead, in his own words, so
+     * asking for them opens that page rather than a sheet drawn twice.
+     */
+    override fun SoundSheet(onDismiss: () -> Unit) {
+        onDismiss()
+        onSound()
+    }
 
     override fun showMessage(message: String) {
         println("Bocchi: $message")
