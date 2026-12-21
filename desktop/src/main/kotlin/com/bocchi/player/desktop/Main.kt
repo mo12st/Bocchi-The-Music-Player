@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -116,7 +117,14 @@ private val onDiskIds = java.util.concurrent.atomic.AtomicReference<Set<String>>
 
 /** The window's size: what the capture asked for, or the measured 1440x900. */
 private fun windowSize(): Pair<Dp, Dp> {
-    val raw = System.getenv("BOCCHI_WINDOW") ?: return 1440.dp to 900.dp
+    val raw = System.getenv("BOCCHI_WINDOW")
+    if (raw == null) {
+        // What the window was when it was last closed, so it opens the way he
+        // left it; the measured size is only the first-run answer.
+        val remembered = DesktopPrefs.windowSize()
+        if (remembered != null) return remembered.first.dp to remembered.second.dp
+        return 1440.dp to 900.dp
+    }
     val parts = raw.lowercase().split('x')
     val w = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: return 1440.dp to 900.dp
     val h = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return 1440.dp to 900.dp
@@ -130,14 +138,30 @@ fun main() {
     AppUi.install(DesktopAppUiHost { onDiskIds.get() })
 
     application {
+        // The size and the place on screen are the person's: a capture sets
+        // BOCCHI_WINDOW and gets exactly that, and otherwise the window opens
+        // where it was last closed.
+        val state = rememberWindowState(
+            width = windowSize().first,
+            height = windowSize().second,
+            position = if (System.getenv("BOCCHI_WINDOW") != null) {
+                WindowPosition.PlatformDefault
+            } else {
+                DesktopPrefs.windowPosition()
+            },
+        )
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                DesktopPrefs.rememberWindow(
+                    width = state.size.width.value.toInt(),
+                    height = state.size.height.value.toInt(),
+                    x = state.position.x.value.toInt(),
+                    y = state.position.y.value.toInt(),
+                )
+                exitApplication()
+            },
             title = "Bocchi",
-            // A capture sets BOCCHI_WINDOW; a person gets the measured size.
-            state = rememberWindowState(
-                width = windowSize().first,
-                height = windowSize().second,
-            ),
+            state = state,
         ) {
             BocchiDesktopTheme {
                 // The window keeps the measured column order in every language.

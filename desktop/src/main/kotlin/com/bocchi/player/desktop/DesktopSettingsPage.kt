@@ -348,6 +348,38 @@ object DesktopPrefs {
 
     private const val KEY_AUTOPLAY = "autoplay"
 
+    private const val KEY_WINDOW = "window"
+
+    /**
+     * Where the window was last closed, or the measured size when there is
+     * nothing remembered yet. A window that opens on another monitor and off
+     * the screen is worse than one that opens at the measured size, so a
+     * position is only used if it is on a screen that exists.
+     */
+    fun windowPosition(): androidx.compose.ui.window.WindowPosition {
+        val stored = node().get(KEY_WINDOW, "")
+        val parts = stored.split(',').mapNotNull { it.trim().toIntOrNull() }
+        if (parts.size != 4) return androidx.compose.ui.window.WindowPosition.PlatformDefault
+        val onScreen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+            .screenDevices.any { device ->
+                val bounds = device.defaultConfiguration.bounds
+                bounds.contains(parts[2], parts[3])
+            }
+        if (!onScreen) return androidx.compose.ui.window.WindowPosition.PlatformDefault
+        return androidx.compose.ui.window.WindowPosition(parts[2].dp, parts[3].dp)
+    }
+
+    /** The size the window had when it was last closed, if it is one worth opening at. */
+    fun windowSize(): Pair<Int, Int>? {
+        val parts = node().get(KEY_WINDOW, "").split(',').mapNotNull { it.trim().toIntOrNull() }
+        if (parts.size != 4) return null
+        if (parts[0] < 900 || parts[1] < 600) return null
+        return parts[0] to parts[1]
+    }
+
+    fun rememberWindow(width: Int, height: Int, x: Int, y: Int) =
+        node().put(KEY_WINDOW, "$width,$height,$x,$y")
+
     fun autoplay(): Boolean = node().getBoolean(KEY_AUTOPLAY, true)
 
     fun setAutoplay(value: Boolean) = node().putBoolean(KEY_AUTOPLAY, value)
