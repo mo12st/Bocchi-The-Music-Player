@@ -266,6 +266,10 @@ jobs:
         # draws a few dozen. Keep only the ones its bytecode references.
         python ci/prune_icons.py $IMG
         du -sh $IMG
+        # What an installer built from this runtime would carry, for the
+        # decision about `jpackage --runtime-image`.
+        ls -l "$RUNTIME/lib/modules" 2>/dev/null || true
+        du -sh "$RUNTIME/lib" 2>/dev/null || true
         # The trimmed runtime has to be able to start the app's own classes,
         # or the zip is small and broken. The same probe the restart proof
         # runs, on the runtime that goes into the zip.
