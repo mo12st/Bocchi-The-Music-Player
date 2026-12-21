@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.io.File
 
 plugins {
     kotlin("jvm")
@@ -149,7 +150,7 @@ val syncDesktopStrings = tasks.register("syncDesktopStrings") {
     outputs.dir(desktopStringsDir)
 
     doLast {
-        fun readStrings(file: java.io.File): Map<String, String> {
+        fun readStrings(file: File): Map<String, String> {
             if (!file.isFile) return emptyMap()
             val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
             val document = factory.newDocumentBuilder().parse(file)
@@ -207,7 +208,7 @@ val syncDesktopStrings = tasks.register("syncDesktopStrings") {
         desktopStringKeys.forEach { body.appendLine("    val " + it + ": String get() = pick(\"" + it + "\")") }
         body.appendLine("}")
 
-        val out = java.io.File(desktopStringsDir.get().asFile, "DesktopStrings.kt")
+        val out = File(desktopStringsDir.get().asFile, "DesktopStrings.kt")
         out.parentFile.mkdirs()
         out.writeText(body.toString())
     }
