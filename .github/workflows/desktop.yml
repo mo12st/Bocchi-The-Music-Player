@@ -218,12 +218,39 @@ jobs:
     - name: Build desktop package
       shell: bash
       run: |
-        ./gradlew :desktop:createDistributable --no-daemon --stacktrace
+        set -x
         IMG=desktop/build/compose/binaries/main/app/Bocchi
-        du -sh $IMG 2>/dev/null || true
-        python ci/prune_icons.py $IMG
+        # The installer is built from the image as Compose leaves it, so the
+        # trimming happens after it: packageMsi rebuilds the image, and a trim
+        # before it is thrown away. The same order the Linux job uses.
+        ./gradlew :desktop:createDistributable --no-daemon --stacktrace
         du -sh $IMG 2>/dev/null || true
         ./gradlew :desktop:packageMsi --no-daemon --stacktrace
+        du -sh $IMG 2>/dev/null || true
+
+    - name: jlink runtime and measure
+      shell: bash
+      run: |
+        set -x
+        IMG=desktop/build/compose/binaries/main/app/Bocchi
+        du -sh $IMG
+        du -sh $IMG/lib/runtime
+        echo "jdk: $JAVA_HOME"
+        rm -rf /tmp/jre
+        "$JAVA_HOME/bin/jlink" \
+          --module-path "$JAVA_HOME/jmods" \
+          --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.prefs,java.xml,java.datatransfer,java.instrument,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.localedata \
+          --include-locales=en,ar \
+          --strip-debug --no-header-files --no-man-pages --compress=2 \
+          --output /tmp/jre
+        du -sh /tmp/jre
+        rm -rf $IMG/lib/runtime
+        cp -r /tmp/jre $IMG/lib/runtime
+        du -sh $IMG/lib/runtime
+        # material-icons-extended is 36 MB of every Material glyph; the app
+        # draws a few dozen. Keep only the ones its bytecode references.
+        python ci/prune_icons.py $IMG
+        du -sh $IMG
 
     - name: Zip the app image
       if: always()
