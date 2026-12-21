@@ -61,15 +61,16 @@ class DesktopHost(
     override val volume: SystemVolume = DesktopVolume(engine)
 
     @Composable
-    override fun rememberAudioOutputs(): List<AudioOutputDevice> =
+    override fun rememberAudioOutputs(): List<AudioOutputDevice> {
         // The name under the capsule is the machine's own, read from the mixer
         // the player actually plays through, never a word written here.
         val name = runCatching { AudioSystem.getMixer(null).mixerInfo.name }.getOrNull()
-        if (name.isNullOrBlank()) {
+        return if (name.isNullOrBlank()) {
             emptyList()
         } else {
             listOf(AudioOutputDevice(id = 0, name = name, kind = AudioOutputKind.OTHER, isActive = true))
         }
+    }
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = onOpen
