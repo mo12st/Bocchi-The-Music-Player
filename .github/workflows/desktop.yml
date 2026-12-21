@@ -255,6 +255,10 @@ jobs:
         # draws a few dozen. Keep only the ones its bytecode references.
         python ci/prune_icons.py $IMG
         du -sh $IMG
+        # The trimmed runtime has to be able to start the app's own classes,
+        # or the zip is small and broken. The same probe the restart proof
+        # runs, on the runtime that goes into the zip.
+        "$RUNTIME/bin/java.exe" -cp "$IMG/app/*" com.bocchi.player.desktop.PrefsProbeKt write
 
     - name: Zip the app image
       if: always()
@@ -266,7 +270,12 @@ jobs:
         } else {
           Write-Host "no app image was produced"
         }
-        Get-ChildItem desktop/build/compose/binaries/main -Recurse -Include *.msi,*.exe -ErrorAction SilentlyContinue | Select-Object FullName, Length
+        Get-ChildItem desktop/build/compose/binaries/main -Recurse -Include *.msi,*.exe -ErrorAction SilentlyContinue |
+          ForEach-Object { Write-Host ("{0}: {1:N0} bytes" -f $_.Name, $_.Length) }
+        if (Test-Path "Bocchi-desktop-windows-x64.zip") {
+          $z = Get-Item "Bocchi-desktop-windows-x64.zip"
+          Write-Host ("zip: {0:N0} bytes" -f $z.Length)
+        }
 
     - name: Upload package
       uses: actions/upload-artifact@v4
