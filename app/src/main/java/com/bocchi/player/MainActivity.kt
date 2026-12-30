@@ -4383,6 +4383,7 @@ private fun BocchiApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
+                BocchiTopChromeSection {
                 if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                     BottomFadeScrim(
                         pageColor = chromePageColor,
@@ -4762,7 +4763,9 @@ private fun BocchiApp(
                     pageColor = chromePageColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+                }
 
+                BocchiFloatingBarsSection {
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
@@ -4892,6 +4895,7 @@ private fun BocchiApp(
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
                     )
+                }
                 }
             }
 
@@ -5314,6 +5318,7 @@ private fun BocchiApp(
                 },
             )
         }
+        BocchiPlayerSheetSection {
         // ---- Now Playing ----
         if (playerRaised) {
             // What rememberModalBottomSheetState builds, but able to start open,
@@ -5494,7 +5499,9 @@ private fun BocchiApp(
                 }
             }
         }
+        }
 
+        BocchiReplayAndPickersSection {
         // ---- Replay stories ----
         // Mounted out here rather than inside the pane above, because a story
         // covers the window: on a tablet the page is only the left half of the
@@ -5748,7 +5755,9 @@ private fun BocchiApp(
                 onDismiss = { showSpotifyImportDialog = false },
             )
         }
+        }
 
+        BocchiBrowseMenuSection {
         // ---- Album / playlist actions ----
         // Opened by holding a card on any tab, or from the release page's own
         // overflow. What a track's long-press menu is to one song, this is to
@@ -6047,7 +6056,9 @@ private fun BocchiApp(
                 }
             }
         }
+        }
 
+        BocchiWelcomeAndEditorsSection {
         // ---- Welcome (once; under the sign-in WebView it can open) ----
         // There from the first frame, so no way in; on the way out it drops
         // like a dismissed sheet onto the app it was standing in front of.
@@ -6454,7 +6465,9 @@ private fun BocchiApp(
                 onDismiss = { showSmbEditor = false },
             )
         }
+        }
 
+        BocchiAlertsAndLoginsSection {
         // A clash mid-upload, answered here so the scrim covers the tab bar
         // and mini player like every other alert. Backing out is a skip —
         // leaving the batch suspended on a dismissed dialog would hang the
@@ -6699,6 +6712,7 @@ private fun BocchiApp(
                 // here, the alert opened behind whichever it was.
                 inOwnWindow = playerRaised || songActions != null || browseActions != null,
             )
+        }
         }
 
     }
