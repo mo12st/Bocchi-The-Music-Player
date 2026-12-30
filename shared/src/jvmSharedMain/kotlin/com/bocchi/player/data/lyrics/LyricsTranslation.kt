@@ -371,8 +371,8 @@ object LyricsTranslation {
      */
     private fun modelVariant(target: String): String = when {
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
-        geminiKey()?.isNotBlank() == true -> "masri-gemini-v9"
-        else -> "masri-llm-v9"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v13"
+        else -> "masri-llm-v13"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
 
@@ -406,7 +406,7 @@ object LyricsTranslation {
     private val MASRI_RACERS = listOf(
         "openai-fast" to 0L,
     )
-    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v3"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v7"
 
     // A chunk is one request's whole job. Output tokens are the latency, so a
     // whole song in one reply is the slowest possible shape; ~28 lines keeps
@@ -602,6 +602,79 @@ object LyricsTranslation {
             .joinToString("") { "%02x".format(it) }
     }
 
+    /** A detected source language: wire code for the gloss endpoint, name for the prompt. */
+    private data class SourceLang(val code: String, val name: String)
+
+    /**
+     * What language the song is actually in. The prompt used to say only
+     * "a foreign song" with English examples, so a Vietnamese song was
+     * guessed at from how its words look and came back invented nonsense
+     * (هفعل في ناقورنا). Script first, then the letters and stopwords that
+     * only one Latin-script language uses; English is the default because
+     * most of the catalogue is.
+     */
+    private fun detectSourceLanguage(texts: List<String>): SourceLang {
+        val all = texts.joinToString(" ")
+        fun countIn(vararg ranges: IntRange): Int = all.count { c -> ranges.any { c.code in it } }
+        when {
+            countIn(0xAC00..0xD7AF) > 2 -> return SourceLang("ko", "Korean")
+            countIn(0x3040..0x30FF) > 2 -> return SourceLang("ja", "Japanese")
+            countIn(0x0E00..0x0E7F) > 2 -> return SourceLang("th", "Thai")
+            countIn(0x0590..0x05FF) > 2 -> return SourceLang("he", "Hebrew")
+            countIn(0x0370..0x03FF) > 2 -> return SourceLang("el", "Greek")
+            countIn(0x0900..0x097F) > 2 -> return SourceLang("hi", "Hindi")
+            countIn(0x0600..0x06FF) > 2 -> return SourceLang("ar", "Arabic")
+            countIn(0x0400..0x04FF) > 2 ->
+                return if (all.any { it in "іїєґІЇЄҐ" }) SourceLang("uk", "Ukrainian")
+                else SourceLang("ru", "Russian")
+            countIn(0x4E00..0x9FFF) > 2 -> return SourceLang("zh", "Chinese")
+        }
+        val lower = all.lowercase(Locale.ROOT)
+        // Letters only Vietnamese stacks this way: đ ơ ư ă, and tone marks on
+        // nearly every vowel. Romanian shares ă/â but brings ș/ț instead.
+        if (lower.any { it in "șț" }) return SourceLang("ro", "Romanian")
+        val vietnameseLetters = lower.count { it in "đơư" }
+        // Only stacked Vietnamese tones count, never a plain acute/grave:
+        // a Spanish chorus is full of á/é and is not Vietnamese.
+        val toneMarks = lower.count { it.code in 0x0300..0x036F } +
+            lower.count { it in "ảãạằắẳẵặầấẩẫậẻẽẹềếểễệỉĩịỏõọồốổỗộờớởỡợủũụừứửữựỷỹỵ" }
+        if (vietnameseLetters > 0 || toneMarks >= 3) return SourceLang("vi", "Vietnamese")
+        if (lower.any { it in "şğış" }) return SourceLang("tr", "Turkish")
+        if (lower.any { it in "łżź" }) return SourceLang("pl", "Polish")
+        if (lower.any { it in "őű" }) return SourceLang("hu", "Hungarian")
+        val words = lower.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
+        val stopwords = mapOf(
+            SourceLang("vi", "Vietnamese") to setOf("anh", "em", "mình", "không", "đừng", "đời", "thêm", "vài", "khi", "đang", "uống", "gặp", "lại", "thế", "gian", "xoay", "nơi", "đây", "chẳng", "chả", "mà", "chi"),
+            SourceLang("es", "Spanish") to setOf("que", "los", "las", "una", "con", "por", "para", "amor", "corazón", "quiero", "cuando", "siempre", "nunca", "contigo", "sin", "del"),
+            SourceLang("pt", "Portuguese") to setOf("que", "não", "você", "amor", "coração", "quero", "quando", "sempre", "nunca", "comigo", "sem", "dos", "das"),
+            SourceLang("fr", "French") to setOf("je", "tu", "les", "des", "une", "avec", "pour", "amour", "coeur", "veux", "quand", "toujours", "jamais", "sans", "dans", "est"),
+            SourceLang("de", "German") to setOf("ich", "du", "die", "das", "und", "mit", "für", "liebe", "herz", "will", "wenn", "immer", "nie", "ohne", "ist", "nicht"),
+            SourceLang("it", "Italian") to setOf("che", "gli", "una", "con", "per", "amore", "cuore", "voglio", "quando", "sempre", "mai", "senza", "sono", "non"),
+            SourceLang("id", "Indonesian") to setOf("aku", "kamu", "yang", "dan", "cinta", "hati", "ingin", "ketika", "selalu", "tidak", "tanpa", "dengan", "ini", "itu"),
+            SourceLang("nl", "Dutch") to setOf("ik", "je", "het", "een", "met", "voor", "liefde", "hart", "wil", "als", "altijd", "nooit", "zonder", "niet", "van"),
+            SourceLang("en", "English") to setOf("the", "you", "and", "love", "heart", "want", "when", "always", "never", "without", "with", "your", "all", "time"),
+        )
+        val best = stopwords.maxByOrNull { (_, set) -> words.count { it in set } }
+        val bestScore = best?.let { (_, set) -> words.count { it in set } } ?: 0
+        val englishScore = words.count { it in stopwords.getValue(SourceLang("en", "English")) }
+        return if (best != null && bestScore >= 2 && bestScore > englishScore) best.key
+        else SourceLang("en", "English")
+    }
+
+    /**
+     * Step one for a non-English song: a literal English gloss from the
+     * endpoint that already translates everything else, so the model adapts
+     * a meaning it was handed instead of guessing at Vietnamese. The gloss
+     * is never shown; Egyptian is still written by the model alone.
+     */
+    private suspend fun englishGloss(texts: List<String>, source: SourceLang): List<String>? {
+        if (source.code == "en" || source.code == "ar") return null
+        val slots = texts.mapIndexed { i, text -> TextSlot(i, background = false, text, sectionHeader = false) }
+        val answer = requestBatch(Batch(slots, payload(slots)), "en", source.code) ?: return null
+        val gloss = answer.translations.map(String::trim)
+        return gloss.takeIf { it.size == texts.size && it.none(String::isBlank) }
+    }
+
     /**
      * One chunk, raced. The Gemini key (when present) and the fast free model
      * start together; slower models join only if the race is still open at
@@ -614,13 +687,15 @@ object LyricsTranslation {
      */
     private suspend fun raceChunk(texts: List<String>, target: String): List<String>? {
         val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
+        val source = detectSourceLanguage(texts)
+        val gloss = if (egyptian) englishGloss(texts, source) else null
         // The user's Gemini key is PRIMARY for Egyptian, not a racer: the
         // free model answers faster with garbage (nonsense lines, Chinese
         // characters) and used to win the race before Gemini landed.
         if (egyptian && geminiKey()?.isNotBlank() == true) {
-            val answer = runCatching { geminiRacer(texts, target) }.getOrNull()
+            val answer = runCatching { geminiRacer(texts, target, source, gloss) }.getOrNull()
             if (answer != null && answer.size == texts.size) {
-                return repairMasri(texts, answer) { bad, prompt ->
+                return repairMasri(texts, answer, source, gloss) { bad, prompt ->
                     val key = geminiKey()?.trim().orEmpty()
                     if (key.isEmpty()) null
                     else geminiCall(key, prompt).first?.let { parseMasriArray(it, bad.size) }
@@ -630,12 +705,12 @@ object LyricsTranslation {
         }
         val racers = ArrayList<Pair<Long, suspend () -> List<String>?>>()
         if (!egyptian && geminiKey()?.isNotBlank() == true) {
-            val gemini: suspend () -> List<String>? = { geminiRacer(texts, target) }
+            val gemini: suspend () -> List<String>? = { geminiRacer(texts, target, source, gloss) }
             racers += 0L to gemini
         }
         if (egyptian) {
             MASRI_RACERS.forEach { (model, hedgeMs) ->
-                val racer: suspend () -> List<String>? = { pollinationsRacer(model, texts) }
+                val racer: suspend () -> List<String>? = { pollinationsRacer(model, texts, source, gloss) }
                 racers += hedgeMs to racer
             }
         }
@@ -669,7 +744,7 @@ object LyricsTranslation {
         if (!egyptian) return raced.mapIndexed { i, it -> it.takeIf(String::isNotBlank) ?: texts[i] }
         // Quota-aware repair: ONE extra request, bad lines only. The free
         // cap is 30 replies/day, so a clean song costs 1 and a broken one 2.
-        return repairMasri(texts, raced) { bad, prompt -> masriChain(bad, prompt) }
+        return repairMasri(texts, raced, source, gloss) { bad, prompt -> masriChain(bad, prompt) }
     }
 
     /**
@@ -680,42 +755,55 @@ object LyricsTranslation {
     private suspend fun repairMasri(
         texts: List<String>,
         answer: List<String>,
+        source: SourceLang,
+        gloss: List<String>?,
         ask: suspend (List<String>, String) -> List<String>?,
     ): List<String> {
         val out = answer.toMutableList()
-        val bad = texts.indices.filter { masriLineBroken(out[it]) }
+        val bad = masriBrokenLines(texts, out).sorted()
         if (bad.isNotEmpty()) {
             val prompt = buildString {
-                append("You adapted song lines into spoken Cairo Egyptian and some came out WRONG: ")
+                append("You adapted ").append(source.name).append(" song lines into spoken Cairo Egyptian and some came out WRONG: ")
                 append("nonsense, literal, fusha, or foreign characters. Rewrite ONLY these ")
                 append(bad.size).append(" lines. Meaning first: understand what the singer feels, ")
                 append("then say it the way an Egyptian song would. ONLY Arabic letters, spoken ")
                 append("Egyptian (لو، اللي، ده، مش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه), ")
                 append("never fusha (إذا، الذي، سوف، ليس، أيضا، جدا، الآن، ماذا، لماذا، كيف), ")
-                append("never word-by-word, never a foreign script. ")
+                append("never word-by-word, never a foreign script, never an invented word ")
+                append("Egyptians do not say. Understand the ").append(source.name)
+                append(" meaning first (the literal English gloss under each line is that meaning), ")
+                append("then say it in Egyptian, about the same length as the source. ")
                 append("Reply ONLY a JSON array of exactly ").append(bad.size).append(" strings.\n\n")
                 bad.forEachIndexed { n, i ->
-                    append(n + 1).append(". Source: ").append(texts[i])
+                    append(n + 1).append(". ").append(source.name).append(": ").append(texts[i])
+                    gloss?.getOrNull(i)?.let { append("\n   Literal English meaning: ").append(it) }
                     append("\n   Your wrong attempt: ").append(out[i]).append('\n')
                 }
             }
             val fixed = runCatching { ask(bad.map { texts[it] }, prompt) }.getOrNull()
             if (fixed != null && fixed.size == bad.size) {
-                bad.forEachIndexed { n, i ->
-                    if (!masriLineBroken(fixed[n])) out[i] = fixed[n]
-                }
+                val candidate = out.toMutableList()
+                bad.forEachIndexed { n, i -> candidate[i] = fixed[n] }
+                val stillBroken = masriBrokenLines(texts, candidate)
+                bad.forEach { i -> if (i !in stillBroken) out[i] = candidate[i] }
             }
         }
+        val broken = masriBrokenLines(texts, out)
         return out.mapIndexed { i, line ->
-            if (masriLineBroken(line)) texts[i] else line
+            if (i in broken) texts[i] else line
         }
     }
 
     /** One Gemini attempt. No serial retry: the race is the retry. */
-    private suspend fun geminiRacer(texts: List<String>, target: String): List<String>? {
+    private suspend fun geminiRacer(
+        texts: List<String>,
+        target: String,
+        source: SourceLang = SourceLang("en", "English"),
+        gloss: List<String>? = null,
+    ): List<String>? {
         val key = geminiKey()?.trim().orEmpty()
         if (key.isEmpty()) return null
-        val (reply, _) = geminiCall(key, modelPrompt(texts, target))
+        val (reply, _) = geminiCall(key, modelPrompt(texts, target, source, gloss))
         return reply?.let { parseMasriArray(it, texts.size) }
     }
 
@@ -725,8 +813,12 @@ object LyricsTranslation {
      * slot — while every other racer and chunk keeps running; the race
      * deadline is what finally cuts it off.
      */
-    private suspend fun pollinationsRacer(model: String, texts: List<String>): List<String>? =
-        masriChain(texts, masriPrompt(texts))
+    private suspend fun pollinationsRacer(
+        model: String,
+        texts: List<String>,
+        source: SourceLang,
+        gloss: List<String>?,
+    ): List<String>? = masriChain(texts, masriPrompt(texts, source, gloss))
 
     /** Tries each free provider in order; first usable answer wins. */
     private suspend fun masriChain(texts: List<String>, prompt: String): List<String>? {
@@ -758,7 +850,7 @@ object LyricsTranslation {
      * letters, leftover foreign words, and fusha forms (word-matched, so
      * "لم" inside another word does not condemn a good line).
      */
-    private fun masriLineBroken(line: String): Boolean {
+    private fun masriLineBroken(line: String, sourceLine: String? = null): Boolean {
         val text = line.trim()
         if (text.isBlank()) return true
         var arabic = 0
@@ -784,7 +876,55 @@ object LyricsTranslation {
             "طوال", "كلما", "عندما", "أتنفس", "كيف", "أنت", "نحن", "هم",
         )
         val words = text.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
-        return words.any { it in banned }
+        if (words.any { it in banned }) return true
+        // Invented words the weak model has actually shipped when it could
+        // not read the source language. Real Egyptian never contains them.
+        val nonsense = listOf("ناقور", "هفعل", "حستك", "هغلحن", "هبوسى", "هبوسي")
+        if (nonsense.any { it in text }) return true
+        // The same content word twice in one line (أنا حستك، حستك) is the
+        // model stuttering on a word it invented, unless the source repeats.
+        val sourceWords = sourceLine?.lowercase(Locale.ROOT)
+            ?.split(Regex("[^\\p{L}]+"))?.filter { it.isNotBlank() }.orEmpty()
+        val repeated = words.groupingBy { it }.eachCount()
+            .any { (word, count) -> count >= 2 && word.length >= 3 && word !in MASRI_COMMON_WORDS }
+        if (repeated && sourceWords.groupingBy { it }.eachCount().values.none { it >= 2 }) return true
+        // A long source line answered with two words (عايز؟ عشانك؟) was not
+        // understood, whatever those words are.
+        if (sourceLine != null && sourceWords.size >= 6 && words.size <= 2) return true
+        return false
+    }
+
+    /** Words an Egyptian song legitimately repeats across unrelated lines. */
+    private val MASRI_COMMON_WORDS = setOf(
+        "قلبي", "قلبك", "حبيبي", "حبيبتي", "عشانك", "عشان", "وحشاني", "وحشني",
+        "الليل", "الدنيا", "الحب", "حبك", "عيني", "عيوني", "روحي", "عمري",
+        "مش", "ما", "لو", "اللي", "ده", "دي", "في", "على", "من", "معايا",
+        "هفضل", "لسه", "دلوقتي", "كده", "أوي", "اوي", "طول", "الوقت", "يوم",
+        "نشرب", "سهرة", "كاس", "إزازة", "ازازة", "فرحة", "ناس", "كلامك",
+    )
+
+    /**
+     * Every broken line in an answer, including the cross-line tell: the
+     * same uncommon word turning up in lines whose sources share nothing
+     * (ناقورنا in two unrelated Vietnamese lines) is an invented word the
+     * model is leaning on, not a rhyme.
+     */
+    private fun masriBrokenLines(texts: List<String>, answer: List<String>): Set<Int> {
+        val broken = texts.indices.filter { masriLineBroken(answer[it], texts[it]) }.toMutableSet()
+        val wordLines = HashMap<String, MutableSet<Int>>()
+        answer.forEachIndexed { i, line ->
+            line.split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in MASRI_COMMON_WORDS }
+                .toSet().forEach { word -> wordLines.getOrPut(word) { mutableSetOf() } += i }
+        }
+        wordLines.values.filter { it.size >= 2 }.forEach { lines ->
+            val sourceWordSets = lines.map { i ->
+                texts[i].lowercase(Locale.ROOT).split(Regex("[^\\p{L}]+"))
+                    .filter { it.length >= 3 }.toSet()
+            }
+            val shared = sourceWordSets.reduceOrNull { a, b -> a intersect b }.orEmpty()
+            if (shared.isEmpty()) broken += lines
+        }
+        return broken
     }
 
     private sealed interface MasriReply {
@@ -814,8 +954,14 @@ object LyricsTranslation {
 
     private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
 
-    private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String =
-        if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts) else songPrompt(texts, target)
+    private fun modelPrompt(
+        texts: List<String>,
+        target: String = MASRI_CODE,
+        source: SourceLang = SourceLang("en", "English"),
+        gloss: List<String>? = null,
+    ): String =
+        if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts, source, gloss)
+        else songPrompt(texts, target)
 
     /** What to call [tag] in a prompt: its English name and the tag itself. */
     private fun languageLabel(tag: String): String {
@@ -849,10 +995,29 @@ object LyricsTranslation {
         }
     }
 
-    private fun masriPrompt(texts: List<String>): String {
+    private fun masriPrompt(
+        texts: List<String>,
+        source: SourceLang = SourceLang("en", "English"),
+        gloss: List<String>? = null,
+    ): String {
         val n = texts.size
         return buildString {
-            append("You are an Egyptian songwriter adapting a foreign song for Egyptian listeners, NOT a translator. ")
+            append("You are a professional translator specializing in anime, series and films into contemporary Egyptian Arabic, and an Egyptian songwriter adapting this song. Your task is NOT to translate words: carry the meaning, the character, the emotion and the context into completely natural Egyptian dialogue, as if an Egyptian wrote it from the start. ")
+            append("PRIORITY: natural Egyptian dialogue > tone and character > literal accuracy. ")
+            append("Keep the singer's character and tone in every line: the sarcastic stays sarcastic, the arrogant arrogant, the shy shy, the angry angry. Use Egyptian expressions that fit the context WITHOUT overdoing jokes or slang: never turn every line into comedy or exaggerated street talk. ")
+            append("Keep the original meaning, tone and intent; add no information that is not there. Keep names and terms consistent across lines. Profanity only if it is in the source, at about the same strength, never stronger and never invented. ")
+            append("Natural words Egyptians actually say, as context allows: إيه، ليه، عشان، كده، بقى، أصل، فعلًا، خالص، يا عم، معلش. Never stiff fusha phrasing like ماذا تقصد، كيف تجرؤ، ليس لدي أدنى فكرة، يا له من أمر. ")
+            append("SOURCE LANGUAGE: ").append(source.name).append(" (").append(source.code).append("). ")
+            if (source.code != "en") {
+                append("The lines below are ").append(source.name).append(", NOT English. ")
+                append("Do not guess their meaning from how the words look or sound. ")
+                append("TWO STEPS, silently, for every line: (1) understand what the ").append(source.name)
+                append(" line actually means")
+                if (gloss != null) append(" — the literal English gloss under it is that meaning, given so you cannot misread it")
+                append("; (2) then say that meaning the way an Egyptian song would. ")
+                append("NEVER invent a word: every word must be a real word Egyptians actually say. ")
+                append("A made-up word (like ناقورنا or هفعل) fails the whole line. ")
+            }
             append("Read all ").append(n).append(" lines first: who sings to whom, the story, the mood, the hook. ")
             append("Then write each line the way an Egyptian song would actually say that feeling in spoken Cairo Egyptian (Arabic script): natural rhythm, singable, rhyme or echo where it comes naturally, Egyptian images and expressions instead of the original metaphors when they would sound foreign. ")
             append("ANTI-LITERAL RULE: never translate word by word, never keep the original sentence structure, never explain. If a line sounds like a dictionary, a subtitle, or a news bulletin, rewrite it. ")
@@ -878,10 +1043,31 @@ object LyricsTranslation {
             append("'You left me in the cold' -> 'سيبتني لوحدي في عز الوجع'. ")
             append("'Because I miss you all the time' -> 'عشان وحشاني طول الوقت' (NEVER 'وحشتني على طول': وحشاني/وحشني is how Egyptians say I miss you, طول الوقت is all the time; وحشتني على طول is wrong gender, wrong person and wrong words). ")
             append("'There's a party, screw it, do you wanna go?' -> 'في سهرة، تيجي؟' (party is سهرة, NEVER 'فيه فرحة يلا نروح': فرحة is a wedding, and do not add يلا نروح or any words the source does not say). ")
+            append("LOCALIZATION REFERENCES (examples, NOT fixed translations — always adapt wording to the scene, character, relationship and emotional context; the goal is authentic Egyptian dialogue, not mechanical word substitution): ")
+            append("'Oh, great. Just what I needed.' Bad: 'أوه، رائع. هذا بالضبط ما كنت أحتاجه.' Good: 'يا سلام! ده اللي كان ناقصني فعلًا.' ")
+            append("'You really think I'd fall for that?' Bad: 'هل تعتقد حقًا أنني سأقع في ذلك؟' Good: 'إنت فاكرني هصدق الكلام ده؟' ")
+            append("'I couldn't care less.' Bad: 'لا يمكنني الاهتمام بدرجة أقل.' Good: 'مش فارق معايا أصلًا.' ")
+            append("'Don't make this awkward.' Bad: 'لا تجعل الأمر محرجًا.' Good: 'متخلّيش الموضوع محرج.' ")
+            append("'Well, that escalated quickly.' Bad: 'حسنًا، لقد تصاعد الأمر بسرعة.' Good: 'إيه ده؟ الموضوع قلب بسرعة كده ليه؟' ")
+            append("'You've got some nerve.' Bad: 'لديك بعض الجرأة.' Good: 'إنت بجح للدرجة دي؟' ")
+            append("'I wasn't born yesterday.' Bad: 'أنا لم أولد بالأمس.' Good: 'أنا مش عبيط يعني.' ")
+            append("'For crying out loud!' Bad: 'من أجل الصراخ بصوت عالٍ!' Good: 'يا نهار أبيض! هو إيه اللي بيحصل؟' ")
+            append("'Keep your expectations low.' Bad: 'حافظ على توقعاتك منخفضة.' Good: 'متتوقعش كتير.' ")
+            append("'You're missing the bigger picture.' Bad: 'أنت تفوت الصورة الأكبر.' Good: 'إنت مش شايف الصورة كاملة.' ")
+            append("IDIOMATIC EQUIVALENCE: identify idioms, proverbs, colloquial and culturally specific expressions, and find their closest natural equivalent in Egyptian Arabic. Do NOT translate an idiomatic expression word for word. For every expression, silently: (1) understand its intended meaning in context; (2) identify its communicative function and emotional tone; (3) search for an established Egyptian equivalent; (4) prefer authentic Egyptian sayings, proverbs and everyday expressions over literal translations; (5) preserve the original level of formality, humor, sarcasm and emotional intensity; (6) if no exact equivalent exists, use the closest natural Egyptian expression; (7) NEVER force an unrelated Egyptian proverb just because it sounds similar; (8) consider the surrounding lines and the singer's personality. The goal is idiomatic equivalence, not creative rewriting: use existing Egyptian expressions whenever possible, and only paraphrase when no suitable equivalent exists. ")
+            append("Equivalence references (adapt to context, not fixed): 'once in a blue moon' -> 'كل فين وفين'; 'what's done is done' -> 'اللي فات مات'; 'live within your means' -> 'على قد لحافك مد رجليك'; 'speak of the devil' -> 'جبنا سيرة القط جه ينط'; 'a piece of cake' -> 'أسهل من السهولة'; 'save for a rainy day' -> 'القرش الأبيض ينفع في اليوم الأسود'; 'add fuel to the fire' -> 'زوّد الطين بلة'. ")
             append("SCRIPT RULE, ABSOLUTE: every letter must be Arabic. No Chinese, no Japanese, no Korean, no Cyrillic, no English words. One foreign character ruins the line. ")
-            append("SELF-CHECK before answering: re-read each Egyptian line against its source. Would an Egyptian actually say this? Does it mean the same thing? Is any word fusha or foreign? Rewrite any line that fails, silently, before you reply. ")
+            append("QUALITY TEST, every line: imagine an Egyptian actor performing it aloud. Would he really say it this way? Does it sound natural, or translated? If it sounds translated, rewrite it until it sounds written in Egyptian from the start. Keep each line short enough to read on screen while it plays. ")
+            append("SELF-CHECK before answering: re-read each Egyptian line against its source. Would an Egyptian actually say this? Does it mean the same thing, in the same tone and character? Is any word fusha or foreign? Rewrite any line that fails, silently, before you reply. ")
             append("Reply ONLY a JSON array of exactly ").append(n).append(" strings, line i matching line i, no notes or brackets.\n\n")
-            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+            texts.forEachIndexed { i, t ->
+                if (gloss != null) {
+                    append(i + 1).append(". ").append(source.name).append(": ").append(t)
+                    append("\n   Literal English meaning: ").append(gloss[i]).append('\n')
+                } else {
+                    append(i + 1).append(". ").append(t).append('\n')
+                }
+            }
         }
     }
 
