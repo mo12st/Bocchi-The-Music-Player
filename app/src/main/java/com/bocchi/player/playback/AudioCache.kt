@@ -15,6 +15,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
 import androidx.media3.datasource.cache.CacheWriter
@@ -112,6 +113,9 @@ object AudioCache {
      * as that question can be asked, not to be worth anything on its own.
      */
     private const val LOCK_PROBE_BYTES = 64L * 1024
+
+    /** Commit cache writes every 1 MiB so other readers see bytes as they arrive. */
+    private const val FRAGMENT_BYTES = 1L * 1024 * 1024
 
     /**
      * How far into a rendition [cachedPrefixBytes] looks when its real length
@@ -1300,8 +1304,11 @@ object AudioCache {
             .onFailure { TrackLog.d(TAG, "cache entry $key still in use: ${it.message}", about = videoId) }
     }
 
+    private fun cacheSink() = CacheDataSink.Factory().setCache(cache).setFragmentSize(FRAGMENT_BYTES)
+
     private fun cacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
         .setCache(cache)
+        .setCacheWriteDataSinkFactory(cacheSink())
         .setUpstreamDataSourceFactory(upstream)
         .setCacheKeyFactory(keyFactory)
         // A cache write that fails (full disk, evicted mid-write) should drop
@@ -1328,6 +1335,7 @@ object AudioCache {
      */
     private fun readAheadCacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
         .setCache(cache)
+        .setCacheWriteDataSinkFactory(cacheSink())
         .setUpstreamDataSourceFactory(upstream)
         .setCacheKeyFactory(keyFactory)
 
@@ -1360,6 +1368,7 @@ object AudioCache {
         val upstream = upstreamFactory ?: return null
         val factory = CacheDataSource.Factory()
             .setCache(cache)
+            .setCacheWriteDataSinkFactory(cacheSink())
             .setUpstreamDataSourceFactory(upstream)
             .setCacheKeyFactory { videoId }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -1483,7 +1492,7 @@ object AudioCache {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
                         fetch(next, 0, PRELOAD_BYTES)
-                        fetchWhole(next)
+                        if (!SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
                     }
                 }
                 launch {
@@ -1558,7 +1567,10 @@ object AudioCache {
                     if (addon == null) DirectSourceGate.startedOnYouTube(id, upcoming.target)
                 }
             }
-            fetch(id, 0, PRELOAD_BYTES)
+            val chosen = StreamChoice.of(id)
+            if (chosen == null || !StreamContainer.isManifest(chosen.url)) {
+                fetch(id, 0, PRELOAD_BYTES)
+            }
         }
     }
 

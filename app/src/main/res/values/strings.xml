@@ -1707,4 +1707,6 @@
     <string name="app_theme_paper">Paper</string>
     <string name="app_theme_glass">Deep Glass</string>
     <string name="app_theme_poster">Poster</string>
+    <string name="smart_track_buffering">Smart track buffering</string>
+    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
 </resources>

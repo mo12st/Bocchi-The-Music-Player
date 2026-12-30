@@ -350,6 +350,13 @@ object AppSettings {
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
     val skipSilence = MutableStateFlow(false)
 
+    /**
+     * Copies the playing track into temporary storage while it streams, then
+     * plays the rest of it from there (BitChord v1.12 Smart Track Buffering).
+     * On by default in Bocchi.
+     */
+    val smartTrackBuffering = MutableStateFlow(SmartBufferingPreference.DEFAULT)
+
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
 
@@ -1214,6 +1221,7 @@ object AppSettings {
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        smartTrackBuffering.value = SmartBufferingPreference.read(prefs)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1630,6 +1638,11 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    }
+
+    fun setSmartTrackBuffering(value: Boolean) {
+        smartTrackBuffering.value = value
+        SmartBufferingPreference.write(prefs, value)
     }
 
     fun setDolbyAtmos(value: Boolean) {

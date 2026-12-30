@@ -1734,4 +1734,6 @@
     <string name="app_theme_paper">ورقي</string>
     <string name="app_theme_glass">زجاج داكن</string>
     <string name="app_theme_poster">ملصق</string>
+    <string name="smart_track_buffering">البافر الذكي للأغنية</string>
+    <string name="smart_track_buffering_subtitle">بيخزّن الأغنية كاملة مؤقتًا عشان التشغيل ميقطعش. بيستخدم مساحة وبيانات زيادة</string>
 </resources>
