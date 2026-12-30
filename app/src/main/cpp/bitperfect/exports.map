@@ -1,0 +1,5 @@
+{
+    global:
+        Java_com_bocchi_player_playback_audio_bitperfect_*;
+    local: *;
+};
