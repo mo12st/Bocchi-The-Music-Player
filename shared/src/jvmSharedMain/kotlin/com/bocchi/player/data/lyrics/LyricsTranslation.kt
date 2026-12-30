@@ -371,9 +371,9 @@ object LyricsTranslation {
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
     private const val MASRI_MODEL = "openai"
     private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
-    private const val MASRI_MAX_CHARS = 3_000
+    private const val MASRI_MAX_CHARS = 20_000
     private const val MASRI_MAX_FILES = 400
-    private const val MASRI_SPACING_MS = 46_000L
+    private const val MASRI_SPACING_MS = 5_000L
     /** The longest wait the service's own "Retry after Ns" hint may ask for. */
     private const val MAX_RETRY_WAIT_MS = 60_000L
     // How long the fast answer is held back to let the model be first. The free
