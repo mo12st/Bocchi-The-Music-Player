@@ -4936,9 +4936,6 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * How many times each track has been picked up off the floor, so a stream
-
-    /**
-     * How many times each track has been picked up off the floor, so a stream
      * that fails the same way every time stops rather than loops. Reset when
      * the queue genuinely moves on, not when a track merely re-prepares.
      */
