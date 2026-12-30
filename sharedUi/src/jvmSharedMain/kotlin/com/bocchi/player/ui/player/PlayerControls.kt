@@ -886,7 +886,7 @@ internal fun PlayerActionRow(
                     // Spaced the same as the output/party capsule, so the two
                     // read as one control growing a segment.
                     Pill {
-                        PillSegment(
+                        PillSegment(width = 50.dp,
                             icon = BocchiIcons.Shuffle,
                             contentDescription = stringResource(
                                 if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
@@ -897,7 +897,7 @@ internal fun PlayerActionRow(
                             tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
                         )
                         PillDivider()
-                        PillSegment(
+                        PillSegment(width = 50.dp,
                             icon = if (repeatMode == RepeatModes.ONE) null else BocchiIcons.Repeat,
                             label = if (repeatMode == RepeatModes.ONE) "1" else null,
                             contentDescription = when (repeatMode) {
@@ -918,7 +918,7 @@ internal fun PlayerActionRow(
                             },
                         )
                         PillDivider()
-                        PillSegment(
+                        PillSegment(width = 50.dp,
                             icon = null,
                             label = when (abLoopState) { 1 -> "A•"; 2 -> "A-B"; else -> "AB" },
                             contentDescription = "Loop part of song",
@@ -926,7 +926,7 @@ internal fun PlayerActionRow(
                             highlighted = abLoopState != 0,
                         )
                         PillDivider()
-                        PillSegment(
+                        PillSegment(width = 50.dp,
                             icon = BocchiIcons.Infinity,
                             contentDescription = stringResource(
                                 if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
@@ -1367,7 +1367,7 @@ private val PILL_ICON_SIZE = 24.dp
 
 /** How wide a capsule of [segments] comes out, dividers included. */
 private fun pillWidth(segments: Int): Dp =
-    PILL_SEGMENT_WIDTH * segments + 1.dp * (segments - 1)
+    (if (segments >= 4) 50.dp else PILL_SEGMENT_WIDTH) * segments + 1.dp * (segments - 1)
 
 /**
  * A row of controls joined into one capsule.
