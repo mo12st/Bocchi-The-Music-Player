@@ -371,8 +371,8 @@ object LyricsTranslation {
      */
     private fun modelVariant(target: String): String = when {
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
-        geminiKey()?.isNotBlank() == true -> "masri-gemini-v7"
-        else -> "masri-llm-v7"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v8"
+        else -> "masri-llm-v8"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
 
@@ -390,7 +390,7 @@ object LyricsTranslation {
     private val MASRI_RACERS = listOf(
         "openai-fast" to 0L,
     )
-    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v2"
 
     // A chunk is one request's whole job. Output tokens are the latency, so a
     // whole song in one reply is the slowest possible shape; ~28 lines keeps
@@ -598,8 +598,22 @@ object LyricsTranslation {
      */
     private suspend fun raceChunk(texts: List<String>, target: String): List<String>? {
         val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
+        // The user's Gemini key is PRIMARY for Egyptian, not a racer: the
+        // free model answers faster with garbage (nonsense lines, Chinese
+        // characters) and used to win the race before Gemini landed.
+        if (egyptian && geminiKey()?.isNotBlank() == true) {
+            val answer = runCatching { geminiRacer(texts, target) }.getOrNull()
+            if (answer != null && answer.size == texts.size) {
+                return repairMasri(texts, answer) { bad, prompt ->
+                    val key = geminiKey()?.trim().orEmpty()
+                    if (key.isEmpty()) null
+                    else geminiCall(key, prompt).first?.let { parseMasriArray(it, bad.size) }
+                }
+            }
+            // Gemini unreachable: fall through to the free model.
+        }
         val racers = ArrayList<Pair<Long, suspend () -> List<String>?>>()
-        if (geminiKey()?.isNotBlank() == true) {
+        if (!egyptian && geminiKey()?.isNotBlank() == true) {
             val gemini: suspend () -> List<String>? = { geminiRacer(texts, target) }
             racers += 0L to gemini
         }
@@ -610,47 +624,79 @@ object LyricsTranslation {
             }
         }
         if (racers.isEmpty()) return null
-        return coroutineScope {
+        val raced = coroutineScope {
             val answers = Channel<List<String>?>(Channel.UNLIMITED)
             val jobs = racers.map { (hedgeMs, racer) ->
                 launch(Dispatchers.IO) {
                     if (hedgeMs > 0) delay(hedgeMs)
-                    // No per-racer timeout: the race deadline cancels the
-                    // losers, and cancelling a job cancels its HTTP call.
                     val answer = runCatching { racer() }
                         .onFailure { if (it is CancellationException) throw it }
                         .getOrNull()
                     answers.trySend(answer)
                 }
             }
-            val best = arrayOfNulls<String>(texts.size)
-            val clean = BooleanArray(texts.size)
-            val goodEnough = maxOf(1, texts.size / 10)
+            var best: List<String>? = null
             var remaining = jobs.size
-            var deadline = System.currentTimeMillis() + MASRI_DEADLINE_MS
-            while (remaining > 0 && !clean.all { it }) {
+            val deadline = System.currentTimeMillis() + MASRI_DEADLINE_MS
+            while (remaining > 0) {
                 val wait = deadline - System.currentTimeMillis()
                 if (wait <= 0) break
                 val answer = withTimeoutOrNull(wait) { answers.receive() } ?: break
                 remaining--
                 if (answer == null || answer.size != texts.size) continue
-                answer.forEachIndexed { index, line ->
-                    if (!clean[index] && (!egyptian || !masriLineBroken(line))) {
-                        best[index] = line
-                        clean[index] = true
-                    } else if (best[index] == null) {
-                        best[index] = line
-                    }
-                }
-                // Already good enough: give a cleaner answer a short grace,
-                // not the whole deadline.
-                if (clean.count { !it } <= goodEnough) {
-                    deadline = minOf(deadline, System.currentTimeMillis() + 4_000L)
-                }
+                best = answer
+                break // one free model; waiting cannot produce a cleaner one
             }
             jobs.forEach { it.cancel() }
-            if (best.all { it.isNullOrBlank() }) return@coroutineScope null
-            best.mapIndexed { i, it -> it?.takeIf(String::isNotBlank) ?: texts[i] }
+            best
+        } ?: return null
+        if (!egyptian) return raced.mapIndexed { i, it -> it.takeIf(String::isNotBlank) ?: texts[i] }
+        // Quota-aware repair: ONE extra request, bad lines only. The free
+        // cap is 30 replies/day, so a clean song costs 1 and a broken one 2.
+        return repairMasri(texts, raced) { bad, prompt ->
+            when (val reply = masriRequest(MASRI_RACERS.first().first, bad, prompt)) {
+                is MasriReply.Lines -> reply.lines
+                else -> null
+            }
+        }
+    }
+
+    /**
+     * Re-asks only the lines that failed [masriLineBroken], showing the
+     * model its own bad attempt. A line still broken after repair falls
+     * back to the original lyric — honest English beats Chinese garbage.
+     */
+    private suspend fun repairMasri(
+        texts: List<String>,
+        answer: List<String>,
+        ask: suspend (List<String>, String) -> List<String>?,
+    ): List<String> {
+        val out = answer.toMutableList()
+        val bad = texts.indices.filter { masriLineBroken(out[it]) }
+        if (bad.isNotEmpty()) {
+            val prompt = buildString {
+                append("You adapted song lines into spoken Cairo Egyptian and some came out WRONG: ")
+                append("nonsense, literal, fusha, or foreign characters. Rewrite ONLY these ")
+                append(bad.size).append(" lines. Meaning first: understand what the singer feels, ")
+                append("then say it the way an Egyptian song would. ONLY Arabic letters, spoken ")
+                append("Egyptian (لو، اللي، ده، مش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه), ")
+                append("never fusha (إذا، الذي، سوف، ليس، أيضا، جدا، الآن، ماذا، لماذا، كيف), ")
+                append("never word-by-word, never a foreign script. ")
+                append("Reply ONLY a JSON array of exactly ").append(bad.size).append(" strings.\n\n")
+                bad.forEachIndexed { n, i ->
+                    append(n + 1).append(". Source: ").append(texts[i])
+                    append("\n   Your wrong attempt: ").append(out[i]).append('\n')
+                }
+            }
+            val fixed = runCatching { ask(bad.map { texts[it] }, prompt) }.getOrNull()
+            if (fixed != null && fixed.size == bad.size) {
+                bad.forEachIndexed { n, i ->
+                    if (!masriLineBroken(fixed[n])) out[i] = fixed[n]
+                }
+            }
+        }
+        return out.mapIndexed { i, line ->
+            if (masriLineBroken(line)) texts[i] else line
         }
     }
 
@@ -690,13 +736,40 @@ object LyricsTranslation {
     internal fun stripGloss(line: String): String =
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
-    /** A line is broken when it still carries foreign words or fusha forms. */
+    /**
+     * A line is broken when it is not clean spoken Egyptian. Hard rejects:
+     * any letter outside Arabic/Latin script (the free model has shipped
+     * Chinese characters mid-line: "وبه 底下 الزجاجة"), mostly-non-Arabic
+     * letters, leftover foreign words, and fusha forms (word-matched, so
+     * "لم" inside another word does not condemn a good line).
+     */
     private fun masriLineBroken(line: String): Boolean {
-        val banned = listOf("إذا", "الذي", "التي", "سوف", "ليس", "أيضا", "جدا", "الآن", "ماذا", "لماذا", "أريد", "أستطيع", "يجب", "طوال", "كلما", "عندما", "أتنفس", "أنتَ")
-        // Latin letters left inside an Egyptian line (raison, planned…)
-        // mean the model gave up mid-line. A lone hook word is fine.
-        val latinWords = Regex("[A-Za-z]{3,}").findAll(line).count()
-        return latinWords > 1 || banned.any { line.contains(it) }
+        val text = line.trim()
+        if (text.isBlank()) return true
+        var arabic = 0
+        var letters = 0
+        for (c in text) {
+            if (!c.isLetter()) continue
+            letters++
+            when {
+                c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F' ||
+                    c in '\uFB50'..'\uFDFF' || c in '\uFE70'..'\uFEFF' -> arabic++
+                c in 'a'..'z' || c in 'A'..'Z' -> Unit
+                else -> return true // CJK, kana, hangul, Cyrillic, Hebrew, Thai…
+            }
+        }
+        if (letters == 0 || arabic * 10 < letters * 7) return true
+        val hooks = setOf("baby", "oh", "yeah", "la", "na", "hey", "ooh", "ah")
+        val latinWords = Regex("[A-Za-z]{2,}").findAll(text)
+            .map { it.value.lowercase() }.filter { it !in hooks }.count()
+        if (latinWords > 1) return true
+        val banned = setOf(
+            "إذا", "الذي", "التي", "هذا", "هذه", "ذلك", "سوف", "لن", "ليس",
+            "أيضا", "جدا", "الآن", "ماذا", "لماذا", "أريد", "أستطيع", "يجب",
+            "طوال", "كلما", "عندما", "أتنفس", "كيف", "أنت", "نحن", "هم",
+        )
+        val words = text.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
+        return words.any { it in banned }
     }
 
     private sealed interface MasriReply {
@@ -777,6 +850,17 @@ object LyricsTranslation {
             append("Examples: 'you got me blinded' -> 'عميتني بحبك'; 'hit me one more time' (she begs for a sign) -> 'اديني إشارة كمان مرة'; 'the reason I breathe is you' -> 'انت النفس اللي عايشة بيه'; 'there is nothing I would not do' -> 'مفيش حاجة مستحيلة عشانك'; 'it is not the way I planned it' -> 'مش ده اللي كنت مخططاله'; 'show me how you want it to be' -> 'وريني عايزها تبقى إزاي'. ")
             append("EGYPTIAN SONGCRAFT: write with Egyptian rhyme and meter (قافية ووزن) like a real Egyptian song: matching line endings in choruses, balanced syllable counts, call-and-response echoes, and pure Egyptian vocabulary (قلبي، روحي، عيوني، يا حبيبي، على طول، من زمان، وحشتني، تعبت، مش قادر، هفضل، عشانك). Prefer a rhyming Egyptian line over an exact one. ")
             append("Keep the singer and the person addressed in the right gender and person: boy means a male addressee (يا حبيبي), never يا بنت for boy. NEVER leave English or French words inside a line; every word must be Egyptian Arabic except a famous hook like baby. Check each line means the same as its source before answering. ")
+            append("MEANING FIRST, ALWAYS: for each line silently ask: what does the singer actually mean and feel here? Then write THAT in Egyptian. A line whose Egyptian words are fine but whose meaning is wrong or nonsense is a failure. ")
+            append("Worked examples, source -> RIGHT Egyptian (never the literal one): ")
+            append("'Why not join us for the ride?' -> 'تعالوا معانا في السهرة دي' (NOT 'نركب ناقة': ride here is the night, not an animal). ")
+            append("'Let's drink until we die' -> 'نشرب لحد ما نقع'. ")
+            append("'At the bottom of the bottle you can make your peace' -> 'في آخر الإزازة هتلاقي راحتك'. ")
+            append("'A lot of you alive who got your lives on lease' -> 'ناس كتير عايشين وحياتهم مش بتاعتهم'. ")
+            append("'Reality is quite the different beast' -> 'بس الحقيقة وحش تاني خالص'. ")
+            append("'I am drowning in your love' -> 'غرقان في حبك ومش عارف أطلع'. ")
+            append("'You left me in the cold' -> 'سيبتني لوحدي في عز الوجع'. ")
+            append("SCRIPT RULE, ABSOLUTE: every letter must be Arabic. No Chinese, no Japanese, no Korean, no Cyrillic, no English words. One foreign character ruins the line. ")
+            append("SELF-CHECK before answering: re-read each Egyptian line against its source. Would an Egyptian actually say this? Does it mean the same thing? Is any word fusha or foreign? Rewrite any line that fails, silently, before you reply. ")
             append("Reply ONLY a JSON array of exactly ").append(n).append(" strings, line i matching line i, no notes or brackets.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
         }
@@ -806,7 +890,7 @@ object LyricsTranslation {
             "generationConfig",
             kotlinx.serialization.json.buildJsonObject {
                 put("responseMimeType", kotlinx.serialization.json.JsonPrimitive("application/json"))
-                put("temperature", kotlinx.serialization.json.JsonPrimitive(0.9))
+                put("temperature", kotlinx.serialization.json.JsonPrimitive(0.65))
                 put("thinkingConfig", kotlinx.serialization.json.buildJsonObject {
                     put("thinkingBudget", kotlinx.serialization.json.JsonPrimitive(0))
                 })
@@ -899,10 +983,10 @@ object LyricsTranslation {
      * the "parallel" chunks, every retry, and the next song behind whichever
      * request the service was slowest to answer.
      */
-    private suspend fun masriRequest(model: String, texts: List<String>): MasriReply {
-        val prompt = masriPrompt(texts)
+    private suspend fun masriRequest(model: String, texts: List<String>, prompt: String = masriPrompt(texts)): MasriReply {
         val body = kotlinx.serialization.json.buildJsonObject {
             put("model", kotlinx.serialization.json.JsonPrimitive(model))
+            put("temperature", kotlinx.serialization.json.JsonPrimitive(0.65))
             put(
                 "messages",
                 kotlinx.serialization.json.buildJsonArray {
