@@ -54,19 +54,19 @@ private class Voice(private val sampleRate: Int) {
      * [pan] is -1 at the left ear and +1 at the right; [behind] is 0 in front
      * and 1 directly behind; [side] feeds the side signal in with the pan.
      */
-    fun process(mid: Float, side: Float, pan: Float, behind: Float, sideGain: Float, darkening: Float = 0.14f) {
+    fun process(mid: Float, side: Float, pan: Float, behind: Float, sideGain: Float, darkening: Float = 0.45f) {
         val angle = (pan + 1f) * (PI / 4).toFloat()
         left[position] = mid * cos(angle)
         right[position] = mid * sin(angle)
-        val maxDelay = (0.00075f * sampleRate).coerceAtMost(delayLength - 2f)
+        val maxDelay = (0.00065f * sampleRate).coerceAtMost(delayLength - 2f)
         var l = tap(left, max(0f, pan) * maxDelay) + side * (sideGain + 0.2f * pan)
         var r = tap(right, max(0f, -pan) * maxDelay) - side * (sideGain - 0.2f * pan)
         position = (position + 1) % delayLength
         lowLeft += (l - lowLeft) * darkening
         lowRight += (r - lowRight) * darkening
-        l += (lowLeft - l) * behind * 0.62f
-        r += (lowRight - r) * behind * 0.62f
-        val distance = 1f - 0.15f * behind
+        l += (lowLeft - l) * behind * 0.22f
+        r += (lowRight - r) * behind * 0.22f
+        val distance = 1f - 0.06f * behind
         // Proximity: a source at your ear feels close and loud on that
         // side, like a knock on your own door, not a distant pan.
         val near = 1f + 0.18f * kotlin.math.abs(pan)
@@ -163,6 +163,9 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
     private val preDelay = FloatArray((sampleRate * 0.03f).toInt() + 2)
     private var preDelayPosition = 0
     private var time = 0L
+    private var crossLowLeft = 0f
+    private var crossLowRight = 0f
+    private val crossCoeff = 1f - kotlin.math.exp(-2f * PI.toFloat() * 700f / sampleRate)
 
     private val combsLeft: Array<Comb>
     private val combsRight: Array<Comb>
@@ -172,13 +175,13 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
 
     init {
         // Every 8D mode sits in the same room; only the source moves.
-        val feedback = 0.68f
+        val feedback = 0.55f
         val scale = 1.1f
-        wet = 0.05f
+        wet = 0.028f
         val base = floatArrayOf(0.0297f, 0.0371f, 0.0411f, 0.0437f)
         fun length(seconds: Float, extra: Int) = max(8, (seconds * scale * sampleRate).toInt() + extra)
-        combsLeft = Array(4) { Comb(length(base[it], 0), feedback, 0.25f) }
-        combsRight = Array(4) { Comb(length(base[it], 23), feedback, 0.25f) }
+        combsLeft = Array(4) { Comb(length(base[it], 0), feedback, 0.18f) }
+        combsRight = Array(4) { Comb(length(base[it], 23), feedback, 0.18f) }
         allpassLeft = arrayOf(Allpass(length(0.005f, 0), 0.5f), Allpass(length(0.0017f, 0), 0.5f))
         allpassRight = arrayOf(Allpass(length(0.005f, 11), 0.5f), Allpass(length(0.0017f, 7), 0.5f))
     }
@@ -205,7 +208,7 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
                     preDelay[preDelayPosition] = mid
                     val delayed = preDelay[(preDelayPosition + 1) % preDelay.size]
                     preDelayPosition = (preDelayPosition + 1) % preDelay.size
-                    voiceA.process(mid * 0.9f, side * 0.7f, 0f, 0.15f, 0.3f, 0.2f)
+                    voiceA.process(mid, side * 0.9f, 0f, 0.05f, 0.45f, 0.55f)
                     outLeft = voiceA.outLeft
                     outRight = voiceA.outRight
                     val input = delayed * 0.5f
@@ -213,8 +216,8 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
                     var rightRoom = 0f
                     for (comb in combsLeft) leftRoom += comb.process(input * 0.25f)
                     for (comb in combsRight) rightRoom += comb.process(input * 0.25f)
-                    outLeft += leftRoom * wet * 1.6f
-                    outRight += rightRoom * wet * 1.6f
+                    outLeft += leftRoom * wet * 1.0f
+                    outRight += rightRoom * wet * 1.0f
                     room = 0f
                 }
                 EightD.AROUND -> {
@@ -225,19 +228,19 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
                     val shaped = kotlin.math.tanh(sin(angle) * 1.8) / kotlin.math.tanh(1.8)
                     val pan = (shaped * 0.92).toFloat()
                     val behind = max(0f, -cos(angle).toFloat())
-                    voiceA.process(mid * 0.92f, side * 0.8f, pan, behind, 0.18f)
+                    voiceA.process(mid, side * 0.95f, pan, behind, 0.3f)
                     outLeft = voiceA.outLeft
                     outRight = voiceA.outRight
-                    room = wet * (0.9f + 1.2f * behind)
+                    room = wet * (0.7f + 0.6f * behind)
                 }
                 EightD.BEHIND -> {
                     // Parked behind the head with a slow sway, so it stays
                     // behind rather than circling.
                     val pan = (0.2 * sin(2.0 * PI * seconds / 7.0)).toFloat()
-                    voiceA.process(mid, side, pan, 1f, 0.15f, 0.09f)
+                    voiceA.process(mid, side, pan, 0.7f, 0.25f, 0.35f)
                     outLeft = voiceA.outLeft
                     outRight = voiceA.outRight
-                    room = wet * 2.6f
+                    room = wet * 1.6f
                 }
                 EightD.EAR -> {
                     // Hard ping-pong between the ears, no front/back colouring.
@@ -258,14 +261,14 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
                     // behind the listener, the crowd/side signal wraps wide,
                     // and the hall answers louder — like standing in the
                     // middle of a real live show.
-                    voiceA.process(high * 0.42f, 0f, (sin(first) * 0.9).toFloat(), max(0f, -cos(first).toFloat()), 0f)
-                    voiceB.process(high * 0.42f, 0f, (sin(second) * 0.9).toFloat(), max(0f, -cos(second).toFloat()), 0f)
+                    voiceA.process(high * 0.46f, 0f, (sin(first) * 0.9).toFloat(), max(0f, -cos(first).toFloat()), 0f)
+                    voiceB.process(high * 0.46f, 0f, (sin(second) * 0.9).toFloat(), max(0f, -cos(second).toFloat()), 0f)
                     val sway = (0.35 * sin(2.0 * PI * seconds / 11.0)).toFloat()
-                    voiceC.process(high * 0.3f, side * 0.25f, sway, 1f, 0.12f, 0.09f)
-                    val spread = decorrelation.process(side) * 0.95f
-                    outLeft = voiceA.outLeft + voiceB.outLeft + voiceC.outLeft + low * 0.9f + spread * 0.5f
-                    outRight = voiceA.outRight + voiceB.outRight + voiceC.outRight + low * 0.9f - spread * 0.5f
-                    room = wet * 2.4f
+                    voiceC.process(high * 0.32f, side * 0.4f, sway, 0.55f, 0.2f, 0.35f)
+                    val spread = decorrelation.process(side) * 0.7f
+                    outLeft = voiceA.outLeft + voiceB.outLeft + voiceC.outLeft + low + spread * 0.6f
+                    outRight = voiceA.outRight + voiceB.outRight + voiceC.outRight + low - spread * 0.6f
+                    room = wet * 1.4f
                 }
             }
 
@@ -285,8 +288,13 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
             // reverb's feedback buffers for the rest of the track.
             // Gentle crossfeed: real ears each hear both sides, which keeps
             // hard pans from feeling like one ear switched off.
-            val crossLeft = outLeft * 0.92f + outRight * 0.08f
-            val crossRight = outRight * 0.92f + outLeft * 0.08f
+            // BS2B-style complementary crossfeed: only below ~700 Hz, and
+            // mono passes untouched — full-band bleed comb-filtered the top
+            // end against the ITD delay and made every mode sound muffled.
+            crossLowLeft += (outLeft - crossLowLeft) * crossCoeff
+            crossLowRight += (outRight - crossLowRight) * crossCoeff
+            val crossLeft = outLeft + 0.18f * (crossLowRight - crossLowLeft)
+            val crossRight = outRight + 0.18f * (crossLowLeft - crossLowRight)
             samples[2 * frame] = if (crossLeft.isFinite()) crossLeft else 0f
             samples[2 * frame + 1] = if (crossRight.isFinite()) crossRight else 0f
         }
@@ -302,6 +310,8 @@ class EightDEngine(private val sampleRate: Int, val mode: Int) {
         for (allpass in allpassLeft) allpass.reset()
         for (allpass in allpassRight) allpass.reset()
         preDelay.fill(0f)
+        crossLowLeft = 0f
+        crossLowRight = 0f
         preDelayPosition = 0
         time = 0
     }
