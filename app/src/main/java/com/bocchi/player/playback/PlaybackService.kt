@@ -4815,6 +4815,20 @@ class PlaybackService : MediaLibraryService() {
                 manifestTracked += mediaId
                 return@launch
             }
+            // The copy starts only once the track itself is ready to sound.
+            // Starting it at selection put a parallel whole-track download
+            // (up to MAX_PARALLEL_RANGES ranges) on the same link as the
+            // resolve, probe and first buffer fill, which is the start delay
+            // BitChord does not have with the feature off by default. The
+            // fetcher's hold above covers later stalls; this covers the
+            // first fill, before any hold could be reported.
+            while (isActive && smartBufferFor == mediaId) {
+                val live = player ?: break
+                if (live.currentMediaItem?.mediaId != mediaId) return@launch
+                if (live.playbackState == Player.STATE_READY || live.isPlaying) break
+                delay(100L)
+            }
+            if (smartBufferFor != mediaId) return@launch
             val file = SmartTrackBuffer.download(mediaId, uriText, stream)
             if (file == null) smartBufferFailed += mediaId
             // Nothing else to do on success: the data source hands the reads
@@ -4904,9 +4918,13 @@ class PlaybackService : MediaLibraryService() {
      * ends without a state callback cannot leave it held forever.
      */
     private fun updateSmartBufferHold(exoPlayer: ExoPlayer) {
+        // No position guard: the initial fill at position 0 is exactly when
+        // the copy must not compete. BitChord ships Smart Track Buffering
+        // off, so its start never shares the link with a whole-track
+        // download; Bocchi ships it on, and excluding position 0 made every
+        // song start pay for both at once.
         val starving = exoPlayer.playWhenReady &&
-            exoPlayer.playbackState == Player.STATE_BUFFERING &&
-            exoPlayer.currentPosition > 0
+            exoPlayer.playbackState == Player.STATE_BUFFERING
         SmartTrackBuffer.setHolding(starving)
     }
 

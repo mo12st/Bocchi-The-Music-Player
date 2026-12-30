@@ -383,23 +383,25 @@ object LyricsTranslation {
      * overtaken instead of waited out. The user's Gemini key, when present,
      * races from zero alongside the first of these.
      */
+    // Live-checked 2026-12-30: the anonymous API offers ONE model,
+    // openai-fast ("openai" is its alias, "mistral" 404s), capped at
+    // 30 replies/day per network. Racing aliases/chunks burned that cap
+    // in a few songs and then every translation failed with 402.
     private val MASRI_RACERS = listOf(
         "openai-fast" to 0L,
-        "mistral" to 5_000L,
-        "openai" to 11_000L,
     )
     private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
 
     // A chunk is one request's whole job. Output tokens are the latency, so a
     // whole song in one reply is the slowest possible shape; ~28 lines keeps
     // each reply short and lets chunks run side by side.
-    private const val MASRI_CHUNK_LINES = 28
-    private const val MASRI_CHUNK_CHARS = 4_500
-    private const val MASRI_PARALLEL_CHUNKS = 3
+    private const val MASRI_CHUNK_LINES = 90
+    private const val MASRI_CHUNK_CHARS = 9_000
+    private const val MASRI_PARALLEL_CHUNKS = 1
     private const val MASRI_MAX_FILES = 1_200
 
     /** Hard ceiling for one chunk's race, hedges and throttled retries included. */
-    private const val MASRI_DEADLINE_MS = 45_000L
+    private const val MASRI_DEADLINE_MS = 90_000L
 
     /**
      * The longest wait the service's own "Retry after Ns" hint may ask for.
@@ -421,9 +423,9 @@ object LyricsTranslation {
     private var masriNotBefore = 0L
     private val masriClient by lazy {
         Http.client.newBuilder()
-            .callTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(90, TimeUnit.SECONDS)
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(28, TimeUnit.SECONDS)
+            .readTimeout(85, TimeUnit.SECONDS)
             .build()
     }
 
@@ -647,9 +649,8 @@ object LyricsTranslation {
                 }
             }
             jobs.forEach { it.cancel() }
-            if (best.any { it == null }) return@coroutineScope null
-            if (egyptian && clean.count { !it } > goodEnough) return@coroutineScope null
-            best.map { it!! }
+            if (best.all { it.isNullOrBlank() }) return@coroutineScope null
+            best.mapIndexed { i, it -> it?.takeIf(String::isNotBlank) ?: texts[i] }
         }
     }
 
@@ -881,6 +882,11 @@ object LyricsTranslation {
             json.parseToJsonElement(content.substring(start, end + 1)).jsonArray.map { it.jsonPrimitive.content.trim() }
         }.getOrNull() ?: return null
         parsed.takeIf { it.size == expected && it.none(String::isBlank) }?.let { return it }
+        // Partial answer beats no answer: keep what landed, blank-fill the
+        // tail (caller substitutes the original line there).
+        if (parsed.size in (expected * 4 / 5)..(expected + 4) && parsed.none(String::isBlank)) {
+            return parsed.take(expected) + List(expected - minOf(parsed.size, expected)) { "" }
+        }
         val numbered = content.lines().mapNotNull { line ->
             Regex("^\\s*\\d+[.)]\\s*(.+)$").find(line)?.groupValues?.get(1)?.trim()
         }
@@ -918,7 +924,8 @@ object LyricsTranslation {
             // 402 and 429 are the free window per IP; 503 is the service at
             // its own limit. Neither refuses the song: this racer waits a
             // capped moment and tries once more while the others race on.
-            if (code == 402 || code == 429 || code == 503) {
+            if (code == 402) return MasriReply.Failed // daily free cap; retrying only waits
+            if (code == 429 || code == 503) {
                 val waitMs = retryHintMs(text) ?: 3_000L
                 masriNotBefore = System.currentTimeMillis() + waitMs
                 return MasriReply.Retry(waitMs)

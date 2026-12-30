@@ -99,8 +99,11 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         this.channelCount = channelCount
         limiter.configure(sampleRate)
         // Load and resample the head responses here, off the audio thread, so
-        // the first 8D block does not pay for it mid-song.
-        if (channelCount == 2 && sampleRate > 0) HrtfBank.at(sampleRate)
+        // the first 8D block does not pay for it mid-song. Only when 8D is
+        // actually on: configure runs at every track start, and with 8D off
+        // (the default) the asset load was pure start latency. process()
+        // loads on demand if a mode is switched on later.
+        if (channelCount == 2 && sampleRate > 0 && EightD.isMode(eightDMode)) HrtfBank.at(sampleRate)
         if (channelCount != 2 || sampleRate <= 0) {
             delayLeft = FloatArray(0)
             delayRight = FloatArray(0)

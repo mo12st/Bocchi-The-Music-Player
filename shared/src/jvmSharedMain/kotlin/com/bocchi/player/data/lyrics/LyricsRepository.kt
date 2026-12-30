@@ -104,15 +104,24 @@ object LyricsRepository {
         /** Lets callers turn a cancelled race loser back into "not fetched". */
         onSourceCancelled: ((LyricsSource) -> Unit)? = null,
     ): Result? = coroutineScope {
+        // Local files have a content:// uri where a video id would be;
+        // id-keyed sources can only miss (slowly) on it.
+        val hasVideoId = Regex("[A-Za-z0-9_-]{11}").matches(videoId)
         val sequence = (order + LyricsSource.offered)
             .distinct()
             .filter { it in sources && !it.hidden }
+            .filter {
+                hasVideoId || it !in setOf(
+                    LyricsSource.SIMP_MUSIC,
+                    LyricsSource.YOUTUBE_TRANSCRIPT,
+                    LyricsSource.YOUTUBE_MUSIC,
+                )
+            }
 
         // Every source but [SimpMusicLyrics] is asked for a name, and
         // YouTube's is not the name anyone catalogued. Cleaned once, here,
         // rather than by whichever source thought to do it for itself.
-        val searchTitle = title.forLyricsSearch()
-        val searchArtist = artist.artistForLyricsSearch()
+        val (searchTitle, searchArtist) = localLyricsQuery(title, artist)
 
         // Settled before anyone is asked for words, so every source that can
         // name the recording does. What the caller knows beats what we worked

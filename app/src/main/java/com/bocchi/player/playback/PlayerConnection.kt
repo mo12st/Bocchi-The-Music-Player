@@ -1032,8 +1032,16 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
             if (cIndex != null) QueueShuffle.withQueueMetadata(item, newCanonicalIndex = cIndex) else item
         }
 
+        // Reuse the items just built instead of mapping every context song a
+        // second time: toMediaItem stats Downloads and builds a metadata
+        // bundle per track, and doing the whole queue twice sat directly
+        // between the tap and setMediaItems on long playlists.
+        val builtByEntryId = mediaItems.associateBy { it.queueEntryId }
         val canonicalMediaItems = contextEntries.mapIndexed { idx, s ->
-            QueueShuffle.withQueueMetadata(s.toMediaItem(), newCanonicalIndex = idx)
+            QueueShuffle.withQueueMetadata(
+                builtByEntryId[s.queueEntryId] ?: s.toMediaItem(),
+                newCanonicalIndex = idx,
+            )
         }
         QueueShuffle.setCanonicalContext(canonicalMediaItems)
 

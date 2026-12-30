@@ -56,3 +56,32 @@ private val CREDITS = listOf(
     ),
     Regex("""\s*[(\[]\s*official\s*[)\]]""", RegexOption.IGNORE_CASE),
 )
+
+/**
+ * Local files carry filename junk no catalogue knows: "01 - Artist - Title
+ * [320kbps] (www.site.com).mp3", artist "<unknown>"/"Unknown Artist".
+ * Asked verbatim every source misses, so local lyrics always failed.
+ * Returns cleaned (title, artist), splitting "Artist - Title" when the
+ * artist tag is missing/generic.
+ */
+fun localLyricsQuery(title: String, artist: String): Pair<String, String> {
+    var t = title.replace('_', ' ')
+        .replace(Regex("""\.(mp3|m4a|flac|ogg|opus|wav|aac)$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*[(\[][^)\]]*(320|256|192|128)\s*kbps[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), " ")
+        .replace(Regex("""\s*[(\[][^)\]]*(www\.|https?://|\.com|\.net|download|free mp3)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), " ")
+        .replace(Regex("""^\s*\d{1,3}\s*[-.)]\s*"""), "")
+        .replace(WHITESPACE, " ").trim()
+    var a = artist.trim()
+    val generic = a.isBlank() || a.equals("Unknown Artist", true) || a == "<unknown>" ||
+        a.equals("Unknown", true) || a.equals("Various Artists", true)
+    if (generic && " - " in t) {
+        val parts = t.split(" - ", limit = 2)
+        if (parts[0].length in 2..60 && parts[1].isNotBlank()) {
+            a = parts[0].trim(); t = parts[1].trim()
+        }
+    }
+    if (a.isNotBlank() && !generic && t.startsWith("$a - ", ignoreCase = true)) {
+        t = t.substring(a.length + 3).trim()
+    }
+    return t.forLyricsSearch() to a.artistForLyricsSearch()
+}
