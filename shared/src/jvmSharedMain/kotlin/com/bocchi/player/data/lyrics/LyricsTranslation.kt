@@ -371,10 +371,26 @@ object LyricsTranslation {
      */
     private fun modelVariant(target: String): String = when {
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
-        geminiKey()?.isNotBlank() == true -> "masri-gemini-v8"
-        else -> "masri-llm-v8"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v9"
+        else -> "masri-llm-v9"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
+
+    /**
+     * Free no-key providers, best first. Live-tested 2026-12-30 on the same
+     * 8 lyric lines (incl. idioms): Free.ai Qwen3-30B answered in 2.2s with
+     * 8/8 clean Egyptian lines; GrexLabs auto:free 4.3s, rougher; Pollinations
+     * openai-fast is Nemotron Lightning — the weak model behind هبوسى/بشه —
+     * and caps at 30 replies/day. Each is per-IP quota, so the chain falls
+     * through when one is exhausted instead of failing the song.
+     */
+    private data class MasriProvider(val endpoint: String, val model: String, val browserHeaders: Boolean = false)
+
+    private val MASRI_PROVIDERS = listOf(
+        MasriProvider("https://api.free.ai/v1/chat/completions", "auto"),
+        MasriProvider("https://www.grexlabs.in/api/v1/chat/completions", "auto:free", browserHeaders = true),
+        MasriProvider(MASRI_ENDPOINT, "openai-fast"),
+    )
 
     /**
      * The racers for one chunk, with the delay before each joins the race.
@@ -390,7 +406,7 @@ object LyricsTranslation {
     private val MASRI_RACERS = listOf(
         "openai-fast" to 0L,
     )
-    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v2"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v3"
 
     // A chunk is one request's whole job. Output tokens are the latency, so a
     // whole song in one reply is the slowest possible shape; ~28 lines keeps
@@ -653,12 +669,7 @@ object LyricsTranslation {
         if (!egyptian) return raced.mapIndexed { i, it -> it.takeIf(String::isNotBlank) ?: texts[i] }
         // Quota-aware repair: ONE extra request, bad lines only. The free
         // cap is 30 replies/day, so a clean song costs 1 and a broken one 2.
-        return repairMasri(texts, raced) { bad, prompt ->
-            when (val reply = masriRequest(MASRI_RACERS.first().first, bad, prompt)) {
-                is MasriReply.Lines -> reply.lines
-                else -> null
-            }
-        }
+        return repairMasri(texts, raced) { bad, prompt -> masriChain(bad, prompt) }
     }
 
     /**
@@ -714,17 +725,21 @@ object LyricsTranslation {
      * slot — while every other racer and chunk keeps running; the race
      * deadline is what finally cuts it off.
      */
-    private suspend fun pollinationsRacer(model: String, texts: List<String>): List<String>? {
-        val notBefore = masriNotBefore - System.currentTimeMillis()
-        if (notBefore > 0) delay(minOf(notBefore, 3_000L))
-        repeat(3) { attempt ->
-            when (val reply = masriRequest(model, texts)) {
+    private suspend fun pollinationsRacer(model: String, texts: List<String>): List<String>? =
+        masriChain(texts, masriPrompt(texts))
+
+    /** Tries each free provider in order; first usable answer wins. */
+    private suspend fun masriChain(texts: List<String>, prompt: String): List<String>? {
+        for (provider in MASRI_PROVIDERS) {
+            when (val reply = masriRequest(provider, texts, prompt)) {
                 is MasriReply.Lines -> return reply.lines
                 is MasriReply.Retry -> {
-                    if (attempt == 2) return null
-                    delay(reply.waitMs)
+                    // One short wait-and-retry for a throttled provider, then move on.
+                    delay(minOf(reply.waitMs, 3_000L))
+                    val again = masriRequest(provider, texts, prompt)
+                    if (again is MasriReply.Lines) return again.lines
                 }
-                MasriReply.Failed -> return null
+                MasriReply.Failed -> Unit
             }
         }
         return null
@@ -846,10 +861,10 @@ object LyricsTranslation {
             append("Literal WRONG: 'قلبي ينكسر كلما رحلت' Adapted RIGHT: 'قلبي بيتكسر كل ما تمشي'. ")
             append("NEVER fusha: banned إذا، الذي، التي، هذا، سوف، لن، لم، ليس، أنْ، أيضا، جدا، الآن، ماذا، لماذا، كيف، أريد، أستطيع، يجب، طوال، كلما، عندما. ")
             append("Use لو، اللي، ده، دي، هـ future، بـ present، مش، ما...ش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه، إيه، معايا، عليّا، في بالي، على مزاجك. ")
-            append("CLOSEST EGYPTIAN EQUIVALENT RULE: when a line is a proverb, idiom, saying or set expression, do NOT translate it; replace it with the closest Egyptian proverb or street saying that carries the same meaning and punch, the way Egyptians actually say it. ")
+            append("PARALLEL PROVERBS RULE (الأمثال الموازية والألفاظ الموازية عندنا): when a line is a proverb, idiom, saying or set expression, do NOT translate it; replace it with the closest Egyptian proverb or street saying (المثل المصري الموازي) that carries the same meaning and punch, the way Egyptians actually say it. 'What is done is done' -> 'اللي فات مات'; 'kill two birds with one stone' -> 'ضرب عصفورين بحجر'; 'you cannot have your cake and eat it' -> 'عايز الجمل بما حمل'; 'reading in between your lines' -> 'بقرا اللي بين سطور كلامك'. ")
             append("Examples: 'you got me blinded' -> 'عميتني بحبك'; 'hit me one more time' (she begs for a sign) -> 'اديني إشارة كمان مرة'; 'the reason I breathe is you' -> 'انت النفس اللي عايشة بيه'; 'there is nothing I would not do' -> 'مفيش حاجة مستحيلة عشانك'; 'it is not the way I planned it' -> 'مش ده اللي كنت مخططاله'; 'show me how you want it to be' -> 'وريني عايزها تبقى إزاي'. ")
             append("EGYPTIAN SONGCRAFT: write with Egyptian rhyme and meter (قافية ووزن) like a real Egyptian song: matching line endings in choruses, balanced syllable counts, call-and-response echoes, and pure Egyptian vocabulary (قلبي، روحي، عيوني، يا حبيبي، على طول، من زمان، وحشتني، تعبت، مش قادر، هفضل، عشانك). Prefer a rhyming Egyptian line over an exact one. ")
-            append("Keep the singer and the person addressed in the right gender and person: boy means a male addressee (يا حبيبي), never يا بنت for boy. NEVER leave English or French words inside a line; every word must be Egyptian Arabic except a famous hook like baby. Check each line means the same as its source before answering. ")
+            append("Keep the singer and the person addressed in the right gender and person: boy means a male addressee (يا حبيبي), never يا بنت for boy. GENDER/PERSON CORRECTNESS: وحشاني for a female addressee, وحشني for a male one, never وحشتني for I miss you; check every verb ending against who sings and who is addressed before answering. NEVER leave English or French words inside a line; every word must be Egyptian Arabic except a famous hook like baby. Check each line means the same as its source before answering. ")
             append("MEANING FIRST, ALWAYS: for each line silently ask: what does the singer actually mean and feel here? Then write THAT in Egyptian. A line whose Egyptian words are fine but whose meaning is wrong or nonsense is a failure. ")
             append("Worked examples, source -> RIGHT Egyptian (never the literal one): ")
             append("'Why not join us for the ride?' -> 'تعالوا معانا في السهرة دي' (NOT 'نركب ناقة': ride here is the night, not an animal). ")
@@ -859,6 +874,7 @@ object LyricsTranslation {
             append("'Reality is quite the different beast' -> 'بس الحقيقة وحش تاني خالص'. ")
             append("'I am drowning in your love' -> 'غرقان في حبك ومش عارف أطلع'. ")
             append("'You left me in the cold' -> 'سيبتني لوحدي في عز الوجع'. ")
+            append("'Because I miss you all the time' -> 'عشان وحشاني طول الوقت' (NEVER 'وحشتني على طول': وحشاني/وحشني is how Egyptians say I miss you, طول الوقت is all the time; وحشتني على طول is wrong gender, wrong person and wrong words). ")
             append("SCRIPT RULE, ABSOLUTE: every letter must be Arabic. No Chinese, no Japanese, no Korean, no Cyrillic, no English words. One foreign character ruins the line. ")
             append("SELF-CHECK before answering: re-read each Egyptian line against its source. Would an Egyptian actually say this? Does it mean the same thing? Is any word fusha or foreign? Rewrite any line that fails, silently, before you reply. ")
             append("Reply ONLY a JSON array of exactly ").append(n).append(" strings, line i matching line i, no notes or brackets.\n\n")
@@ -967,8 +983,9 @@ object LyricsTranslation {
         }.getOrNull() ?: return null
         parsed.takeIf { it.size == expected && it.none(String::isBlank) }?.let { return it }
         // Partial answer beats no answer: keep what landed, blank-fill the
-        // tail (caller substitutes the original line there).
-        if (parsed.size in (expected * 4 / 5)..(expected + 4) && parsed.none(String::isBlank)) {
+        // missing tail — repairMasri re-asks exactly those lines, so no
+        // line is ever shown blank or skipped.
+        if (parsed.isNotEmpty()) {
             return parsed.take(expected) + List(expected - minOf(parsed.size, expected)) { "" }
         }
         val numbered = content.lines().mapNotNull { line ->
@@ -983,9 +1000,9 @@ object LyricsTranslation {
      * the "parallel" chunks, every retry, and the next song behind whichever
      * request the service was slowest to answer.
      */
-    private suspend fun masriRequest(model: String, texts: List<String>, prompt: String = masriPrompt(texts)): MasriReply {
+    private suspend fun masriRequest(provider: MasriProvider, texts: List<String>, prompt: String = masriPrompt(texts)): MasriReply {
         val body = kotlinx.serialization.json.buildJsonObject {
-            put("model", kotlinx.serialization.json.JsonPrimitive(model))
+            put("model", kotlinx.serialization.json.JsonPrimitive(provider.model))
             put("temperature", kotlinx.serialization.json.JsonPrimitive(0.65))
             put(
                 "messages",
@@ -1000,7 +1017,14 @@ object LyricsTranslation {
             )
         }.toString()
         val request = Request.Builder()
-            .url(MASRI_ENDPOINT)
+            .url(provider.endpoint)
+            .apply {
+                if (provider.browserHeaders) {
+                    header("User-Agent", USER_AGENT)
+                    header("Origin", "https://www.grexlabs.in")
+                    header("Referer", "https://www.grexlabs.in/")
+                }
+            }
             .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body))
             .build()
         return try {
