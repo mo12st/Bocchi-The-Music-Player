@@ -13,6 +13,9 @@ import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
@@ -25,6 +28,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -346,11 +351,12 @@ object LyricsTranslation {
     //
     // Google's endpoint cannot map an idiom to an idiom, so this one asks a
     // hosted model (Pollinations' anonymous text API: no key, no cost). It is an
-    // approximation and is labelled as one. Limits that shape the code: one
-    // reply per 45 s per IP, so requests queue behind [masriGate]; and the
-    // service sometimes answers a content-filter refusal, so a refusal gets one
-    // retry. A failure is reported as Unavailable/Network, never as a literal
-    // Google translation.
+    // approximation and is labelled as one. The service is slow and throttles
+    // per IP, so nothing here waits in a queue behind one request: the song is
+    // deduplicated, cut into small chunks, and each chunk is raced across
+    // models with staggered hedges — the first answer whose lines pass the
+    // quality gate wins and the losers are cancelled. A failure is reported as
+    // Unavailable/Network, never as a literal Google translation.
     const val MASRI_CODE = "ar-EG"
 
     /** What the endpoint is asked for: Egyptian Arabic is Arabic to Google. */
@@ -369,31 +375,79 @@ object LyricsTranslation {
         else -> "masri-llm-v7"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
-    private const val MASRI_MODEL = "openai"
+
+    /**
+     * The racers for one chunk, with the delay before each joins the race.
+     * The fast model usually answers first; the hedges only fire when it is
+     * still silent, so a healthy answer costs one request and a hung one is
+     * overtaken instead of waited out. The user's Gemini key, when present,
+     * races from zero alongside the first of these.
+     */
+    private val MASRI_RACERS = listOf(
+        "openai-fast" to 0L,
+        "mistral" to 5_000L,
+        "openai" to 11_000L,
+    )
     private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
-    private const val MASRI_MAX_CHARS = 20_000
-    private const val MASRI_MAX_FILES = 400
-    private const val MASRI_SPACING_MS = 5_000L
-    /** The longest wait the service's own "Retry after Ns" hint may ask for. */
-    private const val MAX_RETRY_WAIT_MS = 60_000L
+
+    // A chunk is one request's whole job. Output tokens are the latency, so a
+    // whole song in one reply is the slowest possible shape; ~28 lines keeps
+    // each reply short and lets chunks run side by side.
+    private const val MASRI_CHUNK_LINES = 28
+    private const val MASRI_CHUNK_CHARS = 4_500
+    private const val MASRI_PARALLEL_CHUNKS = 3
+    private const val MASRI_MAX_FILES = 1_200
+
+    /** Hard ceiling for one chunk's race, hedges and throttled retries included. */
+    private const val MASRI_DEADLINE_MS = 45_000L
+
+    /**
+     * The longest wait the service's own "Retry after Ns" hint may ask for.
+     * It used to be a minute, honoured serially by the whole song; now only
+     * the throttled racer waits, inside its chunk's deadline, while the
+     * other racers and chunks keep running. It stays generous because a
+     * parallel chunk that loses the IP's single slot must outwait the chunk
+     * holding it, not fail the song.
+     */
+    private const val MAX_RETRY_WAIT_MS = 20_000L
     // How long the fast answer is held back to let the model be first. The free
     // endpoint has never answered inside a second, so it is not given one; a
     // key's own model usually answers in a few seconds, so it is given room to
     // land first and spare the lyrics a second swap.
     private const val MODEL_GRACE_MS = 1_200L
     private const val MODEL_GRACE_KEYED_MS = 6_000L
-    private val masriGate = Mutex()
-    private var masriLastRequestAt = 0L
-
     /** When the service last said to come back, if it named a time. */
+    @Volatile
     private var masriNotBefore = 0L
     private val masriClient by lazy {
         Http.client.newBuilder()
-            .callTimeout(75, TimeUnit.SECONDS)
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(70, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(28, TimeUnit.SECONDS)
             .build()
     }
+
+    /** Whole songs and chunks alike, keyed as on disk; a re-tap never re-asks. */
+    private val masriMemory = object {
+        private val entries = object : LinkedHashMap<String, List<String>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, List<String>>) = size > 48
+        }
+
+        @Synchronized fun get(key: String): List<String>? = entries[key]
+
+        @Synchronized fun put(key: String, value: List<String>) {
+            entries[key] = value
+        }
+    }
+
+    /**
+     * Translations already running, by cache key. A second tap, or a screen
+     * reopened mid-flight, joins the running race instead of starting a
+     * second one against the same throttled service. The work lives in
+     * [work], so leaving the screen neither cancels it nor loses the cache
+     * entry it is about to write.
+     */
+    private val masriInFlight = HashMap<String, Deferred<Result>>()
 
     /** Where the Egyptian translations live: app storage, not the cache Android may empty. */
     @Volatile
@@ -428,44 +482,205 @@ object LyricsTranslation {
         // Spanish it is not, and the model has real work to do.
         if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
         val key = cacheKey(trackId, modelVariant(target), slots)
-        readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
-            return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
+        (masriMemory.get(key) ?: readMasri(key)?.also { masriMemory.put(key, it) })
+            ?.takeIf { it.size == slots.size }
+            ?.let { texts ->
+                return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
+            }
+        // Join a race already running for this exact song instead of starting
+        // a second one; it runs in [work], so this caller leaving the screen
+        // does not cancel it and the cache still gets written.
+        val running = synchronized(masriInFlight) {
+            masriInFlight[key] ?: work.async {
+                doModelTranslation(key, lines, slots, target)
+            }.also { deferred ->
+                masriInFlight[key] = deferred
+                deferred.invokeOnCompletion {
+                    synchronized(masriInFlight) {
+                        if (masriInFlight[key] === deferred) masriInFlight.remove(key)
+                    }
+                }
+            }
         }
+        return running.await()
+    }
+
+    private suspend fun doModelTranslation(
+        key: String,
+        lines: List<LyricLine>,
+        slots: List<TextSlot>,
+        target: String,
+    ): Result {
         networkFailure = false
-        val chunks = ArrayList<List<TextSlot>>()
-        var current = ArrayList<TextSlot>()
+        // A chorus sung four times is translated once. Identical lines get
+        // the identical Egyptian line back, which is what a song wants
+        // anyway, and the model never pays output tokens for repeats.
+        val uniqueIndex = LinkedHashMap<String, Int>()
+        val unique = ArrayList<String>()
+        val slotUnique = slots.map { slot ->
+            val normalized = slot.text.trim()
+            uniqueIndex.getOrPut(normalized) {
+                unique += normalized
+                unique.lastIndex
+            }
+        }
+        // Small chunks, side by side. Each chunk is cached on its own, so a
+        // song that failed halfway, or another song sharing a chorus chunk,
+        // reuses what already landed instead of starting over.
+        val chunks = ArrayList<List<Int>>()
+        var current = ArrayList<Int>()
         var chars = 0
-        slots.forEach { slot ->
-            if (current.isNotEmpty() && chars + slot.text.length > MASRI_MAX_CHARS) {
+        unique.indices.forEach { index ->
+            if (current.isNotEmpty() &&
+                (current.size >= MASRI_CHUNK_LINES || chars + unique[index].length > MASRI_CHUNK_CHARS)
+            ) {
                 chunks += current
                 current = ArrayList()
                 chars = 0
             }
-            current += slot
-            chars += slot.text.length
+            current += index
+            chars += unique[index].length
         }
         if (current.isNotEmpty()) chunks += current
-        // Chunks in parallel: a long song used to wait for each request in turn.
+
+        val variant = modelVariant(target)
+        val permits = Semaphore(MASRI_PARALLEL_CHUNKS)
         val answers = coroutineScope {
             chunks.map { chunk ->
                 async(Dispatchers.IO) {
-                    var answer = askMasri(chunk.map { it.text }, target)
-                    if (answer == null && chunk.size > 8) {
-                        val mid = chunk.size / 2
-                        val first = askMasri(chunk.subList(0, mid).map { it.text }, target)
-                        val second = askMasri(chunk.subList(mid, chunk.size).map { it.text }, target)
-                        if (first != null && second != null) answer = first + second
-                    }
-                    answer
+                    val texts = chunk.map { unique[it] }
+                    val chunkKey = "chunk-" + textsKey(variant, texts)
+                    (masriMemory.get(chunkKey) ?: readMasri(chunkKey)?.also {
+                        masriMemory.put(chunkKey, it)
+                    })?.takeIf { it.size == texts.size }?.let { return@async it }
+                    val raced = permits.withPermit { raceChunk(texts, target) }
+                        ?: return@async null
+                    val clean = raced.map(::stripGloss)
+                    masriMemory.put(chunkKey, clean)
+                    writeMasri(chunkKey, clean)
+                    clean
                 }
             }.awaitAll()
         }
         if (answers.any { it == null }) return if (networkFailure) Result.Network else Result.Unavailable
-        val out = answers.flatMap { it!! }
-        if (out.size != slots.size) return Result.Unavailable
-        val clean = out.map(::stripGloss)
-        writeMasri(key, clean)
-        return Result.Translated(rebuild(lines, slots, clean), "und", fromCache = false)
+        val byUnique = arrayOfNulls<String>(unique.size)
+        chunks.zip(answers).forEach { (chunk, answer) ->
+            chunk.zip(answer!!).forEach { (index, text) -> byUnique[index] = text }
+        }
+        val out = slotUnique.map { byUnique[it] ?: return Result.Unavailable }
+        masriMemory.put(key, out)
+        writeMasri(key, out)
+        return Result.Translated(rebuild(lines, slots, out), "und", fromCache = false)
+    }
+
+    /** Cache key for a set of lines alone, with no track: chunks are shared. */
+    private fun textsKey(variant: String, texts: List<String>): String {
+        val source = buildString {
+            append(variant)
+            texts.forEach { append('\u0000').append(it) }
+        }
+        return MessageDigest.getInstance("SHA-256")
+            .digest(source.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * One chunk, raced. The Gemini key (when present) and the fast free model
+     * start together; slower models join only if the race is still open at
+     * their hedge delay. Answers merge line by line under the quality gate:
+     * the first clean version of each line is kept, so one fusha word no
+     * longer discards a whole song and buys three serial retries. The race
+     * ends the moment every line is clean, or shortly after an answer that
+     * is already good enough (at most a tenth of its lines broken) if no
+     * cleaner one is landing; losers are cancelled, HTTP calls included.
+     */
+    private suspend fun raceChunk(texts: List<String>, target: String): List<String>? {
+        val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
+        val racers = ArrayList<Pair<Long, suspend () -> List<String>?>>()
+        if (geminiKey()?.isNotBlank() == true) {
+            val gemini: suspend () -> List<String>? = { geminiRacer(texts, target) }
+            racers += 0L to gemini
+        }
+        if (egyptian) {
+            MASRI_RACERS.forEach { (model, hedgeMs) ->
+                val racer: suspend () -> List<String>? = { pollinationsRacer(model, texts) }
+                racers += hedgeMs to racer
+            }
+        }
+        if (racers.isEmpty()) return null
+        return coroutineScope {
+            val answers = Channel<List<String>?>(Channel.UNLIMITED)
+            val jobs = racers.map { (hedgeMs, racer) ->
+                launch(Dispatchers.IO) {
+                    if (hedgeMs > 0) delay(hedgeMs)
+                    // No per-racer timeout: the race deadline cancels the
+                    // losers, and cancelling a job cancels its HTTP call.
+                    val answer = runCatching { racer() }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrNull()
+                    answers.trySend(answer)
+                }
+            }
+            val best = arrayOfNulls<String>(texts.size)
+            val clean = BooleanArray(texts.size)
+            val goodEnough = maxOf(1, texts.size / 10)
+            var remaining = jobs.size
+            var deadline = System.currentTimeMillis() + MASRI_DEADLINE_MS
+            while (remaining > 0 && !clean.all { it }) {
+                val wait = deadline - System.currentTimeMillis()
+                if (wait <= 0) break
+                val answer = withTimeoutOrNull(wait) { answers.receive() } ?: break
+                remaining--
+                if (answer == null || answer.size != texts.size) continue
+                answer.forEachIndexed { index, line ->
+                    if (!clean[index] && (!egyptian || !masriLineBroken(line))) {
+                        best[index] = line
+                        clean[index] = true
+                    } else if (best[index] == null) {
+                        best[index] = line
+                    }
+                }
+                // Already good enough: give a cleaner answer a short grace,
+                // not the whole deadline.
+                if (clean.count { !it } <= goodEnough) {
+                    deadline = minOf(deadline, System.currentTimeMillis() + 4_000L)
+                }
+            }
+            jobs.forEach { it.cancel() }
+            if (best.any { it == null }) return@coroutineScope null
+            if (egyptian && clean.count { !it } > goodEnough) return@coroutineScope null
+            best.map { it!! }
+        }
+    }
+
+    /** One Gemini attempt. No serial retry: the race is the retry. */
+    private suspend fun geminiRacer(texts: List<String>, target: String): List<String>? {
+        val key = geminiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return null
+        val (reply, _) = geminiCall(key, modelPrompt(texts, target))
+        return reply?.let { parseMasriArray(it, texts.size) }
+    }
+
+    /**
+     * One Pollinations model. A throttled attempt waits and retries inside
+     * this racer only — that usually means another chunk holds the IP's
+     * slot — while every other racer and chunk keeps running; the race
+     * deadline is what finally cuts it off.
+     */
+    private suspend fun pollinationsRacer(model: String, texts: List<String>): List<String>? {
+        val notBefore = masriNotBefore - System.currentTimeMillis()
+        if (notBefore > 0) delay(minOf(notBefore, 3_000L))
+        repeat(3) { attempt ->
+            when (val reply = masriRequest(model, texts)) {
+                is MasriReply.Lines -> return reply.lines
+                is MasriReply.Retry -> {
+                    if (attempt == 2) return null
+                    delay(reply.waitMs)
+                }
+                MasriReply.Failed -> return null
+            }
+        }
+        return null
     }
 
     private val glossRegex = Regex("\\s*(\\[[^\\]]*]|\\([^)]*\\)|（[^）]*）)")
@@ -474,35 +689,20 @@ object LyricsTranslation {
     internal fun stripGloss(line: String): String =
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
-    /** One request for these lines, retried once after a refusal or the rate limit. */
     /** A line is broken when it still carries foreign words or fusha forms. */
-    private fun masriBroken(lines: List<String>): Boolean {
+    private fun masriLineBroken(line: String): Boolean {
         val banned = listOf("إذا", "الذي", "التي", "سوف", "ليس", "أيضا", "جدا", "الآن", "ماذا", "لماذا", "أريد", "أستطيع", "يجب", "طوال", "كلما", "عندما", "أتنفس", "أنتَ")
-        return lines.any { line ->
-            // Latin letters left inside an Egyptian line (raison, planned…)
-            // mean the model gave up mid-line. A lone hook word is fine.
-            val latinWords = Regex("[A-Za-z]{3,}").findAll(line).count()
-            latinWords > 1 || banned.any { line.contains(it) }
-        }
-    }
-
-    private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): List<String>? {
-        val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
-        askGemini(texts, target)?.let { if (!egyptian || !masriBroken(it)) return it }
-        if (!egyptian) return null
-        repeat(3) {
-            when (val reply = masriRequest(texts)) {
-                is MasriReply.Lines -> if (!masriBroken(reply.lines)) return reply.lines
-                MasriReply.Retry -> Unit
-                MasriReply.Failed -> return null
-            }
-        }
-        return null
+        // Latin letters left inside an Egyptian line (raison, planned…)
+        // mean the model gave up mid-line. A lone hook word is fine.
+        val latinWords = Regex("[A-Za-z]{3,}").findAll(line).count()
+        return latinWords > 1 || banned.any { line.contains(it) }
     }
 
     private sealed interface MasriReply {
         data class Lines(val lines: List<String>) : MasriReply
-        data object Retry : MasriReply
+
+        /** Throttled or filtered; [waitMs] is how long this racer may wait, once. */
+        data class Retry(val waitMs: Long) : MasriReply
         data object Failed : MasriReply
     }
 
@@ -513,7 +713,7 @@ object LyricsTranslation {
         ?.getOrNull(1)
         ?.toLongOrNull()
         ?.times(1_000L)
-        ?.coerceIn(1_000L, MAX_RETRY_WAIT_MS)
+        ?.coerceIn(500L, MAX_RETRY_WAIT_MS)
 
     /**
      * The user's own Gemini key, read when a request is made and never kept
@@ -613,29 +813,52 @@ object LyricsTranslation {
         )
     }.toString()
 
+    /**
+     * One HTTP call as a cancellable suspension: cancelling the coroutine
+     * cancels the call on the wire. The blocking execute() this replaces
+     * could not be interrupted at all, so a race's losers — and a screen the
+     * user had already left — kept their requests (and the old queue) busy
+     * until the service felt like answering.
+     */
+    private suspend fun Call.awaitResponse(): Pair<Int, String> =
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { cancel() }
+            enqueue(object : Callback {
+                override fun onFailure(call: Call, error: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.use {
+                        val body = it.body?.string().orEmpty()
+                        if (continuation.isActive) continuation.resume(it.code to body)
+                    }
+                }
+            })
+        }
+
     /** One call to Gemini with [key]: the reply text, or the exact error, never the key. */
-    private suspend fun geminiCall(key: String, prompt: String): Pair<String?, String> = withContext(Dispatchers.IO) {
+    private suspend fun geminiCall(key: String, prompt: String): Pair<String?, String> {
         val request = Request.Builder()
             .url(GEMINI_ENDPOINT)
             .header("x-goog-api-key", key)
             .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), geminiBody(prompt)))
             .build()
-        try {
-            masriClient.newCall(request).execute().use { response ->
-                val text = response.body?.string().orEmpty()
-                val root = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
-                if (!response.isSuccessful) {
-                    val message = (root?.get("error") as? kotlinx.serialization.json.JsonObject)
-                        ?.get("message")?.jsonPrimitive?.contentOrNull.orEmpty()
-                    return@use null to "HTTP ${response.code}: ${message.ifBlank { response.message }}".replace(key, "***")
-                }
+        return try {
+            val (code, text) = masriClient.newCall(request).awaitResponse()
+            val root = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+            if (code !in 200..299) {
+                val message = (root?.get("error") as? kotlinx.serialization.json.JsonObject)
+                    ?.get("message")?.jsonPrimitive?.contentOrNull.orEmpty()
+                null to "HTTP $code: ${message.ifBlank { "request failed" }}".replace(key, "***")
+            } else {
                 val reply = root?.get("candidates")?.jsonArray?.firstOrNull()
                     ?.let { it as? kotlinx.serialization.json.JsonObject }
                     ?.get("content")?.let { it as? kotlinx.serialization.json.JsonObject }
                     ?.get("parts")?.jsonArray?.firstOrNull()
                     ?.let { it as? kotlinx.serialization.json.JsonObject }
                     ?.get("text")?.jsonPrimitive?.contentOrNull
-                if (reply.isNullOrBlank()) null to "HTTP ${response.code}: the reply had no text" else reply to ""
+                if (reply.isNullOrBlank()) null to "HTTP $code: the reply had no text" else reply to ""
             }
         } catch (e: CancellationException) {
             throw e
@@ -664,30 +887,16 @@ object LyricsTranslation {
         return numbered.takeIf { it.size == expected && it.none(String::isBlank) }
     }
 
-    private suspend fun askGemini(texts: List<String>, target: String = MASRI_CODE): List<String>? {
-        val key = geminiKey()?.trim().orEmpty()
-        if (key.isEmpty()) return null
-        repeat(2) {
-            val (reply, _) = geminiCall(key, modelPrompt(texts, target))
-            if (reply == null) return null
-            parseMasriArray(reply, texts.size)?.let { return it }
-        }
-        return null
-    }
-
-    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
-        // The queue: a second song waits here, rather than erroring, until the
-        // window has passed since the last request. The window is the service's
-        // own "Retry after Ns" when it named one, and [MASRI_SPACING_MS] when it
-        // did not.
-        val now = System.currentTimeMillis()
-        val opensAt = masriNotBefore
-        val wait = opensAt - now
-        if (wait > 0) kotlinx.coroutines.delay(wait)
-        masriLastRequestAt = System.currentTimeMillis()
+    /**
+     * One request to one model. No queue and no lock is held across it: the
+     * old gate was held for the whole HTTP call, which silently serialised
+     * the "parallel" chunks, every retry, and the next song behind whichever
+     * request the service was slowest to answer.
+     */
+    private suspend fun masriRequest(model: String, texts: List<String>): MasriReply {
         val prompt = masriPrompt(texts)
         val body = kotlinx.serialization.json.buildJsonObject {
-            put("model", kotlinx.serialization.json.JsonPrimitive(MASRI_MODEL))
+            put("model", kotlinx.serialization.json.JsonPrimitive(model))
             put(
                 "messages",
                 kotlinx.serialization.json.buildJsonArray {
@@ -704,49 +913,38 @@ object LyricsTranslation {
             .url(MASRI_ENDPOINT)
             .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body))
             .build()
-        withContext(Dispatchers.IO) {
-            try {
-                masriClient.newCall(request).execute().use { response ->
-                    val text = response.body?.string().orEmpty()
-                    // 402 and 429 are the free window (one reply per 45 s per
-                    // IP). 503 is the service at its own limit, which it says
-                    // clears in ten seconds. Neither is a refusal of the song,
-                    // so neither is reported as a failure: the next attempt
-                    // waits out the time the service named, not a guess.
-                    if (response.code == 402 || response.code == 429 || response.code == 503) {
-                        masriNotBefore = System.currentTimeMillis() +
-                            (retryHintMs(text) ?: MASRI_SPACING_MS)
-                        return@use MasriReply.Retry
-                    }
-                    if (!response.isSuccessful) return@use MasriReply.Failed
-                    val choice = json.parseToJsonElement(text)
-                        .let { it as? kotlinx.serialization.json.JsonObject }
-                        ?.get("choices")?.jsonArray?.firstOrNull()
-                        ?.let { it as? kotlinx.serialization.json.JsonObject }
-                        ?: return@use MasriReply.Failed
-                    if (choice["finish_reason"]?.jsonPrimitive?.contentOrNull == "content_filter") {
-                        return@use MasriReply.Retry
-                    }
-                    val content = (choice["message"] as? kotlinx.serialization.json.JsonObject)
-                        ?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val start = content.indexOf('[')
-                    val end = content.lastIndexOf(']')
-                    if (start < 0 || end <= start) return@use MasriReply.Retry
-                    val parsed = runCatching {
-                        json.parseToJsonElement(content.substring(start, end + 1)).jsonArray
-                            .map { it.jsonPrimitive.content.trim() }
-                    }.getOrNull() ?: return@use MasriReply.Retry
-                    if (parsed.size != texts.size || parsed.any { it.isBlank() }) return@use MasriReply.Retry
-                    MasriReply.Lines(parsed)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                networkFailure = true
-                MasriReply.Failed
-            } catch (e: Exception) {
-                MasriReply.Failed
+        return try {
+            val (code, text) = masriClient.newCall(request).awaitResponse()
+            // 402 and 429 are the free window per IP; 503 is the service at
+            // its own limit. Neither refuses the song: this racer waits a
+            // capped moment and tries once more while the others race on.
+            if (code == 402 || code == 429 || code == 503) {
+                val waitMs = retryHintMs(text) ?: 3_000L
+                masriNotBefore = System.currentTimeMillis() + waitMs
+                return MasriReply.Retry(waitMs)
             }
+            if (code !in 200..299) return MasriReply.Failed
+            val choice = runCatching {
+                json.parseToJsonElement(text)
+                    .let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("choices")?.jsonArray?.firstOrNull()
+                    ?.let { it as? kotlinx.serialization.json.JsonObject }
+            }.getOrNull() ?: return MasriReply.Failed
+            if (choice["finish_reason"]?.jsonPrimitive?.contentOrNull == "content_filter") {
+                return MasriReply.Retry(1_000L)
+            }
+            val content = (choice["message"] as? kotlinx.serialization.json.JsonObject)
+                ?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+            parseMasriArray(content, texts.size)
+                ?.let { MasriReply.Lines(it) }
+                ?: MasriReply.Retry(1_000L)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            networkFailure = true
+            MasriReply.Failed
+        } catch (e: Exception) {
+            MasriReply.Failed
         }
     }
 

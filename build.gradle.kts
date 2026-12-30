@@ -43,7 +43,7 @@ buildscript {
  */
 // Test builds count up with the CI run number so each installs over the last.
 extra["bocchiVersionCode"] = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 500 + it } ?: 45)
-extra["bocchiVersionName"] = "1.0.37"
+extra["bocchiVersionName"] = "1.0.38"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -69,10 +69,10 @@ extra["bocchiBetaSuffix"] = ""
 plugins {
     id("com.android.application") version "8.10.1" apply false
     id("com.android.library") version "8.10.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.3.20" apply false
-    id("org.jetbrains.kotlin.multiplatform") version "2.3.20" apply false
-    id("org.jetbrains.kotlin.jvm") version "2.3.20" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.20" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.multiplatform") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
     id("org.jetbrains.compose") version "1.10.3" apply false
 }
