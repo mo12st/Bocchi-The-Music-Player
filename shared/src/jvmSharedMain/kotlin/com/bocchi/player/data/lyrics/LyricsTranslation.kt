@@ -371,8 +371,8 @@ object LyricsTranslation {
      */
     private fun modelVariant(target: String): String = when {
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
-        geminiKey()?.isNotBlank() == true -> "masri-gemini-v13"
-        else -> "masri-llm-v13"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v14"
+        else -> "masri-llm-v14"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
 
@@ -406,18 +406,18 @@ object LyricsTranslation {
     private val MASRI_RACERS = listOf(
         "openai-fast" to 0L,
     )
-    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v7"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v8"
 
     // A chunk is one request's whole job. Output tokens are the latency, so a
-    // whole song in one reply is the slowest possible shape; ~28 lines keeps
+    // whole song in one reply is the slowest possible shape; 18 lines keeps
     // each reply short and lets chunks run side by side.
-    private const val MASRI_CHUNK_LINES = 90
-    private const val MASRI_CHUNK_CHARS = 9_000
-    private const val MASRI_PARALLEL_CHUNKS = 1
+    private const val MASRI_CHUNK_LINES = 18
+    private const val MASRI_CHUNK_CHARS = 2_600
+    private const val MASRI_PARALLEL_CHUNKS = 2
     private const val MASRI_MAX_FILES = 1_200
 
     /** Hard ceiling for one chunk's race, hedges and throttled retries included. */
-    private const val MASRI_DEADLINE_MS = 90_000L
+    private const val MASRI_DEADLINE_MS = 45_000L
 
     /**
      * The longest wait the service's own "Retry after Ns" hint may ask for.
@@ -439,9 +439,9 @@ object LyricsTranslation {
     private var masriNotBefore = 0L
     private val masriClient by lazy {
         Http.client.newBuilder()
-            .callTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(85, TimeUnit.SECONDS)
+            .readTimeout(28, TimeUnit.SECONDS)
             .build()
     }
 
@@ -667,13 +667,29 @@ object LyricsTranslation {
      * a meaning it was handed instead of guessing at Vietnamese. The gloss
      * is never shown; Egyptian is still written by the model alone.
      */
-    private suspend fun englishGloss(texts: List<String>, source: SourceLang): List<String>? {
-        if (source.code == "en" || source.code == "ar") return null
+    private suspend fun googleLines(texts: List<String>, source: SourceLang, target: String): List<String>? {
+        val cacheKey = "gloss-$target-" + textsKey(source.code, texts)
+        masriMemory.get(cacheKey)?.takeIf { it.size == texts.size }?.let { return it }
         val slots = texts.mapIndexed { i, text -> TextSlot(i, background = false, text, sectionHeader = false) }
-        val answer = requestBatch(Batch(slots, payload(slots)), "en", source.code) ?: return null
-        val gloss = answer.translations.map(String::trim)
-        return gloss.takeIf { it.size == texts.size && it.none(String::isBlank) }
+        val answer = withTimeoutOrNull(10_000L) {
+            requestBatch(Batch(slots, payload(slots)), target, source.code)
+        } ?: return null
+        val lines = answer.translations.map(String::trim)
+        return lines.takeIf { it.size == texts.size && it.none(String::isBlank) }
+            ?.also { masriMemory.put(cacheKey, it) }
     }
+
+    private suspend fun englishGloss(texts: List<String>, source: SourceLang): List<String>? =
+        if (source.code == "en" || source.code == "ar") null else googleLines(texts, source, "en")
+
+    /**
+     * The never-blank floor: Google's Arabic for the same lines, Egyptianised
+     * by [egyptianize]. It is only shown where the model failed or a line
+     * stayed broken after repair — a plain Arabic line under the original
+     * beats a missing line or a whole song reported as failed.
+     */
+    private suspend fun arabicFallback(texts: List<String>, source: SourceLang): List<String>? =
+        if (source.code == "ar") null else googleLines(texts, source, "ar")?.map(::egyptianize)
 
     /**
      * One chunk, raced. The Gemini key (when present) and the fast free model
@@ -688,14 +704,21 @@ object LyricsTranslation {
     private suspend fun raceChunk(texts: List<String>, target: String): List<String>? {
         val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
         val source = detectSourceLanguage(texts)
-        val gloss = if (egyptian) englishGloss(texts, source) else null
+        // Gloss and the Arabic floor are fetched side by side, not one after
+        // the other: serially they added a whole Google round trip (seconds
+        // on a phone) before the model was even asked.
+        val (gloss, fallback) = if (egyptian) coroutineScope {
+            val g = async(Dispatchers.IO) { englishGloss(texts, source) }
+            val f = async(Dispatchers.IO) { arabicFallback(texts, source) }
+            g.await() to f.await()
+        } else null to null
         // The user's Gemini key is PRIMARY for Egyptian, not a racer: the
         // free model answers faster with garbage (nonsense lines, Chinese
         // characters) and used to win the race before Gemini landed.
         if (egyptian && geminiKey()?.isNotBlank() == true) {
             val answer = runCatching { geminiRacer(texts, target, source, gloss) }.getOrNull()
             if (answer != null && answer.size == texts.size) {
-                return repairMasri(texts, answer, source, gloss) { bad, prompt ->
+                return repairMasri(texts, answer, source, gloss, fallback) { bad, prompt ->
                     val key = geminiKey()?.trim().orEmpty()
                     if (key.isEmpty()) null
                     else geminiCall(key, prompt).first?.let { parseMasriArray(it, bad.size) }
@@ -714,7 +737,7 @@ object LyricsTranslation {
                 racers += hedgeMs to racer
             }
         }
-        if (racers.isEmpty()) return null
+        if (racers.isEmpty()) return fallback
         val raced = coroutineScope {
             val answers = Channel<List<String>?>(Channel.UNLIMITED)
             val jobs = racers.map { (hedgeMs, racer) ->
@@ -740,11 +763,11 @@ object LyricsTranslation {
             }
             jobs.forEach { it.cancel() }
             best
-        } ?: return null
+        } ?: return fallback
         if (!egyptian) return raced.mapIndexed { i, it -> it.takeIf(String::isNotBlank) ?: texts[i] }
         // Quota-aware repair: ONE extra request, bad lines only. The free
         // cap is 30 replies/day, so a clean song costs 1 and a broken one 2.
-        return repairMasri(texts, raced, source, gloss) { bad, prompt -> masriChain(bad, prompt) }
+        return repairMasri(texts, raced, source, gloss, fallback) { bad, prompt -> masriChain(bad, prompt) }
     }
 
     /**
@@ -757,9 +780,10 @@ object LyricsTranslation {
         answer: List<String>,
         source: SourceLang,
         gloss: List<String>?,
+        fallback: List<String>? = null,
         ask: suspend (List<String>, String) -> List<String>?,
     ): List<String> {
-        val out = answer.toMutableList()
+        val out = answer.map(::egyptianize).toMutableList()
         val bad = masriBrokenLines(texts, out).sorted()
         if (bad.isNotEmpty()) {
             val prompt = buildString {
@@ -780,17 +804,25 @@ object LyricsTranslation {
                     append("\n   Your wrong attempt: ").append(out[i]).append('\n')
                 }
             }
-            val fixed = runCatching { ask(bad.map { texts[it] }, prompt) }.getOrNull()
+            val fixed = runCatching { withTimeoutOrNull(20_000L) { ask(bad.map { texts[it] }, prompt) } }.getOrNull()
             if (fixed != null && fixed.size == bad.size) {
                 val candidate = out.toMutableList()
-                bad.forEachIndexed { n, i -> candidate[i] = fixed[n] }
+                bad.forEachIndexed { n, i -> candidate[i] = egyptianize(fixed[n]) }
                 val stillBroken = masriBrokenLines(texts, candidate)
                 bad.forEach { i -> if (i !in stillBroken) out[i] = candidate[i] }
             }
         }
         val broken = masriBrokenLines(texts, out)
+        // Never blank, never the untouched original (the panel hides a
+        // translation identical to its line, so that read as a skipped
+        // line): a still-broken line shows the Egyptianised Arabic floor.
         return out.mapIndexed { i, line ->
-            if (i in broken) texts[i] else line
+            when {
+                i !in broken -> line
+                fallback?.getOrNull(i)?.isNotBlank() == true -> fallback[i]
+                line.isNotBlank() -> line
+                else -> texts[i]
+            }
         }
     }
 
@@ -823,12 +855,15 @@ object LyricsTranslation {
     /** Tries each free provider in order; first usable answer wins. */
     private suspend fun masriChain(texts: List<String>, prompt: String): List<String>? {
         for (provider in MASRI_PROVIDERS) {
-            when (val reply = masriRequest(provider, texts, prompt)) {
+            // One hung provider must not eat the whole song's wait: 25s per
+            // attempt, then the next provider (and the Arabic floor) answer.
+            when (val reply = withTimeoutOrNull(25_000L) { masriRequest(provider, texts, prompt) }
+                ?: MasriReply.Failed) {
                 is MasriReply.Lines -> return reply.lines
                 is MasriReply.Retry -> {
                     // One short wait-and-retry for a throttled provider, then move on.
                     delay(minOf(reply.waitMs, 3_000L))
-                    val again = masriRequest(provider, texts, prompt)
+                    val again = withTimeoutOrNull(25_000L) { masriRequest(provider, texts, prompt) }
                     if (again is MasriReply.Lines) return again.lines
                 }
                 MasriReply.Failed -> Unit
@@ -844,12 +879,45 @@ object LyricsTranslation {
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
     /**
+     * Deterministic fusha -> Egyptian word swaps, applied to every model and
+     * fallback line BEFORE the quality gate. لا تقل حاجة and يبدو إنك shipped
+     * because the gate did not know those words and repair was never asked;
+     * a fixed swap is instant, free, and cannot invent anything.
+     */
+    private val MASRI_SWAPS = listOf(
+        "لا تقل" to "متقولش", "لا تقول" to "متقولش", "يبدو أن" to "باين إن",
+        "يبدو إن" to "باين إن", "يبدو" to "باين", "دعونا" to "يلا",
+        "شيئًا" to "حاجة", "شيئا" to "حاجة", "أي شيء" to "أي حاجة",
+        "اثنان" to "اتنين", "إثنان" to "اتنين", "اثنين" to "اتنين",
+        "ثلاثة" to "تلاتة", "أربعة" to "اربعة", "ثمانية" to "تمانية",
+        "أيضًا" to "كمان", "أيضا" to "كمان", "جدًا" to "أوي", "جدا" to "أوي",
+        "الآن" to "دلوقتي", "لماذا" to "ليه", "ماذا" to "إيه", "كيف" to "إزاي",
+        "أريد" to "عايز", "ليس" to "مش", "هذا" to "ده", "هذه" to "دي",
+        "الذي" to "اللي", "التي" to "اللي", "إذا" to "لو", "عندما" to "لما",
+        "طوال" to "طول", "أنت" to "إنت", "نحن" to "إحنا", "أستطيع" to "أقدر",
+        "يجب" to "لازم", "كلما" to "كل ما", "أين" to "فين", "لديك" to "عندك",
+        "يداك" to "إيدك", "ترتجفان" to "بترعش", "ترتجف" to "بترعش",
+        "المزيد من" to "كمان", "نادرًا ما" to "قليل لما", "نادرا ما" to "قليل لما",
+        "أواصل" to "بكمل", "تنهي" to "تخلص", "أخريين" to "كمان",
+        "بعضنا البعض" to "بعض", "لا تحترمني" to "مش بتحترمني",
+    )
+
+    internal fun egyptianize(line: String): String {
+        var out = line
+        for ((fusha, egyptian) in MASRI_SWAPS) {
+            out = out.replace(Regex("(?<![\\p{L}])" + Regex.escape(fusha) + "(?![\\p{L}])"), egyptian)
+        }
+        return out
+    }
+
+    /**
      * A line is broken when it is not clean spoken Egyptian. Hard rejects:
      * any letter outside Arabic/Latin script (the free model has shipped
      * Chinese characters mid-line: "وبه 底下 الزجاجة"), mostly-non-Arabic
      * letters, leftover foreign words, and fusha forms (word-matched, so
      * "لم" inside another word does not condemn a good line).
      */
+
     private fun masriLineBroken(line: String, sourceLine: String? = null): Boolean {
         val text = line.trim()
         if (text.isBlank()) return true
@@ -874,6 +942,8 @@ object LyricsTranslation {
             "إذا", "الذي", "التي", "هذا", "هذه", "ذلك", "سوف", "لن", "ليس",
             "أيضا", "جدا", "الآن", "ماذا", "لماذا", "أريد", "أستطيع", "يجب",
             "طوال", "كلما", "عندما", "أتنفس", "كيف", "أنت", "نحن", "هم",
+            "يبدو", "دعونا", "شيئا", "شيئًا", "هل", "أين", "لديك", "أواصل",
+            "نادرا", "نادرًا", "المزيد", "اثنان", "ثلاثة", "تقل",
         )
         val words = text.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
         if (words.any { it in banned }) return true
@@ -916,7 +986,7 @@ object LyricsTranslation {
             line.split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in MASRI_COMMON_WORDS }
                 .toSet().forEach { word -> wordLines.getOrPut(word) { mutableSetOf() } += i }
         }
-        wordLines.values.filter { it.size >= 2 }.forEach { lines ->
+        wordLines.values.filter { it.size >= 3 }.forEach { lines ->
             val sourceWordSets = lines.map { i ->
                 texts[i].lowercase(Locale.ROOT).split(Regex("[^\\p{L}]+"))
                     .filter { it.length >= 3 }.toSet()
@@ -1000,66 +1070,25 @@ object LyricsTranslation {
         source: SourceLang = SourceLang("en", "English"),
         gloss: List<String>? = null,
     ): String {
+        // Deliberately compact. The full rulebook version ran ~9,500 chars
+        // (~3,200 tokens) on EVERY request: it burned the free providers'
+        // daily token quota in a couple of songs (then every song failed),
+        // and input size is latency. Every rule below is the same rule,
+        // said once; the examples kept are the ones that change answers.
         val n = texts.size
         return buildString {
-            append("You are a professional translator specializing in anime, series and films into contemporary Egyptian Arabic, and an Egyptian songwriter adapting this song. Your task is NOT to translate words: carry the meaning, the character, the emotion and the context into completely natural Egyptian dialogue, as if an Egyptian wrote it from the start. ")
-            append("PRIORITY: natural Egyptian dialogue > tone and character > literal accuracy. ")
-            append("Keep the singer's character and tone in every line: the sarcastic stays sarcastic, the arrogant arrogant, the shy shy, the angry angry. Use Egyptian expressions that fit the context WITHOUT overdoing jokes or slang: never turn every line into comedy or exaggerated street talk. ")
-            append("Keep the original meaning, tone and intent; add no information that is not there. Keep names and terms consistent across lines. Profanity only if it is in the source, at about the same strength, never stronger and never invented. ")
-            append("Natural words Egyptians actually say, as context allows: إيه، ليه، عشان، كده، بقى، أصل، فعلًا، خالص، يا عم، معلش. Never stiff fusha phrasing like ماذا تقصد، كيف تجرؤ، ليس لدي أدنى فكرة، يا له من أمر. ")
-            append("SOURCE LANGUAGE: ").append(source.name).append(" (").append(source.code).append("). ")
+            append("You are an Egyptian songwriter and professional localizer (anime/film dialogue) adapting a ")
+            append(source.name).append(" song into spoken Cairo Egyptian. Carry meaning, character, emotion and context; never translate word by word. It must sound written in Egyptian from the start — would an Egyptian singer say it this way? If it sounds translated or fusha, rewrite it. ")
+            append("PRIORITY: natural Egyptian > tone/character > literal accuracy. Same length as the source, simple, no added explanation, invitation or filler. Keep gender/person right (وحشاني female, وحشني male, never وحشتني). party = سهرة, never فرحة. ")
+            append("NEVER fusha (إذا، الذي، هذا، سوف، ليس، أيضا، جدا، الآن، ماذا، لماذا، كيف، أريد، يجب، عندما، يبدو، لا تقل، اثنان، ثلاثة); say لو، اللي، ده، مش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه، إيه، معايا، اتنين، تلاتة. ")
+            append("IDIOMS: use the established Egyptian equivalent, never literal, never force an unrelated proverb: what's done is done = اللي فات مات; once in a blue moon = كل فين وفين; speak of the devil = جبنا سيرة القط جه ينط; reading between your lines = بقرا اللي بين سطور كلامك; I couldn't care less = مش فارق معايا أصلًا; I wasn't born yesterday = أنا مش عبيط يعني; there's a party, do you wanna go = في سهرة، تيجي؟; because I miss you all the time = عشان وحشاني طول الوقت. ")
             if (source.code != "en") {
-                append("The lines below are ").append(source.name).append(", NOT English. ")
-                append("Do not guess their meaning from how the words look or sound. ")
-                append("TWO STEPS, silently, for every line: (1) understand what the ").append(source.name)
-                append(" line actually means")
-                if (gloss != null) append(" — the literal English gloss under it is that meaning, given so you cannot misread it")
-                append("; (2) then say that meaning the way an Egyptian song would. ")
-                append("NEVER invent a word: every word must be a real word Egyptians actually say. ")
-                append("A made-up word (like ناقورنا or هفعل) fails the whole line. ")
+                append("SOURCE LANGUAGE: ").append(source.name).append(", NOT English. ")
+                if (gloss != null) append("The literal English gloss under each line is its meaning — adapt that meaning, never guess from how the words look. ")
+                append("Never invent a word Egyptians do not say. ")
             }
-            append("Read all ").append(n).append(" lines first: who sings to whom, the story, the mood, the hook. ")
-            append("Then write each line the way an Egyptian song would actually say that feeling in spoken Cairo Egyptian (Arabic script): natural rhythm, singable, rhyme or echo where it comes naturally, Egyptian images and expressions instead of the original metaphors when they would sound foreign. ")
-            append("ANTI-LITERAL RULE: never translate word by word, never keep the original sentence structure, never explain. If a line sounds like a dictionary, a subtitle, or a news bulletin, rewrite it. ")
-            append("Literal WRONG: 'إذا كنت تلعب بخيطك، فهذا هو الشيء الذي تفضله' Adapted RIGHT: 'لو اللعب بخيوطي هو اللي على مزاجك'. ")
-            append("Literal WRONG: 'سأبقى مستيقظا طوال الليل أفكر فيك' Adapted RIGHT: 'هفضل صاحي طول الليل وانت في بالي'. ")
-            append("Literal WRONG: 'قلبي ينكسر كلما رحلت' Adapted RIGHT: 'قلبي بيتكسر كل ما تمشي'. ")
-            append("NEVER fusha: banned إذا، الذي، التي، هذا، سوف، لن، لم، ليس، أنْ، أيضا، جدا، الآن، ماذا، لماذا، كيف، أريد، أستطيع، يجب، طوال، كلما، عندما. ")
-            append("Use لو، اللي، ده، دي، هـ future، بـ present، مش، ما...ش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه، إيه، معايا، عليّا، في بالي، على مزاجك. ")
-            append("PARALLEL PROVERBS RULE (الأمثال الموازية والألفاظ الموازية عندنا): when a line is a proverb, idiom, saying or set expression, do NOT translate it; replace it with the closest Egyptian proverb or street saying (المثل المصري الموازي) that carries the same meaning and punch, the way Egyptians actually say it. 'What is done is done' -> 'اللي فات مات'; 'kill two birds with one stone' -> 'ضرب عصفورين بحجر'; 'you cannot have your cake and eat it' -> 'عايز الجمل بما حمل'; 'reading in between your lines' -> 'بقرا اللي بين سطور كلامك'. ")
-            append("Examples: 'you got me blinded' -> 'عميتني بحبك'; 'hit me one more time' (she begs for a sign) -> 'اديني إشارة كمان مرة'; 'the reason I breathe is you' -> 'انت النفس اللي عايشة بيه'; 'there is nothing I would not do' -> 'مفيش حاجة مستحيلة عشانك'; 'it is not the way I planned it' -> 'مش ده اللي كنت مخططاله'; 'show me how you want it to be' -> 'وريني عايزها تبقى إزاي'. ")
-            append("EGYPTIAN SONGCRAFT: write with Egyptian rhyme and meter (قافية ووزن) like a real Egyptian song: matching line endings in choruses, balanced syllable counts, call-and-response echoes, and pure Egyptian vocabulary (قلبي، روحي، عيوني، يا حبيبي، على طول، من زمان، وحشتني، تعبت، مش قادر، هفضل، عشانك). Prefer a rhyming Egyptian line over an exact one. ")
-            append("Keep the singer and the person addressed in the right gender and person: boy means a male addressee (يا حبيبي), never يا بنت for boy. GENDER/PERSON CORRECTNESS: وحشاني for a female addressee, وحشني for a male one, never وحشتني for I miss you; check every verb ending against who sings and who is addressed before answering. NEVER leave English or French words inside a line; every word must be Egyptian Arabic except a famous hook like baby. Check each line means the same as its source before answering. ")
-            append("MEANING FIRST, ALWAYS: for each line silently ask: what does the singer actually mean and feel here? Then write THAT in Egyptian. A line whose Egyptian words are fine but whose meaning is wrong or nonsense is a failure. ")
-            append("SAME LENGTH, SIMPLE: each Egyptian line must be about the same length as its source line, simple and direct, the way the line itself is said. NEVER add explanation, invitation, endearment or filler words that are not in the source (no يلا نروح, no يا حبيبي, no شرح) — we do not explain the line, we say it. If the source is short, the Egyptian is short. ")
-            append("WORD MEANINGS: party = سهرة, NEVER فرحة (فرحة means a wedding celebration, not a party). ")
-            append("Worked examples, source -> RIGHT Egyptian (never the literal one): ")
-            append("'Why not join us for the ride?' -> 'تعالوا معانا في السهرة دي' (NOT 'نركب ناقة': ride here is the night, not an animal). ")
-            append("'Let's drink until we die' -> 'نشرب لحد ما نقع'. ")
-            append("'At the bottom of the bottle you can make your peace' -> 'في آخر الإزازة هتلاقي راحتك'. ")
-            append("'A lot of you alive who got your lives on lease' -> 'ناس كتير عايشين وحياتهم مش بتاعتهم'. ")
-            append("'Reality is quite the different beast' -> 'بس الحقيقة وحش تاني خالص'. ")
-            append("'I am drowning in your love' -> 'غرقان في حبك ومش عارف أطلع'. ")
-            append("'You left me in the cold' -> 'سيبتني لوحدي في عز الوجع'. ")
-            append("'Because I miss you all the time' -> 'عشان وحشاني طول الوقت' (NEVER 'وحشتني على طول': وحشاني/وحشني is how Egyptians say I miss you, طول الوقت is all the time; وحشتني على طول is wrong gender, wrong person and wrong words). ")
-            append("'There's a party, screw it, do you wanna go?' -> 'في سهرة، تيجي؟' (party is سهرة, NEVER 'فيه فرحة يلا نروح': فرحة is a wedding, and do not add يلا نروح or any words the source does not say). ")
-            append("LOCALIZATION REFERENCES (examples, NOT fixed translations — always adapt wording to the scene, character, relationship and emotional context; the goal is authentic Egyptian dialogue, not mechanical word substitution): ")
-            append("'Oh, great. Just what I needed.' Bad: 'أوه، رائع. هذا بالضبط ما كنت أحتاجه.' Good: 'يا سلام! ده اللي كان ناقصني فعلًا.' ")
-            append("'You really think I'd fall for that?' Bad: 'هل تعتقد حقًا أنني سأقع في ذلك؟' Good: 'إنت فاكرني هصدق الكلام ده؟' ")
-            append("'I couldn't care less.' Bad: 'لا يمكنني الاهتمام بدرجة أقل.' Good: 'مش فارق معايا أصلًا.' ")
-            append("'Don't make this awkward.' Bad: 'لا تجعل الأمر محرجًا.' Good: 'متخلّيش الموضوع محرج.' ")
-            append("'Well, that escalated quickly.' Bad: 'حسنًا، لقد تصاعد الأمر بسرعة.' Good: 'إيه ده؟ الموضوع قلب بسرعة كده ليه؟' ")
-            append("'You've got some nerve.' Bad: 'لديك بعض الجرأة.' Good: 'إنت بجح للدرجة دي؟' ")
-            append("'I wasn't born yesterday.' Bad: 'أنا لم أولد بالأمس.' Good: 'أنا مش عبيط يعني.' ")
-            append("'For crying out loud!' Bad: 'من أجل الصراخ بصوت عالٍ!' Good: 'يا نهار أبيض! هو إيه اللي بيحصل؟' ")
-            append("'Keep your expectations low.' Bad: 'حافظ على توقعاتك منخفضة.' Good: 'متتوقعش كتير.' ")
-            append("'You're missing the bigger picture.' Bad: 'أنت تفوت الصورة الأكبر.' Good: 'إنت مش شايف الصورة كاملة.' ")
-            append("IDIOMATIC EQUIVALENCE: identify idioms, proverbs, colloquial and culturally specific expressions, and find their closest natural equivalent in Egyptian Arabic. Do NOT translate an idiomatic expression word for word. For every expression, silently: (1) understand its intended meaning in context; (2) identify its communicative function and emotional tone; (3) search for an established Egyptian equivalent; (4) prefer authentic Egyptian sayings, proverbs and everyday expressions over literal translations; (5) preserve the original level of formality, humor, sarcasm and emotional intensity; (6) if no exact equivalent exists, use the closest natural Egyptian expression; (7) NEVER force an unrelated Egyptian proverb just because it sounds similar; (8) consider the surrounding lines and the singer's personality. The goal is idiomatic equivalence, not creative rewriting: use existing Egyptian expressions whenever possible, and only paraphrase when no suitable equivalent exists. ")
-            append("Equivalence references (adapt to context, not fixed): 'once in a blue moon' -> 'كل فين وفين'; 'what's done is done' -> 'اللي فات مات'; 'live within your means' -> 'على قد لحافك مد رجليك'; 'speak of the devil' -> 'جبنا سيرة القط جه ينط'; 'a piece of cake' -> 'أسهل من السهولة'; 'save for a rainy day' -> 'القرش الأبيض ينفع في اليوم الأسود'; 'add fuel to the fire' -> 'زوّد الطين بلة'. ")
-            append("SCRIPT RULE, ABSOLUTE: every letter must be Arabic. No Chinese, no Japanese, no Korean, no Cyrillic, no English words. One foreign character ruins the line. ")
-            append("QUALITY TEST, every line: imagine an Egyptian actor performing it aloud. Would he really say it this way? Does it sound natural, or translated? If it sounds translated, rewrite it until it sounds written in Egyptian from the start. Keep each line short enough to read on screen while it plays. ")
-            append("SELF-CHECK before answering: re-read each Egyptian line against its source. Would an Egyptian actually say this? Does it mean the same thing, in the same tone and character? Is any word fusha or foreign? Rewrite any line that fails, silently, before you reply. ")
-            append("Reply ONLY a JSON array of exactly ").append(n).append(" strings, line i matching line i, no notes or brackets.\n\n")
+            append("Reply ONLY a JSON array of exactly ").append(n)
+            append(" strings, line i matching line i, Arabic letters only, no notes or brackets.\n\n")
             texts.forEachIndexed { i, t ->
                 if (gloss != null) {
                     append(i + 1).append(". ").append(source.name).append(": ").append(t)

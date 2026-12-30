@@ -1042,10 +1042,12 @@ fun NowPlayingScreen(
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
-    // own line box — and the 4dp each of them is padded by above and below.
+    // own line box — plus room above and below for glyphs that run past that
+    // box (tall ascenders/descenders, e.g. DMY2020): at +8dp with the status
+    // row offset 6dp down, its lower half was eaten by the scrubber below.
     val lyricSlotHeight = with(density) {
         MaterialTheme.typography.titleMedium.lineHeight.takeIf { it.isSpecified }?.toDp() ?: 24.dp
-    } + 8.dp
+    } + 16.dp
     val hideSongStatus by PlayerSettings.hideSongStatus.collectAsStateWithLifecycle()
 
     // Animated cover art: the looping video some labels publish alongside a
@@ -4684,9 +4686,7 @@ fun NowPlayingScreen(
                         LyricsStatusWithChange(
                             status = lyricsTranslation.status,
                             onStatusClick = { showLyricsProviders = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     }

@@ -565,9 +565,11 @@ internal fun LyricsStatusWithChange(
         // past the 21sp line box (Cairo's ascent and descent are tall), so the
         // vertical padding goes inside the layer: outside it the caption's
         // lower half was cut off. Callers no longer pad it themselves.
+        // 8dp, not 4: tall-descender fonts (DMY2020) still lost their lower
+        // half at 4dp inside the fixed-height slot above the scrubber.
         modifier = modifier
             .additiveChrome(LocalPlayerChrome.current)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
