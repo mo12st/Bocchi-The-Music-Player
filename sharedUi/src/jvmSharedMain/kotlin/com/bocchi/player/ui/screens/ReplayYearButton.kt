@@ -104,9 +104,9 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
 private fun ReplayYearButtonLtr(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Modifier) {
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val glyphs = remember(badge.year) { "REPLAY'" + (badge.year % 100).toString().padStart(2, '0') }
-    // His coral, not the artwork's colour: the pill is part of the wordmark
-    // row now, and it reads as the brand's, not as the last song's.
-    val fill = BRAND_CORAL
+    // Subtle glass, not a pink slab: the pill sits quietly in the
+    // header, coral only on the play mark.
+    val fill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
 
     // Time into the roll-in and the roll-out, in ms.
     val rollIn = remember { Animatable(0f) }
@@ -135,7 +135,7 @@ private fun ReplayYearButtonLtr(badge: ReplayYearBadge, height: Dp, modifier: Mo
     val press by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "replay-year-press")
     val haptics = LocalHapticFeedback.current
     val fontSize = with(LocalDensity.current) { (height * 0.5f).toSp() }
-    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.W900, color = BRAND_INK, lineHeight = fontSize)
+    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.W800, color = MaterialTheme.colorScheme.onSurface, lineHeight = fontSize)
 
     Row(
         modifier = modifier
@@ -185,7 +185,7 @@ private fun ReplayYearButtonLtr(badge: ReplayYearBadge, height: Dp, modifier: Mo
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
-                tint = BRAND_INK,
+                tint = BRAND_CORAL,
                 modifier = Modifier.size(height * 0.62f),
             )
         }

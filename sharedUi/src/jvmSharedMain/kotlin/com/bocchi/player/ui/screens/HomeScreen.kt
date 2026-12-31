@@ -585,7 +585,7 @@ private fun HomeTitle(
             Wordmark(fontSize = logoFontSize)
             if (replayYear != null) {
                 Spacer(Modifier.width(10.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.95f)
+                ReplayYearButton(replayYear, height = logoHeight * 0.72f)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -609,19 +609,19 @@ private fun HomeTitle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(10.dp))
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.primary)
-                        .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                        .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = sourceLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimary,
                         maxLines = 1,
                         softWrap = false,
@@ -630,7 +630,7 @@ private fun HomeTitle(
                         imageVector = Icons.Rounded.ArrowDropDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -1534,7 +1534,7 @@ fun ShelfCard(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
         }
         val displaySubtitle = localizeCardSubtitle(item.subtitle)
