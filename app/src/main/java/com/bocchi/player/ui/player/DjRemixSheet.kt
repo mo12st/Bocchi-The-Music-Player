@@ -1080,9 +1080,11 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     var crossDrag by remember { mutableStateOf<Float?>(null) }
     var titleA by remember { mutableStateOf<String?>(null) }
+    var artA by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.song?.videoId) {
         while (true) {
             DjRemix.mainTitle()?.let { titleA = it }
+            DjRemix.mainArtwork()?.let { artA = it }
             delay(1000)
         }
     }
@@ -1094,9 +1096,19 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(model = state.song?.thumbnailUrl, contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(40.dp).clip(CircleShape))
+            // Two artworks overlapping: A behind, B front-right.
+            Box(Modifier.size(width = 58.dp, height = 44.dp)) {
+                AsyncImage(model = artA, contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).align(Alignment.CenterStart)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, GlassLine, RoundedCornerShape(10.dp)))
+                AsyncImage(model = state.song?.thumbnailUrl, contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).align(Alignment.CenterEnd)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.5.dp, Ink, RoundedCornerShape(10.dp)))
+            }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("${titleA ?: "Deck A"} × ${state.song?.title ?: "Deck B"}", color = Cloud,
