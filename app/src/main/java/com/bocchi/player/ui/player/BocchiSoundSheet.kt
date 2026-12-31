@@ -57,6 +57,8 @@ import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.EqLayout
 import com.bocchi.player.playback.SoundPresets
+import com.bocchi.player.playback.rememberMediaController
+import android.widget.Toast
 
 /**
  * Every sound control in one place, over the player.
@@ -77,6 +79,17 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
     val reverb by AppSettings.reverbMix.collectAsStateWithLifecycle()
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val djController = rememberMediaController()
+    // Same invisible-open guard as Settings: DJ is inside the player
+    // sheet, so never set it open with no song loaded — toast instead.
+    fun openDjGuarded(): Boolean {
+        if (djController?.currentMediaItem != null) {
+            DjRemix.openMixPage()
+            return true
+        }
+        Toast.makeText(context, "Play a song first, then open DJ", Toast.LENGTH_SHORT).show()
+        return false
+    }
 
     Box(
         Modifier
@@ -118,8 +131,7 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     onChecked = { on ->
                         if (on) {
                             AppSettings.setDjModeEnabled(true)
-                            DjRemix.openMixPage()
-                            onDismiss()
+                            if (openDjGuarded()) onDismiss()
                         } else {
                             DjRemix.turnOff(context)
                             AppSettings.setDjModeEnabled(false)
@@ -132,7 +144,7 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clickable { DjRemix.openMixPage(); onDismiss() }
+                            .clickable { if (openDjGuarded()) onDismiss() }
                             .padding(vertical = 8.dp),
                     )
                 }

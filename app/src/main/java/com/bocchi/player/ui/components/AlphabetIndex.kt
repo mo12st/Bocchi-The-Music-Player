@@ -220,19 +220,21 @@ fun AlphabetIndex(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 10.dp),
                 ) {
                     letters.forEachIndexed { index, letter ->
                         val active = index == touched || (touched < 0 && index == scrolledLetter)
                         Box(
                             modifier = Modifier
                                 .width(30.dp)
-                                .height(13.dp),
+                                // Taller rows: at 13dp the 16dp line
+                                // height clipped and letters crowded.
+                                .height(16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = letter,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,

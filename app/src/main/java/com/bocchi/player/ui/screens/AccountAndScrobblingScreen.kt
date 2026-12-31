@@ -21,9 +21,14 @@ import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import com.bocchi.player.ui.components.IosSwitch
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -67,6 +72,7 @@ fun AccountAndScrobblingScreen(
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val youtubePremiumAudio by AppSettings.youtubePremiumAudio.collectAsStateWithLifecycle()
+    var confirmLastfmSignOut by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -221,13 +227,11 @@ fun AccountAndScrobblingScreen(
                             },
                         )
                     },
+                    // Tapping a signed-in Last.fm row used to sign out
+                    // instantly with no way back; confirm first.
                     onClick = {
                         if (lastfmSessionKey.isNotBlank()) {
-                            AppSettings.setLastfmSessionKey("")
-                            AppSettings.setLastfmUsername("")
-                            AppSettings.setLastfmEnabled(false)
-                            AppSettings.setLastfmScrobbleEnabled(false)
-                            AppSettings.setLastfmNowPlaying(false)
+                            confirmLastfmSignOut = true
                         } else {
                             onOpenLastfmLogin()
                         }
@@ -337,6 +341,39 @@ fun AccountAndScrobblingScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (confirmLastfmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmLastfmSignOut = false },
+            title = { Text("Last.fm") },
+            text = {
+                Text(
+                    if (lastfmUsername.isNotBlank()) {
+                        "Sign out of Last.fm ($lastfmUsername)? Scrobbling will stop."
+                    } else {
+                        "Sign out of Last.fm? Scrobbling will stop."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLastfmSignOut = false
+                    AppSettings.setLastfmSessionKey("")
+                    AppSettings.setLastfmUsername("")
+                    AppSettings.setLastfmEnabled(false)
+                    AppSettings.setLastfmScrobbleEnabled(false)
+                    AppSettings.setLastfmNowPlaying(false)
+                }) {
+                    Text(stringResource(R.string.sign_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLastfmSignOut = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

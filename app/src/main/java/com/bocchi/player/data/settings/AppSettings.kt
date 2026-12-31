@@ -302,7 +302,7 @@ object AppSettings {
      * HLS downloads always stay private because they are a playlist package,
      * not one portable audio file.
      */
-    val exportDownloads = MutableStateFlow(true)
+    val exportDownloads = MutableStateFlow(false)
 
     /**
      * Check the playlists downloaded whole for newly added songs and download
@@ -341,7 +341,7 @@ object AppSettings {
      *
      * See [com.bocchi.player.playback.smart.TransitionPlanner].
      */
-    val smartFadeEnabled = MutableStateFlow(true)
+    val smartFadeEnabled = MutableStateFlow(false)
 
     /** DJ Mode: deck controls over the player (two songs, crossfader). */
     val djModeEnabled = MutableStateFlow(false)
@@ -1215,11 +1215,21 @@ object AppSettings {
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
-        exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, true)
+        exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
-        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, true)
+        // One-time migration: Automix used to default ON, against its own
+        // "off by default" contract. Only the setter ever writes
+        // KEY_SMART_FADE, so an absent key means it was never toggled —
+        // reset those installs to OFF and persist it. A present key is an
+        // explicit choice (on or off) and is kept as-is.
+        if (!prefs.getBoolean(KEY_SMART_FADE_DEFAULT_OFF_MIGRATION, false)) {
+            val edit = prefs.edit().putBoolean(KEY_SMART_FADE_DEFAULT_OFF_MIGRATION, true)
+            if (!prefs.contains(KEY_SMART_FADE)) edit.putBoolean(KEY_SMART_FADE, false)
+            edit.apply()
+        }
+        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         // One-time reset: DJ/Smart DJ were auto-enabled by adding a
         // second song; they now stay OFF until his explicit toggle.
         if (!prefs.getBoolean(KEY_DJ_EXPLICIT_ONLY, false)) {
@@ -1620,7 +1630,8 @@ object AppSettings {
             )
         }
         smartFadeEnabled.value = value
-        prefs.edit().putBoolean(KEY_SMART_FADE, value).apply()
+        prefs.edit().putBoolean(KEY_SMART_FADE, value)
+            .putBoolean(KEY_SMART_FADE_DEFAULT_OFF_MIGRATION, true).apply()
     }
 
     fun setDjModeEnabled(value: Boolean) {
@@ -2845,6 +2856,7 @@ object AppSettings {
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"
     private const val KEY_CROSSFADE = "crossfade_seconds"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
+    private const val KEY_SMART_FADE_DEFAULT_OFF_MIGRATION = "smart_fade_default_off_migration"
     private const val KEY_DJ_MODE = "dj_mode_enabled"
     private const val KEY_KARAOKE_THEME = "karaoke_theme"
     private const val KEY_SMART_DJ = "smart_dj_enabled"

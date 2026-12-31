@@ -345,8 +345,12 @@ fun SongRow(
      */
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // A Spotify row still being matched (or with no match) cannot be
+    // played, queued or menued — see SongRowContent, which disables the
+    // tap and long-press; the swipe is disabled here for the same reason.
+    val unresolvedSpotify = song.isMatchPending || song.isMatchMissing
     SwipeToQueueBox(
-        onSwipeToQueue = onSwipeToQueue,
+        onSwipeToQueue = onSwipeToQueue.takeUnless { unresolvedSpotify },
         modifier = modifier,
     ) {
         SongRowContent(
@@ -526,10 +530,11 @@ private fun SongRowContent(
             .background(activeBackground)
             .longPressMenuClickable(
                 onClick = onClick,
-                onLongClick = onLongPress,
+                onLongClick = onLongPress.takeUnless { matching || unavailable },
+                enabled = !matching && !unavailable,
                 liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
             )
-            .contextClick(onMore ?: onLongPress)
+            .contextClick((onMore ?: onLongPress).takeUnless { matching || unavailable })
             .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

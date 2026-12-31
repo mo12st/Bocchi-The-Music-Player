@@ -155,11 +155,15 @@ object DjBrain {
         }
         val best = scored.maxOf { it.second }
         val candidates = scored.filter { it.second == best }.map { it.first }
-        val chosen = candidates[abs(seed) % candidates.size]
+        // floorMod, not abs(seed) % n: abs(Int.MIN_VALUE) stays
+        // negative and would index candidates out of bounds.
+        val chosen = candidates[Math.floorMod(seed, candidates.size)]
         val scratch = if (chosen == Transition.SCRATCH ||
-            (hasDrop && !vocalish && abs(seed % 100) < style.scratchRate * 100)
+            (hasDrop && !vocalish && Math.floorMod(seed, 100) < style.scratchRate * 100)
         ) {
-            style.scratchTechniques[abs(seed / 7) % style.scratchTechniques.size]
+            style.scratchTechniques[
+                Math.floorMod(seed / 7, style.scratchTechniques.size)
+            ]
         } else null
         return TransitionPlan(
             id = id,
@@ -170,11 +174,11 @@ object DjBrain {
             filter = if (chosen == Transition.BASS_SWAP || chosen == Transition.FILTER) 0.6f else 0f,
             reverb = 0.25f * style.fxIntensity,
             flanger = if (chosen == Transition.FILTER) 0.35f * style.fxIntensity else 0f,
-            faderTarget = when (chosen) {
-                Transition.DROP_SWAP, Transition.BACKSPIN -> 0.85f
-                Transition.SCRATCH -> 0.55f
-                else -> 0f
-            },
+            // A transition ends on deck B, fully: ending at centre
+            // (or 0.55/0.85) left deck A audible over the new track
+            // after its outro. AI Remix rides back to centre itself
+            // between moves; the session stays on B.
+            faderTarget = 1f,
             reason = "${personality.label}: ${chosen.label}" +
                 (if (compatible) " · keys/tempo fit" else " · tempo/key apart") +
                 (if (hasDrop) " · drop ${(b!!.dropMs) / 1000}s" else ""),

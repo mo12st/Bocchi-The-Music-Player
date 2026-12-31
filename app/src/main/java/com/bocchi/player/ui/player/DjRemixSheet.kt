@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -125,7 +126,7 @@ private val PagePad = 16.dp
 private val SectionGap = 24.dp
 private val RowGap = 16.dp
 private val IconBtn = 40.dp
-private val PlayBtn = 52.dp
+private val PlayBtn = 48.dp
 
 /** The player, transformed. Hosted inside the player sheet. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -143,6 +144,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val song = state.song
     var mainTempo by remember { mutableFloatStateOf(1f) }
     var mainPlaying by remember { mutableStateOf(false) }
+    var mainLoaded by remember { mutableStateOf(false) }
     var mainTitle by remember { mutableStateOf<String?>(null) }
     var mainArtist by remember { mutableStateOf<String?>(null) }
     var mainArt by remember { mutableStateOf<String?>(null) }
@@ -152,6 +154,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     LaunchedEffect(controller) {
         while (true) {
             mainPlaying = controller?.isPlaying == true
+            mainLoaded = controller?.currentMediaItem != null
             mainTitle = controller?.mediaMetadata?.title?.toString()
             mainArtist = controller?.mediaMetadata?.artist?.toString()
             mainArt = controller?.mediaMetadata?.artworkUri?.toString()
@@ -433,12 +436,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 // Transport: cue 48 / play 64 per deck, sync 48 centre.
                 Row(
                     Modifier.fillMaxWidth().height(PlayBtn),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TransportRow(
                         accent = scheme.primary,
                         playing = mainPlaying,
+                        enabled = mainLoaded,
                         onPlayPause = {
                             if (controller?.isPlaying == true) controller.pause() else controller?.play()
                         },
@@ -447,7 +451,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     // Middle sync: a slim glass capsule, accent ring,
                     // icon over a tiny label — centred between decks.
                     Column(
-                        Modifier.width(52.dp).height(44.dp)
+                        Modifier.width(48.dp).height(44.dp)
+                            .alpha(if (song != null) 1f else 0.38f)
                             .clip(RoundedCornerShape(16.dp)).background(Glass)
                             .border(1.dp, GlassLine, RoundedCornerShape(16.dp))
                             .clickable(enabled = song != null) { DjRemix.syncTempo(mainTempo) },
@@ -462,6 +467,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     TransportRow(
                         accent = scheme.primary,
                         playing = state.playing,
+                        enabled = song != null,
                         onPlayPause = { DjRemix.togglePlay() },
                         onCue = { DjRemix.restart() },
                     )
@@ -470,12 +476,14 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 Spacer(Modifier.height(SectionGap))
                 // Crossfader: 48dp row, A/B labels in 24dp columns.
                 Row(
-                    Modifier.fillMaxWidth().height(40.dp),
+                    Modifier.fillMaxWidth().height(40.dp)
+                        .alpha(if (song != null) 1f else 0.38f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("A", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
                     Slider(
+                        enabled = song != null,
                         value = state.crossfade,
                         onValueChange = { controller?.volume = DjRemix.setCrossfade(it) },
                         valueRange = -1f..1f,
@@ -597,9 +605,9 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 )
                 Spacer(Modifier.height(SectionGap))
                 // Personality pills: five equal 40dp pills, 8dp gaps.
-                Row(Modifier.fillMaxWidth().height(34.dp)
-                    .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DjBrain.Personality.entries.forEach { personality ->
                         val selected = session.personality == personality
                         Box(
@@ -624,17 +632,18 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     mainTempo = it
                     controller?.playbackParameters = PlaybackParameters(it)
                 }
-                MixSlider("Tempo B", state.tempo, 0.5f..1.5f) { DjRemix.setTempo(it) }
-                MixSlider("Volume B", state.volume, 0f..1f) { DjRemix.setVolume(it) }
-                MixSlider("Echo B", state.echo, 0f..1f) { DjRemix.setEcho(it) }
-                MixSlider("Filter B", state.filter, 0f..1f) { DjRemix.setFilter(it) }
+                MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
+                MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
+                MixSlider("Echo B", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
+                MixSlider("Filter B", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
 
                 Spacer(Modifier.height(RowGap))
                 // Toggles: two aligned 48dp rows.
                 ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
                     { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
                 ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
-                    { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) })
+                    { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) },
+                    enabled1 = song != null, enabled2 = song != null)
 
                 Spacer(Modifier.height(RowGap))
                 Text("HOT CUES · B", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
@@ -644,10 +653,12 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.cues.forEachIndexed { index, cue ->
                         Box(Modifier.weight(1f).height(40.dp)
+                            .alpha(if (song != null) 1f else 0.38f)
                             .clip(RoundedCornerShape(14.dp))
                             .background(if (cue == null) Glass else scheme.primary)
                             .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
                             .combinedClickable(
+                                enabled = song != null,
                                 onClick = { DjRemix.jumpCue(index) },
                                 onLongClick = { DjRemix.setCue(index) }),
                             contentAlignment = Alignment.Center) {
@@ -707,15 +718,21 @@ private fun DeckTag(letter: String, accent: Color) {
 @Composable
 private fun TransportRow(
     accent: Color, playing: Boolean, onPlayPause: () -> Unit, onCue: () -> Unit,
+    enabled: Boolean = true,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Compact enough that CUE+play, SYNC, CUE+play fit a 320dp screen
+    // inside the 16dp page padding (44+8+48 per deck, 48 sync, 8 gaps).
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
+    ) {
         Box(
             Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Glass)
                 .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
-                .clickable { onCue() }.padding(horizontal = 14.dp),
+                .clickable(enabled = enabled) { onCue() }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) { Text("CUE", color = Cloud, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(8.dp))
         // Calm glass play: one circle, one hairline. Accent only
         // as a faint tint while playing — no ring, no double core.
         Box(
@@ -724,7 +741,7 @@ private fun TransportRow(
                     if (playing) accent.copy(alpha = 0.20f) else Glass,
                 )
                 .border(1.dp, GlassLine, CircleShape)
-                .clickable { onPlayPause() },
+                .clickable(enabled = enabled) { onPlayPause() },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -740,10 +757,12 @@ private fun TransportRow(
 private fun ToggleRow(
     label1: String, checked1: Boolean, label2: String, checked2: Boolean,
     onChange1: (Boolean) -> Unit, onChange2: (Boolean) -> Unit,
+    enabled1: Boolean = true, enabled2: Boolean = true,
 ) {
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label1, color = Cloud, fontSize = 14.sp, modifier = Modifier.width(80.dp))
-        Switch(checked = checked1, onCheckedChange = onChange1,
+        Text(label1, color = Cloud, fontSize = 14.sp,
+            modifier = Modifier.width(80.dp).alpha(if (enabled1) 1f else 0.38f))
+        Switch(checked = checked1, onCheckedChange = onChange1, enabled = enabled1,
             modifier = Modifier.scale(0.85f),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -751,8 +770,9 @@ private fun ToggleRow(
                 uncheckedThumbColor = Muted, uncheckedTrackColor = Glass,
                 uncheckedBorderColor = GlassLine))
         Spacer(Modifier.weight(1f))
-        Text(label2, color = Cloud, fontSize = 14.sp, modifier = Modifier.width(80.dp))
-        Switch(checked = checked2, onCheckedChange = onChange2,
+        Text(label2, color = Cloud, fontSize = 14.sp,
+            modifier = Modifier.width(80.dp).alpha(if (enabled2) 1f else 0.38f))
+        Switch(checked = checked2, onCheckedChange = onChange2, enabled = enabled2,
             modifier = Modifier.scale(0.85f),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -766,14 +786,16 @@ private fun ToggleRow(
 @Composable
 private fun MixSlider(
     label: String, value: Float, range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true,
     onChange: (Float) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(36.dp),
+        Modifier.fillMaxWidth().height(36.dp).alpha(if (enabled) 1f else 0.38f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(80.dp))
         Slider(
+            enabled = enabled,
             value = value, onValueChange = onChange, valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = Cloud,
@@ -990,12 +1012,12 @@ private fun DeckColumn(
         Text(
             title, color = Cloud, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().height(26.dp), lineHeight = 22.sp,
+            modifier = Modifier.fillMaxWidth().height(32.dp), lineHeight = 24.sp,
         )
         Text(
             artist, color = Muted, fontSize = 13.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().height(22.dp), lineHeight = 18.sp,
+            modifier = Modifier.fillMaxWidth().height(26.dp), lineHeight = 20.sp,
         )
     }
 }

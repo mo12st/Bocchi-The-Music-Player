@@ -30,6 +30,8 @@ import com.bocchi.player.data.model.NOTIFICATION_ART_PX
 import com.bocchi.player.data.model.PlaybackSourceType
 import com.bocchi.player.data.model.QueueEntryIdentity
 import com.bocchi.player.data.model.QueueTier
+import com.bocchi.player.data.model.SPOTIFY_MISSING_PREFIX
+import com.bocchi.player.data.model.SPOTIFY_PENDING_PREFIX
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.model.artworkAt
 import com.bocchi.player.data.model.youTubeThumbnailFallback
@@ -776,7 +778,37 @@ private fun Song.pickedMixQuery(configId: String): String {
     return "&${SourceResolver.MIX_PARAM}=${SourceResolver.mixOf(sourceQuality)}"
 }
 
+/**
+ * A Spotify placeholder id, not a playable track: `sp:` while its YouTube
+ * Music match is still being looked up, `sp-miss:` when there is none, and
+ * any raw `spotify:` URI that reached a [Song] unconverted. None of these
+ * may be dressed up as a `bocchi://watch?v=…` item — the resolver would go
+ * looking for a YouTube video literally called `sp:…`.
+ */
+private fun Song.isUnplayableSpotifyId(): Boolean =
+    videoId.startsWith(SPOTIFY_PENDING_PREFIX) ||
+        videoId.startsWith(SPOTIFY_MISSING_PREFIX) ||
+        videoId.startsWith("spotify:")
+
 fun Song.toMediaItem(): MediaItem {
+    if (isUnplayableSpotifyId()) {
+        // Inert by construction: identity and display metadata only, no URI
+        // for a resolver to chase, and not playable. playSongs drops these
+        // before queueing; this keeps every other toMediaItem caller safe too.
+        return MediaItem.Builder()
+            .setMediaId(videoId)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(albumName)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setIsPlayable(false)
+                    .setIsBrowsable(false)
+                    .build(),
+            )
+            .build()
+    }
     val sourceTrack = SourceRegistry.parseTrackKey(videoId)
     // A row from search or a playlist carries no file of its own, but the track
     // may still be on disk from a download — see [Downloads.saved].
@@ -923,9 +955,13 @@ fun Song.toMediaItem(): MediaItem {
  * that entry as though it were a YouTube WebM corrupts the stream.
  */
 fun Song.toDirectYouTubeMediaItem(): MediaItem =
-    toMediaItem().buildUpon()
-        .setUri(directYouTubeUri())
-        .build()
+    if (isUnplayableSpotifyId()) {
+        toMediaItem()
+    } else {
+        toMediaItem().buildUpon()
+            .setUri(directYouTubeUri())
+            .build()
+    }
 
 private fun Song.directYouTubeUri(): String =
     "bocchi://watch?v=$videoId${matchQuery()}&$DIRECT_YOUTUBE_PARAMETER=1&q=original"
@@ -958,7 +994,8 @@ private fun Song.directYouTubeUri(): String =
  *    `VideoAudioVersionButton`.
  */
 fun Song.hasYouTubeOriginal(): Boolean =
-    videoId.isNotBlank() &&
+    !isUnplayableSpotifyId() &&
+        videoId.isNotBlank() &&
         !videoId.startsWith("content://") &&
         !videoId.startsWith("file://") &&
         !isVideo &&
@@ -1003,7 +1040,18 @@ fun mediaIdIn(uri: Uri): String? = if (uri.authority == "source") {
  * is where Media3 requires the call to be made.
  */
 suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
-    if (songs.isEmpty()) return
+    // Spotify placeholders (sp:/sp-miss:/spotify:) are not playable and must
+    // never reach the queue. Dropped before anything is cleared, so a list
+    // of nothing but placeholders leaves the current queue playing instead
+    // of replacing it with items that can only fail.
+    val playable = songs.withIndex().filterNot { it.value.isUnplayableSpotifyId() }
+    if (playable.isEmpty()) return
+    val queueSongs = playable.map { it.value }
+    // The picked track if it survived, else the next playable one after it,
+    // else the last playable one before it.
+    val requestedIndex = startIndex.coerceIn(songs.indices)
+    val queueStart = playable.indexOfFirst { it.index >= requestedIndex }
+        .takeIf { it >= 0 } ?: playable.lastIndex
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
         Bundle.EMPTY,
@@ -1013,14 +1061,14 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     // leads, so it ends up at the top instead of at [startIndex].
     val shuffled = QueueShuffle.enabled.value
     val items = withContext(Dispatchers.Default) {
-        val songsWithIds = songs.map { song ->
+        val songsWithIds = queueSongs.map { song ->
             if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
         }
         val contextEntries = songsWithIds.filter { it.queueTier == QueueTier.CONTEXT }
         val canonicalIndexMap = contextEntries.mapIndexed { idx, s -> s.queueEntryId!! to idx }.toMap()
 
         val queue = if (shuffled) {
-            QueueShuffle.startingOrder(songsWithIds, startIndex.coerceIn(songsWithIds.indices))
+            QueueShuffle.startingOrder(songsWithIds, queueStart.coerceIn(songsWithIds.indices))
         } else {
             songsWithIds
         }
@@ -1048,7 +1096,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
         mediaItems
     }
     withContext(Dispatchers.Main) {
-        setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
+        setMediaItems(items, queueStartIndex(queueStart, items.size, shuffled), 0L)
         prepare()
         play()
     }

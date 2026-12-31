@@ -234,6 +234,9 @@ fun ReplayScreen(
                             title = topGenres,
                             rows = summary.genreRows(CHART_LENGTH),
                             dark = dark,
+                            // Genres go nowhere when tapped, so they must
+                            // not ripple like the charts that do.
+                            clickable = false,
                             onClick = {},
                         )
                     } else if (ArtistFacts.genresAvailable) {
@@ -447,6 +450,7 @@ private fun LazyListScope.chart(
     dark: Boolean,
     onClick: (Int) -> Unit,
     circular: Boolean = false,
+    clickable: Boolean = true,
 ) {
     if (rows.isEmpty()) return
     item("$key-title") { SectionTitle(title, dark) }
@@ -454,7 +458,7 @@ private fun LazyListScope.chart(
     // crashes the whole list, and the data behind these rows is years of files
     // written by older builds.
     items(rows, key = { "$key-${it.rank}-${it.key}" }) { row ->
-        ReplayChartRow(row, circular, dark) { onClick(row.rank - 1) }
+        ReplayChartRow(row, circular, dark, clickable) { onClick(row.rank - 1) }
     }
     item("$key-gap") { Spacer(Modifier.height(20.dp)) }
 }
@@ -477,14 +481,20 @@ private fun SectionTitle(text: String, dark: Boolean) {
 }
 
 @Composable
-private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
+private fun ReplayChartRow(
+    row: ReplayRow,
+    circular: Boolean,
+    dark: Boolean,
+    clickable: Boolean = true,
+    onClick: () -> Unit,
+) {
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
     val shape = if (circular) CircleShape else RoundedCornerShape(6.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

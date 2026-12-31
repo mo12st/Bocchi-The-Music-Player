@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -196,6 +197,7 @@ import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.data.settings.KaraokeTheme
 import com.bocchi.player.playback.DjRemix
+import com.bocchi.player.playback.rememberMediaController
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
@@ -399,6 +401,18 @@ fun SettingsScreen(
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showSongRecognition by remember { mutableStateOf(false) }
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
+    val djController = rememberMediaController()
+    // DJ lives inside the player sheet, so opening it with no song loaded
+    // set the open flag invisibly and DJ then ambushed the next song.
+    // Only open over a loaded song; otherwise say so and open nothing.
+    fun openDjGuarded(): Boolean {
+        if (djController?.currentMediaItem != null) {
+            DjRemix.openMixPage()
+            return true
+        }
+        Toast.makeText(context, "Play a song first, then open DJ", Toast.LENGTH_SHORT).show()
+        return false
+    }
     val karaokeTheme by AppSettings.karaokeTheme.collectAsStateWithLifecycle()
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
@@ -1111,7 +1125,7 @@ fun SettingsScreen(
                             onCheckedChange = { on ->
                                 if (on) {
                                     AppSettings.setDjModeEnabled(true)
-                                    com.bocchi.player.playback.DjRemix.openMixPage()
+                                    openDjGuarded()
                                 } else {
                                     DjRemix.turnOff(context)
                                     AppSettings.setDjModeEnabled(false)
@@ -1119,7 +1133,20 @@ fun SettingsScreen(
                             },
                         )
                     },
-                    onClick = { com.bocchi.player.playback.DjRemix.openMixPage() },
+                    // Row tap never enables DJ — only the switch does.
+                    // Tapping the row of an already-on DJ opens the deck
+                    // (guarded); tapping it while off points at the switch.
+                    onClick = {
+                        if (djMode) {
+                            openDjGuarded()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Turn on DJ Mode with the switch",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
                 )
             }
             row("What's playing?", "recognize", "shazam", "identify", "mic", "listen") {
@@ -3235,6 +3262,9 @@ internal fun SettingsRow(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // Title yields first so the badge is never pushed
+                    // off the row or squeezed by a long title.
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
@@ -3262,6 +3292,9 @@ internal fun SettingsRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(max = 140.dp),
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -3318,6 +3351,7 @@ internal fun SettingsSubRow(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
@@ -3347,6 +3381,8 @@ internal fun SettingsSubRow(
 internal fun Badge(text: String) {
     Text(
         text = text.uppercase(Locale.ROOT),
+        maxLines = 1,
+        softWrap = false,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier

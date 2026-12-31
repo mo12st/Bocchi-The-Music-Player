@@ -116,6 +116,11 @@ object DjRemix {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var player: ExoPlayer? = null
     private var loadJob: Job? = null
+    private var blendJob: Job? = null
+    private var appContext: Context? = null
+    /** Deck B ended before the main controller connected: restore
+     *  deck A's volume/tempo as soon as it does. */
+    private var pendingRestoreMain = false
     /** Resolved deck-B stream, for decoding the scratch PCM window. */
     @Volatile var streamUri: String? = null
         private set
@@ -129,7 +134,8 @@ object DjRemix {
      * second player that nothing owned — deck B kept playing after stop
      * because only the newest player was released.
      */
-    private var generation = 0
+    var generation = 0
+        private set
 
     /** Starts [song] from its beginning, on top of whatever is playing. */
     fun start(context: Context, song: Song) {
@@ -139,6 +145,8 @@ object DjRemix {
         _mixPageOpen.value = pageWasOpen
         val gen = ++generation
         val appContext = context.applicationContext
+        this.appContext = appContext
+        pendingRestoreMain = false
         connectMain(appContext)
         _state.value = State(
             song = song, loading = true, volume = keep.volume,
@@ -150,68 +158,92 @@ object DjRemix {
             cutCurve = keep.cutCurve,
         )
         loadJob = scope.launch {
-            runCatching { resolve(song) }
-                .onSuccess { (url, headers) ->
-                    if (gen != generation) return@onSuccess
-                    streamUri = url
-                    streamHeaders = headers
-                    fx.filterAmount = _state.value.filter
-                    fx.echoAmount = _state.value.echo
-                    fx.reverbAmount = _state.value.reverb
-                    fx.highPassAmount = _state.value.highPass
-                    fx.flangerAmount = _state.value.flanger
-                    fx.beatRepeatAmount = _state.value.beatRepeat
-                    val exo = ExoPlayer.Builder(appContext)
-                        .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
-                            override fun buildAudioSink(
-                                context: Context,
-                                enableFloatOutput: Boolean,
-                                enableAudioTrackPlaybackParams: Boolean,
-                            ): AudioSink = DefaultAudioSink.Builder(context)
-                                .setEnableFloatOutput(enableFloatOutput)
-                                .setEnableAudioTrackPlaybackParams(
-                                    enableAudioTrackPlaybackParams || enableFloatOutput,
-                                )
-                                .setAudioProcessorChain(
-                                    DefaultAudioSink.DefaultAudioProcessorChain(
-                                        fx,
-                                        SonicAudioProcessor(),
-                                    ),
-                                )
-                                .build()
-                        })
-                        .setMediaSourceFactory(
-                            DefaultMediaSourceFactory(
-                                DefaultDataSource.Factory(
-                                    appContext,
-                                    OkHttpDataSource.Factory(Http.client)
-                                        .setDefaultRequestProperties(headers),
+            // Resolve AND player build/setup inside runCatching: a
+            // build failure used to escape the coroutine and crash,
+            // instead of landing in the deck's error state.
+            runCatching {
+                val (url, headers) = resolve(song)
+                if (gen != generation) return@runCatching
+                streamUri = url
+                streamHeaders = headers
+                fx.filterAmount = _state.value.filter
+                fx.echoAmount = _state.value.echo
+                fx.reverbAmount = _state.value.reverb
+                fx.highPassAmount = _state.value.highPass
+                fx.flangerAmount = _state.value.flanger
+                fx.beatRepeatAmount = _state.value.beatRepeat
+                val exo = ExoPlayer.Builder(appContext)
+                    .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
+                        override fun buildAudioSink(
+                            context: Context,
+                            enableFloatOutput: Boolean,
+                            enableAudioTrackPlaybackParams: Boolean,
+                        ): AudioSink = DefaultAudioSink.Builder(context)
+                            .setEnableFloatOutput(enableFloatOutput)
+                            .setEnableAudioTrackPlaybackParams(
+                                enableAudioTrackPlaybackParams || enableFloatOutput,
+                            )
+                            .setAudioProcessorChain(
+                                DefaultAudioSink.DefaultAudioProcessorChain(
+                                    fx,
+                                    SonicAudioProcessor(),
                                 ),
+                            )
+                            .build()
+                    })
+                    .setMediaSourceFactory(
+                        DefaultMediaSourceFactory(
+                            DefaultDataSource.Factory(
+                                appContext,
+                                OkHttpDataSource.Factory(Http.client)
+                                    .setDefaultRequestProperties(headers),
                             ),
-                        )
-                        // No audio focus: the main player owns it, and asking
-                        // here would pause the song being remixed over.
-                        .setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(C.USAGE_MEDIA)
-                                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                                .build(),
-                            /* handleAudioFocus = */ false,
-                        )
-                        .setWakeMode(C.WAKE_MODE_LOCAL)
-                        .build()
+                        ),
+                    )
+                    // No audio focus: the main player owns it, and asking
+                    // here would pause the song being remixed over.
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(C.USAGE_MEDIA)
+                            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                            .build(),
+                        /* handleAudioFocus = */ false,
+                    )
+                    .setWakeMode(C.WAKE_MODE_LOCAL)
+                    .build()
+                try {
+                    if (gen != generation) {
+                        exo.release()
+                        return@runCatching
+                    }
                     player = exo
                     exo.addListener(object : Player.Listener {
                         override fun onPlaybackStateChanged(state: Int) {
-                            if (state == Player.STATE_ENDED) stop()
+                            if (state == Player.STATE_ENDED && player === exo) {
+                                // Deck B ended: deck A gets its full
+                                // volume and normal tempo back — the
+                                // crossfader share must not leave the
+                                // main song ducked/silent or bent.
+                                stop()
+                                restoreMain()
+                            }
+                        }
+
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            if (player === exo) {
+                                _state.value = _state.value.copy(playing = isPlaying)
+                            }
                         }
 
                         override fun onPlayerError(error: PlaybackException) {
+                            if (player !== exo) return
                             _state.value = _state.value.copy(
                                 loading = false,
                                 playing = false,
                                 error = error.message ?: "Remix failed to play",
                             )
+                            // A silent deck B must not leave A ducked.
+                            restoreMain()
                         }
                     })
                     exo.setMediaItem(
@@ -228,19 +260,37 @@ object DjRemix {
                     }
                     exo.prepare()
                     exo.play()
-                    _state.value = _state.value.copy(loading = false, playing = true)
-                    blendIn(exo)
+                } catch (e: Throwable) {
+                    if (player === exo) player = null
+                    runCatching { exo.release() }
+                    throw e
                 }
-                .onFailure { e ->
-                    if (gen == generation) {
-                        _state.value = _state.value.copy(
-                            loading = false,
-                            playing = false,
-                            error = e.message ?: "Could not load that song",
-                        )
-                    }
+                if (gen != generation) return@runCatching
+                _state.value = _state.value.copy(loading = false, playing = true)
+                blendIn(exo)
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (gen == generation) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        playing = false,
+                        error = e.message ?: "Could not load that song",
+                    )
+                    restoreMain()
                 }
+            }
         }
+    }
+
+    /** Deck A back to full volume and normal speed. */
+    private fun restoreMain() {
+        pendingRestoreMain = true
+        onMain {
+            it.volume = 1f
+            it.playbackParameters = PlaybackParameters.DEFAULT
+            pendingRestoreMain = false
+        }
+        if (mainController == null) appContext?.let { connectMain(it) }
     }
 
     private suspend fun resolve(song: Song): Pair<String, Map<String, String>> =
@@ -288,11 +338,21 @@ object DjRemix {
     }
 
     private fun connectMain(appContext: Context) {
+        this.appContext = appContext
         if (mainController != null) return
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
         val future = MediaController.Builder(appContext, token).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
         future.addListener(
-            { runCatching { mainController = future.get(); if (_state.value.song != null) onMain { it.volume = mainShare() } } },
+            {
+                runCatching {
+                    mainController = future.get()
+                    when {
+                        pendingRestoreMain -> restoreMain()
+                        _state.value.song != null ->
+                            onMain { it.volume = mainShare() }
+                    }
+                }
+            },
             ContextCompat.getMainExecutor(appContext),
         )
     }
@@ -366,8 +426,11 @@ object DjRemix {
 
     fun togglePlay() {
         val exo = player ?: return
-        if (exo.isPlaying) exo.pause() else exo.play()
-        _state.value = _state.value.copy(playing = exo.isPlaying)
+        // playWhenReady, not isPlaying: pausing while buffering
+        // leaves isPlaying false either way, and the state (which
+        // Smart DJ's pause respect reads) must show the pause.
+        if (exo.playWhenReady) exo.pause() else exo.play()
+        _state.value = _state.value.copy(playing = exo.playWhenReady)
     }
 
     /** Back to the top of the remix song, for lining the two up again. */
@@ -457,8 +520,9 @@ object DjRemix {
 
     /** Vinyl drag on deck B: hold the record, drag it, let go. */
     fun beginScratch() {
-        scratchWasPlaying = player?.isPlaying == true
+        scratchWasPlaying = player?.playWhenReady == true
         player?.pause()
+        _state.value = _state.value.copy(playing = false)
     }
 
     fun scratchBy(millis: Long) {
@@ -498,7 +562,8 @@ object DjRemix {
      * only moved A if the user dragged it after connecting.
      */
     private fun blendIn(exo: ExoPlayer) {
-        scope.launch {
+        blendJob?.cancel()
+        blendJob = scope.launch {
             val fromA = main()?.volume ?: 1f
             val steps = 35
             for (i in 1..steps) {
@@ -518,6 +583,8 @@ object DjRemix {
         generation++
         loadJob?.cancel()
         loadJob = null
+        blendJob?.cancel()
+        blendJob = null
         player?.stop()
         player?.release()
         player = null
@@ -540,6 +607,11 @@ object DjRemix {
      * deck B kept playing over a crossfaded, tempo-shifted main song.
      */
     fun turnOff(context: Context) {
+        // Every DJ-off toggle (Settings, sound sheet, mix page)
+        // lands here: Smart DJ's session/remix/watcher/rides stop
+        // too, not only deck B. Toggles that only flipped the
+        // setting used to leave Smart DJ performing.
+        SmartDj.setEnabled(false)
         stop()
         val appContext = context.applicationContext
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))

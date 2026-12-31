@@ -51,6 +51,9 @@ object Speaker {
         app = c
         if (binding != null) return
         binding = MediaController.Builder(c, SessionToken(c, ComponentName(c, WatchPlaybackService::class.java)))
+            // prepare() is not guaranteed the main thread; the controller's
+            // callbacks and commands must land on the main looper regardless.
+            .setApplicationLooper(Looper.getMainLooper())
             .buildAsync()
     }
 
