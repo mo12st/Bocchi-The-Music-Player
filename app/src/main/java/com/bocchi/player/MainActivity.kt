@@ -1585,9 +1585,10 @@ private fun BocchiApp(
         try {
             TrackLog.d("Player", "audio switch requested for '${song.title}'", song.videoId)
             val audio = runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
-            withContext(Dispatchers.Main.immediate) {}
-            val stillCurrent = c.currentMediaItemIndex == index &&
-                c.currentMediaItem?.mediaId == song.videoId
+            val stillCurrent = withContext(Dispatchers.Main) {
+                c.currentMediaItemIndex == index &&
+                    c.currentMediaItem?.mediaId == song.videoId
+            }
 
             // The original MediaItem was never removed, so failure only needs
             // to release the loading state and resume it immediately.
@@ -1660,9 +1661,10 @@ private fun BocchiApp(
         try {
             TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
             val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
-            withContext(Dispatchers.Main.immediate) {}
-            val stillCurrent = c.currentMediaItemIndex == index &&
-                c.currentMediaItem?.mediaId == song.videoId
+            val stillCurrent = withContext(Dispatchers.Main) {
+                c.currentMediaItemIndex == index &&
+                    c.currentMediaItem?.mediaId == song.videoId
+            }
 
             if (video == null || video.videoId == song.videoId) {
                 TrackLog.w("Player", "video switch found no distinct video", song.videoId)

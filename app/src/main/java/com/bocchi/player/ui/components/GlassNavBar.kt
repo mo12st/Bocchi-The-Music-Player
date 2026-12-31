@@ -438,7 +438,7 @@ private fun GlassNowPlaying(
                 if (showsPicture) {
                     MiniPlayerArtwork(song, autoMixArtwork)
                 } else {
-                    MiniVinylArtwork(song, isPlaying, animationsActive, autoMixArtwork)
+                    MiniPlayerArtwork(song, autoMixArtwork)
                 }
                 if (showsPicture) {
                     AndroidMusicVideo(

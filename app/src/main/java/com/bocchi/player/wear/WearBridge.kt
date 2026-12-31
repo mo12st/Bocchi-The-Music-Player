@@ -766,7 +766,7 @@ class WearCommandService : WearableListenerService() {
                     ?: MediaController.Builder(
                         app,
                         SessionToken(app, ComponentName(app, PlaybackService::class.java)),
-                    ).buildAsync().also { future = it }
+                    ).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync().also { future = it }
                 var ran = false
                 pending.addListener(
                     {

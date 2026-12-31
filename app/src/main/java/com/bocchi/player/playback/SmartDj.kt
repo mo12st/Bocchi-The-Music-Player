@@ -159,10 +159,9 @@ object SmartDj {
         while (DjRemix.state.value.song != null) {
             val songB = DjRemix.state.value.song ?: break
             setStatus(Status.ANALYZING)
+            val mainId = DjRemix.mainSongId(); val mainUri = DjRemix.mainUri()
             val a = withContext(Dispatchers.IO) {
-                DjAnalysisCache.analyzeCached(
-                    DjRemix.mainSongId(), DjRemix.mainUri(), emptyMap(),
-                )
+                DjAnalysisCache.analyzeCached(mainId, mainUri, emptyMap())
             }
             analysisA = a; analysisAFlow.value = a
             val b = withContext(Dispatchers.IO) {
@@ -231,8 +230,9 @@ object SmartDj {
             setStatus(Status.ANALYZING)
             val currentId = DjRemix.mainSongId()
             if (currentId != null) playedIds.add(currentId)
+            val mainUri = DjRemix.mainUri()
             val a = withContext(Dispatchers.IO) {
-                DjAnalysisCache.analyzeCached(currentId, DjRemix.mainUri(), emptyMap())
+                DjAnalysisCache.analyzeCached(currentId, mainUri, emptyMap())
             }
             analysisA = a; analysisAFlow.value = a
             // Analyse candidates (cached after first read), pick next.
@@ -471,9 +471,9 @@ object SmartDj {
                 analysedUriB = uriB
                 dropDoneFor = null; outroDoneFor = null
                 val headers = DjRemix.streamHeaders
-                val uriA = DjRemix.mainUri()
+                val uriA = DjRemix.mainUri(); val mainId = DjRemix.mainSongId()
                 val (a, b) = withContext(Dispatchers.IO) {
-                    DjAnalysisCache.analyzeCached(DjRemix.mainSongId(), uriA, emptyMap()) to
+                    DjAnalysisCache.analyzeCached(mainId, uriA, emptyMap()) to
                         DjAnalysisCache.analyzeCached(songB.videoId, uriB, headers)
                 }
                 analysisA = a; analysisB = b

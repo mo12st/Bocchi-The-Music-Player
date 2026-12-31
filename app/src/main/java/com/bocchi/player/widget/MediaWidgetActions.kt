@@ -43,7 +43,7 @@ class MediaWidgetActions : BroadcastReceiver() {
         val pending = goAsync()
         val handler = Handler(Looper.getMainLooper())
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
-        val future = MediaController.Builder(app, token).buildAsync()
+        val future = MediaController.Builder(app, token).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
 
         val done = AtomicBoolean(false)
         fun release() {

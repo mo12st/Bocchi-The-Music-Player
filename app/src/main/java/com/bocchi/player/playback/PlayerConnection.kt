@@ -112,7 +112,7 @@ fun rememberMediaController(): MediaController? {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token)
             .setListener(listener)
-            .buildAsync()
+            .setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
         future.addListener(
             {
                 val connected = runCatching { future.get() }.getOrNull()
@@ -1047,7 +1047,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
 
         mediaItems
     }
-    withContext(Dispatchers.Main.immediate) {
+    withContext(Dispatchers.Main) {
         setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
         prepare()
         play()

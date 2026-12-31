@@ -23,6 +23,10 @@ import androidx.media3.session.SessionToken
 import com.bocchi.player.data.Http
 import com.bocchi.player.data.innertube.StreamResolver
 import com.bocchi.player.data.model.Song
+import com.bocchi.player.data.model.durationMillis
+import com.bocchi.player.data.model.isUnresolvedSpotify
+import com.bocchi.player.data.spotify.SpotifyImporter
+import com.bocchi.player.data.spotify.SpotifyTrack
 import com.bocchi.player.data.sources.SourceRegistry
 import com.bocchi.player.data.sources.SourceResolver
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +102,16 @@ object DjRemix {
     /** Main player's controller, kept so the crossfader (and Smart
      *  DJ's hand on it) can move deck A's volume from here. */
     private var mainController: MediaController? = null
+
+    /** MediaController is main-looper only; off-main callers get nothing. */
+    private fun main(): MediaController? =
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) mainController else null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private fun onMain(block: (MediaController) -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            mainController?.let(block)
+        } else mainHandler.post { mainController?.let(block) }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var player: ExoPlayer? = null
@@ -241,7 +255,22 @@ object DjRemix {
                 ) ?: error("That song could not be loaded")
                 return@withContext stream.url to stream.headers
             }
-            val url = StreamResolver.resolve(song.videoId)
+            // A Spotify row still waiting on its YouTube match carries
+            // an sp:/sp-miss: id — match it first, never build a
+            // youtube.com/watch?v=sp:... URL out of it.
+            val videoId = if (song.isUnresolvedSpotify) {
+                val matched = SpotifyImporter.matchTrack(
+                    SpotifyTrack(
+                        id = song.videoId.substringAfter(':'),
+                        title = song.title, artist = song.artist,
+                        album = song.albumName,
+                        durationMs = song.durationMillis().toInt(),
+                        imageUrl = song.thumbnailUrl,
+                    ),
+                ) ?: error("That song could not be found")
+                matched.videoId
+            } else song.videoId
+            val url = StreamResolver.resolve(videoId)
             url to StreamResolver.mediaHeadersFor(url)
         }
 
@@ -254,16 +283,16 @@ object DjRemix {
     fun setCrossfade(crossfade: Float): Float {
         _state.value = _state.value.copy(crossfade = crossfade.coerceIn(-1f, 1f))
         player?.volume = effectiveVolume()
-        mainController?.volume = mainShare()
+        onMain { it.volume = mainShare() }
         return mainShare()
     }
 
     private fun connectMain(appContext: Context) {
         if (mainController != null) return
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        val future = MediaController.Builder(appContext, token).buildAsync()
+        val future = MediaController.Builder(appContext, token).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
         future.addListener(
-            { runCatching { mainController = future.get(); if (_state.value.song != null) mainController?.volume = mainShare() } },
+            { runCatching { mainController = future.get(); if (_state.value.song != null) onMain { it.volume = mainShare() } } },
             ContextCompat.getMainExecutor(appContext),
         )
     }
@@ -271,7 +300,7 @@ object DjRemix {
     fun setCutCurve(cut: Boolean) {
         _state.value = _state.value.copy(cutCurve = cut)
         player?.volume = effectiveVolume()
-        mainController?.volume = mainShare()
+        onMain { it.volume = mainShare() }
     }
 
     /**
@@ -383,20 +412,20 @@ object DjRemix {
     fun pauseB() { player?.pause(); _state.value = _state.value.copy(playing = false) }
 
     /** Deck A transport for the autonomous session / phase nudge. */
-    fun mainSeek(millis: Long) { mainController?.seekTo(millis.coerceAtLeast(0L)) }
+    fun mainSeek(millis: Long) { onMain { it.seekTo(millis.coerceAtLeast(0L)) } }
     fun mainNudge(millis: Long) {
-        mainController?.let { it.seekTo((it.currentPosition + millis).coerceAtLeast(0L)) }
+        onMain { it.seekTo((it.currentPosition + millis).coerceAtLeast(0L)) }
     }
     fun mainSetTempo(tempo: Float) {
-        mainController?.playbackParameters = PlaybackParameters(tempo.coerceIn(0.5f, 1.5f))
+        onMain { it.playbackParameters = PlaybackParameters(tempo.coerceIn(0.5f, 1.5f)) }
     }
-    fun mainPlay() { mainController?.play() }
-    fun mainPause() { mainController?.pause() }
-    fun mainSongId(): String? = mainController?.currentMediaItem?.mediaId
+    fun mainPlay() { onMain { it.play() } }
+    fun mainPause() { onMain { it.pause() } }
+    fun mainSongId(): String? = main()?.currentMediaItem?.mediaId
 
     /** Queue songs after the current one, for autonomous selection. */
     fun upcomingQueue(): List<Pair<Int, Song>> {
-        val controller = mainController ?: return emptyList()
+        val controller = main() ?: return emptyList()
         val current = controller.currentMediaItemIndex
         return (0 until controller.mediaItemCount)
             .filter { it != current }
@@ -455,11 +484,11 @@ object DjRemix {
 
     /** Deck A facts for Smart DJ's analysis/planning. */
     fun mainUri(): String? =
-        mainController?.currentMediaItem?.localConfiguration?.uri?.toString()
-    fun mainPositionMs(): Long = mainController?.currentPosition ?: 0L
+        main()?.currentMediaItem?.localConfiguration?.uri?.toString()
+    fun mainPositionMs(): Long = main()?.currentPosition ?: 0L
     fun mainDurationMs(): Long =
-        mainController?.duration?.takeIf { it > 0 } ?: 0L
-    fun mainPlaying(): Boolean = mainController?.isPlaying == true
+        main()?.duration?.takeIf { it > 0 } ?: 0L
+    fun mainPlaying(): Boolean = main()?.isPlaying == true
 
     /**
      * The blend itself: deck B fades in over ~3.5s while deck A
@@ -470,18 +499,18 @@ object DjRemix {
      */
     private fun blendIn(exo: ExoPlayer) {
         scope.launch {
-            val fromA = mainController?.volume ?: 1f
+            val fromA = main()?.volume ?: 1f
             val steps = 35
             for (i in 1..steps) {
                 if (player !== exo) return@launch
                 val t = i.toFloat() / steps
                 val ease = t * t * (3 - 2 * t)
                 exo.volume = effectiveVolume() * ease
-                mainController?.volume = fromA + (mainShare() - fromA) * ease
+                onMain { it.volume = fromA + (mainShare() - fromA) * ease }
                 delay(100)
             }
             exo.volume = effectiveVolume()
-            mainController?.volume = mainShare()
+            onMain { it.volume = mainShare() }
         }
     }
 
@@ -514,7 +543,7 @@ object DjRemix {
         stop()
         val appContext = context.applicationContext
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        val future = MediaController.Builder(appContext, token).buildAsync()
+        val future = MediaController.Builder(appContext, token).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
         future.addListener(
             {
                 runCatching {

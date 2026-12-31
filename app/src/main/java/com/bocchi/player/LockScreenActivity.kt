@@ -29,7 +29,6 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.bocchi.player.playback.PlaybackService
-import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,11 +51,11 @@ class LockScreenActivity : ComponentActivity() {
             )
         }
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
+        val future = MediaController.Builder(this, token).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
         future.addListener({
             controller = runCatching { future.get() }.getOrNull()
             setContent { LockScreen(controller) }
-        }, MoreExecutors.directExecutor())
+        }, androidx.core.content.ContextCompat.getMainExecutor(this))
         setContent { LockScreen(null) }
     }
 

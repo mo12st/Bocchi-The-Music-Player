@@ -276,36 +276,14 @@ private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
 }
 
 /**
- * Calm aurora stage behind the lyrics, Apple Music style: a deep gradient
- * wash and two large soft orbs of light drifting very slowly. Cheap Canvas,
- * static unless playing, no patterns competing with the words.
+ * Calm stage behind the lyrics, Apple Music style: a deep gradient
+ * wash only — no orbs, no patterns competing with the words.
  */
 @Composable
 private fun KaraokeStage(look: KaraokeLook, playing: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "karaokeStage")
-    val phase by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
-        label = "karaokePhase",
-    )
-    val t = if (playing) phase else 0.25f
     Canvas(modifier) {
-        val w = size.width; val h = size.height
         drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(look.top.copy(alpha = 0.55f), look.bottom.copy(alpha = 0.55f), Color.Transparent)))
-        val drift = kotlin.math.sin(t * 6.283f) * w * 0.06f
-        drawCircle(
-            brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                listOf(look.orb.copy(alpha = 0.20f), Color.Transparent)),
-            radius = w * 0.75f,
-            center = Offset(w * 0.82f + drift, h * 0.22f),
-        )
-        drawCircle(
-            brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                listOf(look.orb.copy(alpha = 0.13f), Color.Transparent)),
-            radius = w * 0.65f,
-            center = Offset(w * 0.12f - drift, h * 0.82f),
-        )
     }
 }
 

@@ -80,7 +80,7 @@ class TvActivity : ComponentActivity() {
                             com.bocchi.player.playback.PlaybackService::class.java,
                         ),
                     ),
-                ).buildAsync()
+                ).setApplicationLooper(android.os.Looper.getMainLooper()).buildAsync()
                 future.addListener({
                     runCatching { future.get().run { pause(); release() } }
                 }, androidx.core.content.ContextCompat.getMainExecutor(applicationContext))

@@ -235,16 +235,17 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
             // Android 10, which left sharp artwork behind the text.
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(backdrop).size(48).crossfade(false).build(),
+                    .data(backdrop).size(12).crossfade(false).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().scale(1.15f),
+                modifier = Modifier.fillMaxSize().scale(1.35f),
+                alpha = 0.5f,
             )
         }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.68f), Color.Black.copy(alpha = 0.88f)),
+                    listOf(Color.Black.copy(alpha = 0.74f), Color.Black.copy(alpha = 0.84f), Color.Black.copy(alpha = 0.95f)),
                 ),
             ),
         )
@@ -998,16 +999,16 @@ private fun DeckColumn(
                 Modifier.align(Alignment.TopStart).padding(4.dp).zIndex(2f),
             ) { DeckTag(label, accent) }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
             title, color = Cloud, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().height(24.dp),
+            modifier = Modifier.fillMaxWidth().height(26.dp), lineHeight = 22.sp,
         )
         Text(
             artist, color = Muted, fontSize = 13.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().height(20.dp),
+            modifier = Modifier.fillMaxWidth().height(22.dp), lineHeight = 18.sp,
         )
     }
 }
