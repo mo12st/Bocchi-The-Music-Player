@@ -163,6 +163,26 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                 // 360 needs the phone's own rotation to do anything at all. A
                 // phone without it is told so here, rather than being left with a
                 // mode that looks chosen and does nothing.
+                if (EightD.isMode(eightD)) {
+                    val intensity by AppSettings.eightDIntensity.collectAsStateWithLifecycle()
+                    val speed by AppSettings.eightDSpeed.collectAsStateWithLifecycle()
+                    val distance by AppSettings.eightDDistance.collectAsStateWithLifecycle()
+                    val elevation by AppSettings.eightDElevation.collectAsStateWithLifecycle()
+                    val width by AppSettings.eightDWidth.collectAsStateWithLifecycle()
+                    Text(
+                        text = if (com.bocchi.player.playback.audio.HrtfBank.at(44100) != null)
+                            "HRTF active (KEMAR) \u00b7 phone rotation = head tracking"
+                        else "Fallback spatial active (HRTF unavailable)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    SliderRow("Intensity", intensity, 0f..1.5f, "${(intensity*100).toInt()}%", true) { AppSettings.setEightDParams(intensity = it) }
+                    SliderRow("Speed", speed, 0.25f..2f, "${(speed*100).toInt()}%", true) { AppSettings.setEightDParams(speed = it) }
+                    SliderRow("Distance", distance, 0f..1f, "${(distance*100).toInt()}%", true) { AppSettings.setEightDParams(distance = it) }
+                    SliderRow("Elevation", elevation, -30f..30f, "${elevation.toInt()}\u00b0", true) { AppSettings.setEightDParams(elevation = it) }
+                    SliderRow("Width", width, 0f..1.5f, "${(width*100).toInt()}%", true) { AppSettings.setEightDParams(width = it) }
+                }
                 if (eightD == EightD.SPATIAL_360 && !hasRotationSensor(LocalContext.current)) {
                     Text(
                         text = stringResource(R.string.eight_d_360_no_sensor),

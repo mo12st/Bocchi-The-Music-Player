@@ -8503,9 +8503,12 @@ class PlaybackService : MediaLibraryService() {
                 if (on) maybeStartSmartBuffer() else stopSmartBuffer()
             }
         }
-        scope.launch {
-            AppSettings.eightDMode.collect { applyEightDMode() }
-        }
+        scope.launch { AppSettings.eightDMode.collect { applyEightDMode() } }
+        scope.launch { AppSettings.eightDIntensity.collect { applyEightDParams() } }
+        scope.launch { AppSettings.eightDSpeed.collect { applyEightDParams() } }
+        scope.launch { AppSettings.eightDDistance.collect { applyEightDParams() } }
+        scope.launch { AppSettings.eightDElevation.collect { applyEightDParams() } }
+        scope.launch { AppSettings.eightDWidth.collect { applyEightDParams() } }
         scope.launch {
             AppSettings.soundPreset.collect { applySoundPreset() }
             AppSettings.reverbMix.collect { mix ->
@@ -8601,10 +8604,21 @@ class PlaybackService : MediaLibraryService() {
         soundPresetsProcessorB.preset = preset
     }
 
+    private fun applyEightDParams() {
+        for (p in listOf(spatialAudioProcessorA, spatialAudioProcessorB)) {
+            p.intensity = AppSettings.eightDIntensity.value
+            p.speed = AppSettings.eightDSpeed.value
+            p.distance = AppSettings.eightDDistance.value
+            p.elevation = AppSettings.eightDElevation.value
+            p.width = AppSettings.eightDWidth.value
+        }
+    }
+
     private fun applyEightDMode() {
         val mode = AppSettings.eightDMode.value
         spatialAudioProcessorA.eightDMode = mode
         spatialAudioProcessorB.eightDMode = mode
+        applyEightDParams()
         // 360 is the only mode that listens to the phone. It recentres as it
         // starts, so the sound is in front of him rather than wherever the phone
         // happened to be pointing when he picked it, and it lets go of the

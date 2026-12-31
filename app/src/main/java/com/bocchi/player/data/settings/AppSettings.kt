@@ -478,6 +478,11 @@ object AppSettings {
      * widener only stretches the stereo image. One at a time, and 8D wins.
      */
     val eightDMode = MutableStateFlow(EightD.OFF)
+    val eightDIntensity = MutableStateFlow(1f)
+    val eightDSpeed = MutableStateFlow(1f)
+    val eightDDistance = MutableStateFlow(0.5f)
+    val eightDElevation = MutableStateFlow(0f)
+    val eightDWidth = MutableStateFlow(1f)
 
     /**
      * The sound preset in force, one of `SoundPresets`' constants. Off by
@@ -1276,6 +1281,11 @@ object AppSettings {
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         eightDMode.value = prefs.getInt(KEY_EIGHT_D_MODE, EightD.OFF)
+        eightDIntensity.value = prefs.getFloat("eight_d_intensity", 1f)
+        eightDSpeed.value = prefs.getFloat("eight_d_speed", 1f)
+        eightDDistance.value = prefs.getFloat("eight_d_distance", 0.5f)
+        eightDElevation.value = prefs.getFloat("eight_d_elevation", 0f)
+        eightDWidth.value = prefs.getFloat("eight_d_width", 1f)
         soundPreset.value = prefs.getInt(KEY_SOUND_PRESET, com.bocchi.player.playback.SoundPresets.OFF)
         reverbMix.value = prefs.getFloat(KEY_REVERB_MIX, 0f)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
@@ -1736,6 +1746,16 @@ object AppSettings {
         val mode = EightD.merged(value)
         eightDMode.value = mode
         prefs.edit().putInt(KEY_EIGHT_D_MODE, mode).apply()
+    }
+
+    fun setEightDParams(intensity: Float? = null, speed: Float? = null, distance: Float? = null, elevation: Float? = null, width: Float? = null) {
+        val e = prefs.edit()
+        intensity?.let { eightDIntensity.value = it.coerceIn(0f, 1.5f); e.putFloat("eight_d_intensity", eightDIntensity.value) }
+        speed?.let { eightDSpeed.value = it.coerceIn(0.25f, 2f); e.putFloat("eight_d_speed", eightDSpeed.value) }
+        distance?.let { eightDDistance.value = it.coerceIn(0f, 1f); e.putFloat("eight_d_distance", eightDDistance.value) }
+        elevation?.let { eightDElevation.value = it.coerceIn(-30f, 30f); e.putFloat("eight_d_elevation", eightDElevation.value) }
+        width?.let { eightDWidth.value = it.coerceIn(0f, 1.5f); e.putFloat("eight_d_width", eightDWidth.value) }
+        e.apply()
     }
 
     fun setSpatialAudio(value: Boolean) {

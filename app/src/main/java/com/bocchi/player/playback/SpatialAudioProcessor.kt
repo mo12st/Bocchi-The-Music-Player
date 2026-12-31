@@ -57,6 +57,15 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var headYaw: Float? = null
 
+    @Volatile var intensity = 1f
+    @Volatile var speed = 1f
+    @Volatile var distance = 0.5f
+    @Volatile var elevation = 0f
+    @Volatile var width = 1f
+
+    /** Honest engine status for UI: true only when HRTF bank is loaded. */
+    val hrtfActive: Boolean get() = EightD.isMode(eightDMode) && HrtfBank.at(sampleRate) != null
+
     /** Whether either shape of this processor is doing anything to the block. */
     /** Named away from isActive: the AudioProcessor base class already has one. */
     val shapesOutput: Boolean get() = enabled || EightD.isMode(eightDMode)
@@ -141,6 +150,8 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
                     engine = null
                 }
                 hrtf?.headAzimuth = headYaw
+                hrtf?.intensity = intensity; hrtf?.speed = speed
+                hrtf?.distance = distance; hrtf?.elevationOffset = elevation; hrtf?.width = width
                 hrtf?.process(block)
                 return
             }
@@ -256,7 +267,12 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
         val eightD = eightDMode
         if (EightD.isMode(eightD)) {
-            if (engine == null || engineMode != eightD) {
+            val bank = HrtfBank.at(inputAudioFormatSampleRate())
+            if (bank != null && (hrtf == null || hrtfMode != eightD)) {
+                hrtf = HrtfEngine(bank, eightD, inputAudioFormatSampleRate())
+                hrtfMode = eightD
+            }
+            if (bank == null && (engine == null || engineMode != eightD)) {
                 engine = EightDEngine(inputAudioFormatSampleRate(), eightD)
                 engineMode = eightD
             }
@@ -266,7 +282,12 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
                 ?: AudioBlock(channelCount = 2, capacityFrames = frameCount).also { eightDScratch = it }
             for (i in 0 until frameCount * 2) block.samples[i] = inputBuffer.short / 32768f
             block.setFrameCount(frameCount)
-            engine?.process(block)
+            if (hrtf != null && hrtfMode == eightD) {
+                hrtf?.headAzimuth = headYaw
+                hrtf?.intensity = intensity; hrtf?.speed = speed
+                hrtf?.distance = distance; hrtf?.elevationOffset = elevation; hrtf?.width = width
+                hrtf?.process(block)
+            } else engine?.process(block)
             outputBuffer.order(ByteOrder.nativeOrder())
             for (i in 0 until frameCount * 2) {
                 outputBuffer.putShort(PcmBoundary.clamp16FromFloat(block.samples[i]))

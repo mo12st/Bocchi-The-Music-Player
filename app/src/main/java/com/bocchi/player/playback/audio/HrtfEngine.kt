@@ -44,6 +44,17 @@ class HrtfEngine(
     /** The two responses in force, blended from the nearest measured directions. */
     private val workLeft = FloatArray(taps)
     private val workRight = FloatArray(taps)
+    private val targetLeft = FloatArray(taps)
+    private val targetRight = FloatArray(taps)
+    private val stepLeft = FloatArray(taps)
+    private val stepRight = FloatArray(taps)
+
+    /** User spatial controls, written from UI, read on audio thread. */
+    @Volatile var intensity = 1f
+    @Volatile var speed = 1f
+    @Volatile var distance = 0.5f
+    @Volatile var elevationOffset = 0f
+    @Volatile var width = 1f
 
     /** Where the source is now, and where it is heading, in degrees. */
     private var elevation = 0f
@@ -161,6 +172,8 @@ class HrtfEngine(
             }
             sinceUpdate++
 
+            var s = 0
+            while (s < taps) { workLeft[s] += stepLeft[s]; workRight[s] += stepRight[s]; s++ }
             val left = samples[2 * frame]
             val right = samples[2 * frame + 1]
             val mid = (left + right) * 0.5f
@@ -190,13 +203,14 @@ class HrtfEngine(
             decorrelation[decorrelationIndex] = side
             decorrelationIndex++
             if (decorrelationIndex == decorrelation.size) decorrelationIndex = 0
-            outLeft += delayed * sideGain
-            outRight -= delayed * sideGain
+            outLeft += delayed * sideGain * width.coerceIn(0f, 1.5f)
+            outRight -= delayed * sideGain * width.coerceIn(0f, 1.5f)
 
             // Distance: duller as the source moves away, which is the cue the
             // room gives you and a volume drop alone does not.
-            lowLeft += (outLeft - lowLeft) * distanceTone
-            lowRight += (outRight - lowRight) * distanceTone
+            val tone = (distanceTone * (1.15f - distance.coerceIn(0f,1f) * 0.5f)).coerceIn(0.15f, 1f)
+            lowLeft += (outLeft - lowLeft) * tone
+            lowRight += (outRight - lowRight) * tone
             outLeft = lowLeft * dryGain
             outRight = lowRight * dryGain
 
@@ -211,8 +225,9 @@ class HrtfEngine(
                 for (comb in combsRight) rightRoom += comb.process(feed)
                 for (allpass in allpassLeft) leftRoom = allpass.process(leftRoom)
                 for (allpass in allpassRight) rightRoom = allpass.process(rightRoom)
-                outLeft += leftRoom * roomWet
-                outRight += rightRoom * roomWet
+                val wet = roomWet * (0.4f + distance.coerceIn(0f,1f) * 1.2f)
+                outLeft += leftRoom * wet
+                outRight += rightRoom * wet
             }
 
             // Bass the head responses and the distance filter took away.
@@ -325,7 +340,8 @@ class HrtfEngine(
             // ran 29x slower than its own comment: Around took four minutes a
             // turn instead of eight seconds, and Ear's ping-pong switched once
             // a minute.
-            time += updateInterval
+            time += (updateInterval * speed.coerceIn(0.25f, 2f)).toLong().coerceAtLeast(1)
+            elevation = elevation * intensity.coerceIn(0f, 1.5f) + elevationOffset.coerceIn(-30f, 30f)
         }
         blendResponse()
     }
@@ -364,12 +380,19 @@ class HrtfEngine(
         val w10 = fe * (1f - fa)
         val w11 = fe * fa
 
-        java.util.Arrays.fill(workLeft, 0f)
-        java.util.Arrays.fill(workRight, 0f)
+        java.util.Arrays.fill(targetLeft, 0f)
+        java.util.Arrays.fill(targetRight, 0f)
         accumulate(eLow, aLow, w00)
         accumulate(eLow, aHigh % 360, w01)
         accumulate(eHigh, aLow, w10)
         accumulate(eHigh, aHigh % 360, w11)
+        // Ramp coefficients over the update interval: replacing the whole
+        // response at once is a click, however small the direction change.
+        val n = updateInterval.toFloat()
+        for (i in 0 until taps) {
+            stepLeft[i] = (targetLeft[i] - workLeft[i]) / n
+            stepRight[i] = (targetRight[i] - workRight[i]) / n
+        }
     }
 
     private fun accumulate(elevation: Int, azimuth: Int, weight: Float) {
@@ -378,8 +401,8 @@ class HrtfEngine(
         val left = direction.left
         val right = direction.right
         for (i in 0 until taps) {
-            workLeft[i] += left[i] * weight
-            workRight[i] += right[i] * weight
+            targetLeft[i] += left[i] * weight
+            targetRight[i] += right[i] * weight
         }
     }
 
@@ -397,6 +420,10 @@ class HrtfEngine(
         writeIndex = 0
         java.util.Arrays.fill(workLeft, 0f)
         java.util.Arrays.fill(workRight, 0f)
+        java.util.Arrays.fill(targetLeft, 0f)
+        java.util.Arrays.fill(targetRight, 0f)
+        java.util.Arrays.fill(stepLeft, 0f)
+        java.util.Arrays.fill(stepRight, 0f)
         decorrelation.fill(0f)
         decorrelationIndex = 0
         preDelay.fill(0f)
