@@ -55,7 +55,7 @@ object DjRemix {
         val playing: Boolean = false,
         val error: String? = null,
         /** Second song's own volume, 0..1. */
-        val volume: Float = 0.8f,
+        val volume: Float = 1f,
         /** Crossfader: -1 = main only, 0 = both, 1 = remix only. */
         val crossfade: Float = 0f,
         /** Deck B tempo, 0.5..1.5 (1 = normal). */
@@ -68,6 +68,9 @@ object DjRemix {
         val echo: Float = 0f,
         val filter: Float = 0f,
         val reverb: Float = 0f,
+        val highPass: Float = 0f,
+        val flanger: Float = 0f,
+        val beatRepeat: Float = 0f,
         /** Crossfader curve: false = smooth equal-power, true = cut. */
         val cutCurve: Boolean = false,
         /** Four hot cues on deck B, positions in ms, null = unset. */
@@ -88,7 +91,7 @@ object DjRemix {
     private val _mixPageOpen = MutableStateFlow(false)
     val mixPageOpen: StateFlow<Boolean> = _mixPageOpen.asStateFlow()
 
-    fun openMixPage() { if (_state.value.song != null) _mixPageOpen.value = true }
+    fun openMixPage() { _mixPageOpen.value = true }
     fun closeMixPage() { _mixPageOpen.value = false }
 
     /** Main player's controller, kept so the crossfader (and Smart
@@ -127,6 +130,8 @@ object DjRemix {
             crossfade = keep.crossfade, tempo = keep.tempo,
             pitch = keep.pitch, loop = keep.loop,
             echo = keep.echo, filter = keep.filter, reverb = keep.reverb,
+            highPass = keep.highPass, flanger = keep.flanger,
+            beatRepeat = keep.beatRepeat,
             cutCurve = keep.cutCurve,
         )
         loadJob = scope.launch {
@@ -138,6 +143,9 @@ object DjRemix {
                     fx.filterAmount = _state.value.filter
                     fx.echoAmount = _state.value.echo
                     fx.reverbAmount = _state.value.reverb
+                    fx.highPassAmount = _state.value.highPass
+                    fx.flangerAmount = _state.value.flanger
+                    fx.beatRepeatAmount = _state.value.beatRepeat
                     val exo = ExoPlayer.Builder(appContext)
                         .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
                             override fun buildAudioSink(
@@ -194,7 +202,7 @@ object DjRemix {
                     exo.setMediaItem(
                         MediaItem.Builder().setMediaId(song.videoId).setUri(url).build(),
                     )
-                    exo.volume = effectiveVolume()
+                    exo.volume = 0f
                     exo.playbackParameters = PlaybackParameters(
                         _state.value.tempo, _state.value.pitch,
                     )
@@ -206,6 +214,7 @@ object DjRemix {
                     exo.prepare()
                     exo.play()
                     _state.value = _state.value.copy(loading = false, playing = true)
+                    blendIn(exo)
                 }
                 .onFailure { e ->
                     if (gen == generation) {
@@ -253,7 +262,7 @@ object DjRemix {
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
         val future = MediaController.Builder(appContext, token).buildAsync()
         future.addListener(
-            { runCatching { mainController = future.get() } },
+            { runCatching { mainController = future.get(); if (_state.value.song != null) mainController?.volume = mainShare() } },
             ContextCompat.getMainExecutor(appContext),
         )
     }
@@ -353,6 +362,49 @@ object DjRemix {
         fx.reverbAmount = _state.value.reverb
     }
 
+    fun setHighPass(amount: Float) {
+        _state.value = _state.value.copy(highPass = amount.coerceIn(0f, 1f))
+        fx.highPassAmount = _state.value.highPass
+    }
+
+    fun setFlanger(amount: Float) {
+        _state.value = _state.value.copy(flanger = amount.coerceIn(0f, 1f))
+        fx.flangerAmount = _state.value.flanger
+    }
+
+    fun setBeatRepeat(amount: Float) {
+        _state.value = _state.value.copy(beatRepeat = amount.coerceIn(0f, 1f))
+        fx.beatRepeatAmount = _state.value.beatRepeat
+    }
+
+    fun seekB(millis: Long) { player?.seekTo(millis.coerceAtLeast(0L)) }
+    fun playB() { player?.play(); _state.value = _state.value.copy(playing = true) }
+    fun pauseB() { player?.pause(); _state.value = _state.value.copy(playing = false) }
+
+    /** Deck A transport for the autonomous session / phase nudge. */
+    fun mainSeek(millis: Long) { mainController?.seekTo(millis.coerceAtLeast(0L)) }
+    fun mainNudge(millis: Long) {
+        mainController?.let { it.seekTo((it.currentPosition + millis).coerceAtLeast(0L)) }
+    }
+    fun mainSetTempo(tempo: Float) {
+        mainController?.playbackParameters = PlaybackParameters(tempo.coerceIn(0.5f, 1.5f))
+    }
+    fun mainPlay() { mainController?.play() }
+    fun mainPause() { mainController?.pause() }
+    fun mainSongId(): String? = mainController?.currentMediaItem?.mediaId
+
+    /** Queue songs after the current one, for autonomous selection. */
+    fun upcomingQueue(): List<Pair<Int, Song>> {
+        val controller = mainController ?: return emptyList()
+        val current = controller.currentMediaItemIndex
+        return (0 until controller.mediaItemCount)
+            .filter { it != current }
+            .map { it to controller.getMediaItemAt(it).toSong() }
+    }
+
+    /** Make sure the main controller exists (session start). */
+    fun ensureMain(context: Context) = connectMain(context.applicationContext)
+
     /** Long-press a cue pad to set it here; tap to jump back to it. */
     fun setCue(index: Int) {
         val exo = player ?: return
@@ -398,6 +450,40 @@ object DjRemix {
 
     fun positionMs(): Long = player?.currentPosition ?: 0L
 
+    fun durationMs(): Long = player?.duration?.takeIf { it > 0 } ?: 0L
+
+    /** Deck A facts for Smart DJ's analysis/planning. */
+    fun mainUri(): String? =
+        mainController?.currentMediaItem?.localConfiguration?.uri?.toString()
+    fun mainPositionMs(): Long = mainController?.currentPosition ?: 0L
+    fun mainDurationMs(): Long =
+        mainController?.duration?.takeIf { it > 0 } ?: 0L
+    fun mainPlaying(): Boolean = mainController?.isPlaying == true
+
+    /**
+     * The blend itself: deck B fades in over ~3.5s while deck A
+     * ducks to its crossfader share, so the two songs actually mix
+     * instead of B slamming in at full volume over A. Before this,
+     * deck A's share was never applied on load at all — the fader
+     * only moved A if the user dragged it after connecting.
+     */
+    private fun blendIn(exo: ExoPlayer) {
+        scope.launch {
+            val fromA = mainController?.volume ?: 1f
+            val steps = 35
+            for (i in 1..steps) {
+                if (player !== exo) return@launch
+                val t = i.toFloat() / steps
+                val ease = t * t * (3 - 2 * t)
+                exo.volume = effectiveVolume() * ease
+                mainController?.volume = fromA + (mainShare() - fromA) * ease
+                delay(100)
+            }
+            exo.volume = effectiveVolume()
+            mainController?.volume = mainShare()
+        }
+    }
+
     fun stop() {
         generation++
         loadJob?.cancel()
@@ -408,6 +494,9 @@ object DjRemix {
         fx.filterAmount = 0f
         fx.echoAmount = 0f
         fx.reverbAmount = 0f
+        fx.highPassAmount = 0f
+        fx.flangerAmount = 0f
+        fx.beatRepeatAmount = 0f
         _mixPageOpen.value = false
         streamUri = null
         streamHeaders = emptyMap()

@@ -5465,8 +5465,22 @@ private fun BocchiApp(
                             if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
                         ),
                     ) {
-                        CompositionLocalProvider(LocalPlayerDock provides activeDock) {
-                            nowPlaying(playerSong)
+                        // DJ transforms this player in place — same sheet,
+                        // same backdrop. Closing DJ returns the same
+                        // player to single-song form; nothing modal.
+                        val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen
+                            .collectAsStateWithLifecycle()
+                        if (djPageOpen) {
+                            com.bocchi.player.ui.player.DjMixPlayerPage(
+                                onCloseDj = {
+                                    com.bocchi.player.playback.DjRemix.closeMixPage()
+                                },
+                                onMinimize = { dismissPlayer() },
+                            )
+                        } else {
+                            CompositionLocalProvider(LocalPlayerDock provides activeDock) {
+                                nowPlaying(playerSong)
+                            }
                         }
                     }
                     IosMenuPopover(
@@ -5501,19 +5515,14 @@ private fun BocchiApp(
         }
         }
 
-        // ---- DJ mix player page ----
-        // A second song on deck B turns the player into the DJ mix
-        // page between the two songs. Closing DJ returns to the
-        // normal player of the song that was playing (deck A, its
-        // position untouched); minimizing keeps the mix running.
+        // DJ lives inside the player sheet above. Opening DJ (second
+        // song added, or DJ Mode from Settings/sound sheet) raises
+        // the player, already in DJ form.
         run {
-            val djState by com.bocchi.player.playback.DjRemix.state.collectAsStateWithLifecycle()
-            val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen.collectAsStateWithLifecycle()
-            if (djPageOpen && djState.song != null) {
-                com.bocchi.player.ui.player.DjMixPlayerPage(
-                    onCloseDj = { showNowPlaying = true },
-                    onMinimize = { com.bocchi.player.playback.DjRemix.closeMixPage() },
-                )
+            val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen
+                .collectAsStateWithLifecycle()
+            LaunchedEffect(djPageOpen) {
+                if (djPageOpen && playerSong != null) showNowPlaying = true
             }
         }
 

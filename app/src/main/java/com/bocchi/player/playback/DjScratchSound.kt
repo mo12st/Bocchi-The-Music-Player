@@ -9,7 +9,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The audible scratch: a hand dragging vinyl, synthesized live from the
+ * LAST-RESORT scratch only, when the song itself cannot be decoded:
+ * a hand dragging vinyl, synthesized live from the
  * drag itself. Feed it the disc's angular velocity (degrees/second,
  * signed) and it renders filtered noise plus a chirping tone whose
  * pitch and loudness follow how fast — and which way — the record is
@@ -99,7 +100,7 @@ object DjScratchSound {
                     lowPass += (noise - lowPass) * cutoff
                     val rub = lowPass * 0.9
                     val squeal = sin(phase) * 0.35 + sin(phase * 2.7) * 0.12
-                    val sample = (rub + squeal) * level * 0.55
+                    val sample = (rub + squeal) * level * 0.16
                     chunk[i] = (sample.coerceIn(-1.0, 1.0) * 32767).toInt().toShort()
                 }
                 track.write(chunk, 0, chunk.size)

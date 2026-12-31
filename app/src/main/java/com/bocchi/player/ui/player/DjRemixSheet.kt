@@ -1,12 +1,13 @@
 package com.bocchi.player.ui.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -19,19 +20,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,25 +57,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackParameters
 import coil3.compose.AsyncImage
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.DjScratchBuffer
 import com.bocchi.player.playback.DjScratchSound
+import com.bocchi.player.playback.DjBrain
 import com.bocchi.player.playback.SmartDj
 import com.bocchi.player.playback.rememberMediaController
 import kotlinx.coroutines.delay
@@ -72,76 +90,62 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * DJ Mode, Bocchi style, built like a real DJ app (djay/edjing):
- * two big vinyl decks stacked portrait — the song playing (deck A)
- * over the remix (deck B) — mixer strip with a full-width crossfader
- * between them, play/cue/sync/hot-cues/loop under the discs.
+ * DJ inside the player itself — not a sheet over it.
  *
- * Grabbing a disc scratches it: continuous rotation, full turns
- * forward or back, angle locked to playback position at 33⅓ rpm
- * (200°/s, 1 rev = 1.8s of music, 5ms per degree), real scratch
- * audio from a decoded PCM window dragged by hand velocity, release
- * inertia ramping back to speed — a hard backward flick backspins.
- * The outer ring pitch-bends while held, like nudging the platter.
+ * The normal player transforms in place: its artwork backdrop,
+ * typography and controls stay, the single artwork becomes two
+ * vinyl decks side by side (A left, B right, like a controller),
+ * and the mixer lives under them. Closing DJ returns the same
+ * player to single-song form; minimizing is the player's own
+ * chevron. Nothing modal, nothing that vanishes with the controls.
  *
- * Adding a second song turns the player into this mix page; closing
- * DJ stops deck B, restores deck A, and returns to the normal player
- * of the song that was playing.
+ * Colours are Bocchi's identity (ink/coral/cyan), never the current
+ * colour theme's primary — the Spotify-green sheet was the bug.
+ */
+// Bocchi player identity: blurred artwork fills the screen, white
+// bold title, muted artist, slim glass pills/circles like the
+// player's Best Part pill, 8D bar and star/... circles (white at
+// 0.12-0.20 alpha, hairline rim). Accent/selected colours come
+// from the app-wide theme (MaterialTheme.colorScheme — the same
+// palette applied across the whole app), never DJ-only colours.
+private val Ink = Color(0xFF101014)
+private val Cloud = Color.White
+private val Muted = Color.White.copy(alpha = 0.62f)
+private val Glass = Color.White.copy(alpha = 0.13f)
+private val GlassLine = Color.White.copy(alpha = 0.18f)
+
+// 8dp grid, refined sizes: page 16, section gap 24, row gap 16/8,
+// icon buttons 40, play 52, slider rows 36, pills 34, hot-cues 40.
+private val PagePad = 16.dp
+private val SectionGap = 24.dp
+private val RowGap = 16.dp
+private val IconBtn = 40.dp
+private val PlayBtn = 52.dp
+
+/**
+ * Settings / sound-sheet entry: turns DJ on and raises the player
+ * in DJ form. Renders nothing itself — no dialog sheet anymore.
  */
 @Composable
-fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
-    BackHandler { onMinimize() }
-    Dialog(
-        onDismissRequest = onMinimize,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            DjDeckContent(
-                fullPage = true,
-                onCloseDj = onCloseDj,
-                onMinimize = onMinimize,
-            )
-        }
+fun DjRemixSheet(onDismiss: () -> Unit) {
+    LaunchedEffect(Unit) {
+        AppSettings.setDjModeEnabled(true)
+        DjRemix.openMixPage()
+        onDismiss()
     }
 }
 
-/** The same decks in a dialog, for Settings / sound sheet entry points. */
-@Composable
-fun DjRemixSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("DJ Mode") },
-        text = {
-            DjDeckContent(
-                fullPage = false,
-                onCloseDj = {
-                    DjRemix.turnOff(context)
-                    AppSettings.setDjModeEnabled(false)
-                    onDismiss()
-                },
-                onMinimize = onDismiss,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        },
-    )
-}
-
+/** The player, transformed. Hosted inside the player sheet. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DjDeckContent(
-    fullPage: Boolean,
-    onCloseDj: () -> Unit,
-    onMinimize: () -> Unit,
-) {
+fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val state by DjRemix.state.collectAsState()
-    val djMode by AppSettings.djModeEnabled.collectAsState()
-    val smartDj by AppSettings.smartDjEnabled.collectAsState()
-    val smartPlan by SmartDj.plan.collectAsState()
     val gesture by SmartDj.gesture.collectAsState()
+    val session by SmartDj.session.collectAsState()
+    val analysisA by SmartDj.analysisAFlow.collectAsState()
+    val analysisB by SmartDj.analysisBFlow.collectAsState()
     val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
     val controller = rememberMediaController()
     val scope = rememberCoroutineScope()
     val song = state.song
@@ -152,26 +156,35 @@ private fun DjDeckContent(
     var mainArt by remember { mutableStateOf<String?>(null) }
     var mainAngle by remember { mutableFloatStateOf(0f) }
     var deckBAngle by remember { mutableFloatStateOf(0f) }
+    var addHint by remember { mutableStateOf(false) }
     LaunchedEffect(controller) {
         while (true) {
             mainPlaying = controller?.isPlaying == true
             mainTitle = controller?.mediaMetadata?.title?.toString()
             mainArtist = controller?.mediaMetadata?.artist?.toString()
             mainArt = controller?.mediaMetadata?.artworkUri?.toString()
-            // Disc angle locked to playback position: 5ms per degree.
             controller?.currentPosition?.let { mainAngle = it / 5f }
             deckBAngle = DjRemix.positionMs() / 5f
             delay(250)
         }
+    }
+    // Pre-decode both decks so the first grab scratches the real song.
+    LaunchedEffect(mainArt, song?.videoId) {
+        DjScratchBuffer.preload(
+            controller?.currentMediaItem?.localConfiguration?.uri?.toString(),
+            emptyMap(), controller?.currentPosition ?: 0L,
+        )
+        DjScratchBuffer.preload(DjRemix.streamUri, DjRemix.streamHeaders, DjRemix.positionMs())
     }
 
     fun turnOff() {
         DjRemix.turnOff(context)
         mainTempo = 1f
         AppSettings.setDjModeEnabled(false)
+        SmartDj.setEnabled(false)
+        AppSettings.setSmartDjEnabled(false)
     }
 
-    // ---- Scratch plumbing, shared shape for both decks ----
     var scratchWasPlayingA by remember { mutableStateOf(false) }
     var pendingSeekA by remember { mutableLongStateOf(0L) }
     var lastSeekA by remember { mutableLongStateOf(0L) }
@@ -180,7 +193,6 @@ private fun DjDeckContent(
     var lastSeekB by remember { mutableLongStateOf(0L) }
 
     fun scratchSound(velocity: Float) {
-        // Real song PCM once decoded; synth covers the decode gap.
         if (DjScratchBuffer.ready) {
             DjScratchSound.stop()
             DjScratchBuffer.updateVelocity(velocity)
@@ -188,394 +200,590 @@ private fun DjDeckContent(
             DjScratchSound.update(velocity)
         }
     }
-
-    fun releaseInertia(velocity: Float, resume: (Float) -> Unit) {
+    fun releaseInertia(velocity: Float, resume: () -> Unit) {
         DjScratchBuffer.release()
         DjScratchSound.stop()
         if (velocity < -700f) {
-            // Hard backward flick: backspin, decaying over ~0.9s.
             scope.launch {
-                DjScratchSound.start()
-                var v = velocity.coerceAtLeast(-2400f)
-                while (v < -150f) {
-                    DjScratchSound.update(v)
-                    delay(60)
-                    v *= 0.82f
+                // Backspin with the real song if decoded, else quiet synth.
+                val real = DjScratchBuffer.playBurst(
+                    DjRemix.streamUri, DjRemix.streamHeaders,
+                    DjRemix.positionMs(), 700,
+                )
+                if (!real) {
+                    DjScratchSound.start()
+                    var v = velocity.coerceAtLeast(-2400f)
+                    while (v < -150f) { DjScratchSound.update(v); delay(60); v *= 0.82f }
+                    DjScratchSound.stop()
                 }
-                DjScratchSound.stop()
-                resume(1f)
+                resume()
             }
-        } else {
-            resume(velocity)
-        }
+        } else resume()
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Real DJ apps give the disc 58–64% of screen width in portrait.
-        val discSize: Dp = if (fullPage) {
-            (maxWidth * 0.62f).coerceIn(200.dp, 240.dp)
-        } else {
-            150.dp
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        // The player's own backdrop: artwork, blurred, under a scrim.
+        val backdrop = mainArt ?: song?.thumbnailUrl
+        if (backdrop != null) {
+            AsyncImage(
+                model = backdrop, contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(48.dp),
+            )
         }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (fullPage) {
-                    TextButton(onClick = onMinimize) { Text("⌄") }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.72f)),
+                ),
+            ),
+        )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Clear 24dp gap between discs; never overlap.
+            val discSize: Dp = ((maxWidth - PagePad * 2 - 24.dp) / 2).coerceIn(120.dp, 176.dp)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = PagePad, vertical = RowGap),
+            ) {
+                // Player header: chevron, title, close-DJ.
+                Row(Modifier.fillMaxWidth().height(IconBtn), verticalAlignment = Alignment.CenterVertically) {
+                    CircleIcon(Icons.Rounded.ExpandMore, "Minimize", onMinimize)
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("DJ MIX", color = Muted, fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                        Text(
+                            if (song == null) "Add a second song" else "Two songs, one mix",
+                            color = Cloud, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    CircleIcon(Icons.Rounded.Close, "Close DJ") { turnOff(); onCloseDj() }
                 }
-                Text(
-                    "DJ Mix",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                )
-                Switch(
-                    checked = djMode,
-                    onCheckedChange = { on ->
-                        if (on) AppSettings.setDjModeEnabled(true)
-                        else { turnOff(); onCloseDj() }
-                    },
-                )
-                if (fullPage) {
-                    TextButton(onClick = { turnOff(); onCloseDj() }) { Text("✕") }
-                }
-            }
-            if (!djMode) {
-                Text(
-                    "Turn DJ Mode on, then long-press any song and choose " +
-                        "DJ Remix to play it on top of the song already playing. " +
-                        "The player becomes the DJ mix page between the two songs.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                return@Column
-            }
+                Spacer(Modifier.height(SectionGap))
 
-            Deck(
-                deckIndex = 0,
-                gesture = gesture,
-                label = "Deck A",
-                title = mainTitle ?: "Nothing playing",
-                artist = mainArtist ?: "",
-                artwork = mainArt,
-                spinning = mainPlaying,
-                discSize = discSize,
-                lockedAngle = mainAngle,
-                onScratchStart = {
-                    scratchWasPlayingA = controller?.isPlaying == true
-                    controller?.pause()
-                    pendingSeekA = 0L
-                    DjScratchSound.start()
-                    DjScratchBuffer.grab(
-                        controller?.currentMediaItem?.localConfiguration?.uri?.toString(),
-                        emptyMap(),
-                        controller?.currentPosition ?: 0L,
-                    )
-                },
-                onScratch = { deltaDeg, velocity ->
-                    scratchSound(velocity)
-                    pendingSeekA += (deltaDeg * 5f).toLong()
-                    val now = System.currentTimeMillis()
-                    if (now - lastSeekA > 120) {
-                        lastSeekA = now
-                        controller?.let {
-                            it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
-                        }
-                        pendingSeekA = 0L
-                    }
-                },
-                onScratchEnd = { velocity ->
-                    controller?.let {
-                        it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
-                    }
-                    pendingSeekA = 0L
-                    val wasPlaying = scratchWasPlayingA
-                    releaseInertia(velocity) {
-                        if (wasPlaying) {
-                            // Inertia: ramp back to tempo over ~300ms.
-                            scope.launch {
-                                controller?.play()
-                                var speed = 0.35f
-                                while (speed < mainTempo) {
-                                    controller?.playbackParameters =
-                                        PlaybackParameters(speed)
-                                    delay(50)
-                                    speed += 0.13f
-                                }
-                                controller?.playbackParameters =
-                                    PlaybackParameters(mainTempo)
-                            }
-                        }
-                    }
-                },
-                onBend = { bend ->
-                    controller?.playbackParameters =
-                        PlaybackParameters((mainTempo * bend).coerceIn(0.5f, 1.5f))
-                },
-                onBendEnd = {
-                    controller?.playbackParameters = PlaybackParameters(mainTempo)
-                },
-            )
-            Row {
-                TextButton(onClick = {
-                    if (controller?.isPlaying == true) controller.pause() else controller?.play()
-                }) { Text(if (mainPlaying) "Pause A" else "Play A") }
-                TextButton(onClick = { controller?.seekTo(0) }) { Text("Cue A") }
-            }
-
-            // ---- Mixer strip ----
-            Spacer(Modifier.height(4.dp))
-            Text("Crossfader — A ⟷ B", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = state.crossfade,
-                onValueChange = { value -> controller?.volume = DjRemix.setCrossfade(value) },
-                valueRange = -1f..1f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Smart DJ auto", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        if (smartDj) {
-                            "Performing — next move: ${smartPlan.move}" +
-                                if (smartPlan.fromAi) " (AI plan)" else ""
-                        } else {
-                            "It scratches, backspins and works the crossfader for you"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Switch(
-                    checked = smartDj,
-                    onCheckedChange = { on ->
-                        AppSettings.setSmartDjEnabled(on)
-                        if (on) {
-                            AppSettings.setDjModeEnabled(true)
-                            AppSettings.setSmartFadeEnabled(true)
-                        }
-                        SmartDj.setEnabled(on)
-                    },
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Cut curve", modifier = Modifier.weight(1f))
-                Switch(
-                    checked = state.cutCurve,
-                    onCheckedChange = { DjRemix.setCutCurve(it) },
-                )
-            }
-
-            Deck(
-                deckIndex = 1,
-                gesture = gesture,
-                label = "Deck B",
-                title = song?.title ?: "Pick a song",
-                artist = song?.artist ?: "Long-press a song → DJ Remix",
-                artwork = song?.thumbnailUrl,
-                spinning = state.playing,
-                discSize = discSize,
-                lockedAngle = deckBAngle,
-                onScratchStart = {
-                    scratchWasPlayingB = state.playing
-                    DjRemix.beginScratch()
-                    pendingSeekB = 0L
-                    DjScratchSound.start()
-                    DjScratchBuffer.grab(
-                        DjRemix.streamUri,
-                        DjRemix.streamHeaders,
-                        DjRemix.positionMs(),
-                    )
-                },
-                onScratch = { deltaDeg, velocity ->
-                    scratchSound(velocity)
-                    pendingSeekB += (deltaDeg * 5f).toLong()
-                    val now = System.currentTimeMillis()
-                    if (now - lastSeekB > 120) {
-                        lastSeekB = now
-                        DjRemix.scratchBy(pendingSeekB)
-                        pendingSeekB = 0L
-                    }
-                },
-                onScratchEnd = { velocity ->
-                    DjRemix.scratchBy(pendingSeekB)
-                    pendingSeekB = 0L
-                    val wasPlaying = scratchWasPlayingB
-                    releaseInertia(velocity) {
-                        if (wasPlaying) {
-                            scope.launch {
-                                DjRemix.endScratch()
-                                var speed = 0.35f
-                                while (speed < state.tempo) {
-                                    DjRemix.setTempo(speed, keepState = true)
-                                    delay(50)
-                                    speed += 0.13f
-                                }
-                                DjRemix.setTempo(state.tempo, keepState = true)
-                            }
-                        } else {
-                            DjRemix.endScratch()
-                        }
-                    }
-                },
-                onBend = { bend ->
-                    DjRemix.setTempo((state.tempo * bend).coerceIn(0.5f, 1.5f), keepState = true)
-                },
-                onBendEnd = { DjRemix.setTempo(state.tempo, keepState = true) },
-            )
-            when {
-                state.loading -> Row {
-                    CircularProgressIndicator()
-                    Text("  Loading deck B…", modifier = Modifier.padding(top = 12.dp))
-                }
-                state.error != null -> Text(
-                    state.error.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Row {
-                TextButton(onClick = { DjRemix.togglePlay() }, enabled = song != null) {
-                    Text(if (state.playing) "Pause B" else "Play B")
-                }
-                TextButton(onClick = { DjRemix.restart() }, enabled = song != null) {
-                    Text("Cue B")
-                }
-                TextButton(
-                    onClick = { DjRemix.syncTempo(mainTempo) },
-                    enabled = song != null,
-                ) { Text("Sync B") }
-                TextButton(onClick = { DjRemix.nudge(-500) }, enabled = song != null) {
-                    Text("◂◂")
-                }
-                TextButton(onClick = { DjRemix.nudge(500) }, enabled = song != null) {
-                    Text("▸▸")
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Loop deck B", modifier = Modifier.weight(1f))
-                Switch(checked = state.loop, onCheckedChange = { DjRemix.setLoop(it) })
-            }
-            Text(
-                "Hot cues — tap to jump, long-press to set",
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.cues.forEachIndexed { index, cue ->
-                    Text(
-                        text = if (cue == null) "Cue ${index + 1}" else "Cue ${index + 1} •",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (cue == null) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onPrimary
-                        },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (cue == null) {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
+                // ---- Two decks, side by side ----
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                ) {
+                    DeckColumn(
+                        deckIndex = 0, gesture = gesture, accent = scheme.primary, label = "A",
+                        title = mainTitle ?: "Nothing playing", artist = mainArtist ?: "",
+                        artwork = mainArt, spinning = mainPlaying, discSize = discSize,
+                        lockedAngle = mainAngle, empty = false, onEmptyTap = {},
+                        onScratchStart = {
+                            scratchWasPlayingA = controller?.isPlaying == true
+                            controller?.pause(); pendingSeekA = 0L
+                            DjScratchBuffer.grab(
+                                controller?.currentMediaItem?.localConfiguration?.uri?.toString(),
+                                emptyMap(), controller?.currentPosition ?: 0L,
                             )
+                            if (!DjScratchBuffer.ready) DjScratchSound.start()
+                        },
+                        onScratch = { deltaDeg, velocity ->
+                            scratchSound(velocity)
+                            pendingSeekA += (deltaDeg * 5f).toLong()
+                            val now = System.currentTimeMillis()
+                            if (now - lastSeekA > 120) {
+                                lastSeekA = now
+                                controller?.let {
+                                    it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
+                                }
+                                pendingSeekA = 0L
+                            }
+                        },
+                        onScratchEnd = { velocity ->
+                            controller?.let {
+                                it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
+                            }
+                            pendingSeekA = 0L
+                            val wasPlaying = scratchWasPlayingA
+                            releaseInertia(velocity) {
+                                if (wasPlaying) scope.launch {
+                                    controller?.play()
+                                    var speed = 0.35f
+                                    while (speed < mainTempo) {
+                                        controller?.playbackParameters = PlaybackParameters(speed)
+                                        delay(50); speed += 0.13f
+                                    }
+                                    controller?.playbackParameters = PlaybackParameters(mainTempo)
+                                }
+                            }
+                        },
+                        onBend = { bend ->
+                            controller?.playbackParameters =
+                                PlaybackParameters((mainTempo * bend).coerceIn(0.5f, 1.5f))
+                        },
+                        onBendEnd = { controller?.playbackParameters = PlaybackParameters(mainTempo) },
+                    )
+                    DeckColumn(
+                        deckIndex = 1, gesture = gesture, accent = scheme.primary, label = "B",
+                        title = song?.title ?: "Empty deck",
+                        artist = song?.artist ?: "Tap to add a song",
+                        artwork = song?.thumbnailUrl, spinning = state.playing,
+                        discSize = discSize, lockedAngle = deckBAngle,
+                        empty = song == null, onEmptyTap = { addHint = true },
+                        onScratchStart = {
+                            scratchWasPlayingB = state.playing
+                            DjRemix.beginScratch(); pendingSeekB = 0L
+                            DjScratchBuffer.grab(
+                                DjRemix.streamUri, DjRemix.streamHeaders, DjRemix.positionMs(),
+                            )
+                            if (!DjScratchBuffer.ready) DjScratchSound.start()
+                        },
+                        onScratch = { deltaDeg, velocity ->
+                            scratchSound(velocity)
+                            pendingSeekB += (deltaDeg * 5f).toLong()
+                            val now = System.currentTimeMillis()
+                            if (now - lastSeekB > 120) {
+                                lastSeekB = now
+                                DjRemix.scratchBy(pendingSeekB); pendingSeekB = 0L
+                            }
+                        },
+                        onScratchEnd = { velocity ->
+                            DjRemix.scratchBy(pendingSeekB); pendingSeekB = 0L
+                            val wasPlaying = scratchWasPlayingB
+                            releaseInertia(velocity) {
+                                if (wasPlaying) scope.launch {
+                                    DjRemix.endScratch()
+                                    var speed = 0.35f
+                                    while (speed < state.tempo) {
+                                        DjRemix.setTempo(speed, keepState = true)
+                                        delay(50); speed += 0.13f
+                                    }
+                                    DjRemix.setTempo(state.tempo, keepState = true)
+                                } else DjRemix.endScratch()
+                            }
+                        },
+                        onBend = { bend ->
+                            DjRemix.setTempo((state.tempo * bend).coerceIn(0.5f, 1.5f), keepState = true)
+                        },
+                        onBendEnd = { DjRemix.setTempo(state.tempo, keepState = true) },
+                    )
+                }
+                if (addHint && song == null) {
+                    Spacer(Modifier.height(RowGap))
+                    // Tapping the empty disc explains, step by step, how
+                    // the second song gets here. Glass card, dismissible.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Glass)
+                            .border(1.dp, GlassLine, RoundedCornerShape(24.dp))
+                            .padding(16.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Add the second song",
+                                color = Cloud, fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(
+                                Modifier.size(28.dp).clip(CircleShape)
+                                    .background(Glass)
+                                    .border(1.dp, GlassLine, CircleShape)
+                                    .clickable { addHint = false },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close, "Dismiss", tint = Cloud,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "1. Go to any song — Home, search, or a playlist.\n" +
+                                "2. Long-press the song.\n" +
+                                "3. Choose “DJ Remix”.\n" +
+                                "It lands on deck B and the mix starts by itself.",
+                            color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
+                        )
+                        Spacer(Modifier.height(RowGap))
+                        Box(
+                            Modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
+                                .background(scheme.primary)
+                                .clickable { addHint = false }
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "Got it", color = scheme.onPrimary, fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                when {
+                    state.loading -> Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(color = Cloud, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Loading deck B…", color = Muted, fontSize = 13.sp)
+                    }
+                    state.error != null -> Text(
+                        state.error.orEmpty(), color = Cloud, fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(RowGap))
+                // Transport: cue 48 / play 64 per deck, sync 48 centre.
+                Row(
+                    Modifier.fillMaxWidth().height(PlayBtn),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TransportRow(
+                        accent = scheme.primary,
+                        playing = mainPlaying,
+                        onPlayPause = {
+                            if (controller?.isPlaying == true) controller.pause() else controller?.play()
+                        },
+                        onCue = { controller?.seekTo(0) },
+                    )
+                    // Middle sync: a slim glass capsule, accent ring,
+                    // icon over a tiny label — centred between decks.
+                    Column(
+                        Modifier.width(52.dp).height(44.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(Glass)
+                            .border(1.dp, GlassLine, RoundedCornerShape(16.dp))
+                            .clickable(enabled = song != null) { DjRemix.syncTempo(mainTempo) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(Icons.Rounded.Sync, "Sync tempo", tint = Cloud,
+                            modifier = Modifier.size(18.dp))
+                        Text("SYNC", color = Muted, fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    }
+                    TransportRow(
+                        accent = scheme.primary,
+                        playing = state.playing,
+                        onPlayPause = { DjRemix.togglePlay() },
+                        onCue = { DjRemix.restart() },
+                    )
+                }
+
+                Spacer(Modifier.height(SectionGap))
+                // Crossfader: 48dp row, A/B labels in 24dp columns.
+                Row(
+                    Modifier.fillMaxWidth().height(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("A", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    Slider(
+                        value = state.crossfade,
+                        onValueChange = { controller?.volume = DjRemix.setCrossfade(it) },
+                        valueRange = -1f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Cloud, activeTrackColor = scheme.primary,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("B", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                }
+
+                Spacer(Modifier.height(RowGap))
+                // START DJ (48) + AI status, one aligned row. No fixed
+                // height: the status wraps to two full lines beside the
+                // button instead of clipping at the right edge.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // START DJ: one flat accent pill, icon + text.
+                    // No gradient, no glow, no nested circle.
+                    Row(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+                            .background(scheme.primary)
+                            .clickable {
+                                if (session.running) SmartDj.stopSession()
+                                else {
+                                    AppSettings.setDjModeEnabled(true)
+                                    AppSettings.setSmartDjEnabled(true)
+                                    SmartDj.startSession(context)
+                                }
+                            }
+                            .padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            if (session.running) Icons.Rounded.Stop
+                            else Icons.Rounded.AutoAwesome,
+                            if (session.running) "Stop DJ" else "Start DJ",
+                            tint = scheme.onPrimary, modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (session.running) "STOP DJ" else "START DJ",
+                            color = scheme.onPrimary, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    // AI Remix: performed remix of the two loaded
+                    // songs. Calm glass pill; accent only while on.
+                    Row(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+                            .background(if (session.remixing) scheme.primary else Glass)
+                            .border(1.dp, GlassLine, RoundedCornerShape(22.dp))
+                            .clickable {
+                                if (session.remixing) SmartDj.stopAiRemix()
+                                else if (song == null) addHint = true
+                                else {
+                                    AppSettings.setDjModeEnabled(true)
+                                    AppSettings.setSmartDjEnabled(true)
+                                    SmartDj.startAiRemix(context)
+                                }
+                            }
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            if (session.remixing) Icons.Rounded.Stop
+                            else Icons.Rounded.AutoAwesome,
+                            "AI Remix",
+                            tint = if (session.remixing) scheme.onPrimary else Cloud,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "AI Remix",
+                            color = if (session.remixing) scheme.onPrimary else Cloud,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(RowGap))
+                    Text(
+                        when {
+                            session.remixing -> "AI Remix — ${session.status.label.lowercase()}"
+                            session.running -> buildString {
+                                append(session.status.label); append(" · ")
+                                append(session.energyStage.label)
+                                if (session.nextTitle.isNotBlank()) {
+                                    append(" · next: ${session.nextTitle}")
+                                }
+                            }
+                            song == null -> "Choose the second song to start the mix"
+                            state.loading -> "Loading deck B — blending in…"
+                            analysisB == null -> "Mixing — reading both songs…"
+                            else -> "Mixing — " +
+                                "${analysisA?.bpm?.toInt() ?: "—"} / " +
+                                "${analysisB?.bpm?.toInt() ?: "—"} BPM"
+                        },
+                        color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        softWrap = true,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(SectionGap))
+                // Personality pills: five equal 40dp pills, 8dp gaps.
+                Row(Modifier.fillMaxWidth().height(34.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DjBrain.Personality.entries.forEach { personality ->
+                        val selected = session.personality == personality
+                        Box(
+                            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(17.dp))
+                                .background(if (selected) scheme.primary else Glass)
+                                .border(1.dp, GlassLine, RoundedCornerShape(17.dp))
+                                .clickable { SmartDj.setPersonality(personality) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(personality.label,
+                                color = if (selected) scheme.onPrimary else Cloud,
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(SectionGap))
+                // Mixer sliders: aligned 40dp rows, 80dp labels, 48dp values.
+                MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
+                    mainTempo = it
+                    controller?.playbackParameters = PlaybackParameters(it)
+                }
+                MixSlider("Tempo B", state.tempo, 0.5f..1.5f) { DjRemix.setTempo(it) }
+                MixSlider("Volume B", state.volume, 0f..1f) { DjRemix.setVolume(it) }
+                MixSlider("Echo B", state.echo, 0f..1f) { DjRemix.setEcho(it) }
+                MixSlider("Filter B", state.filter, 0f..1f) { DjRemix.setFilter(it) }
+
+                Spacer(Modifier.height(RowGap))
+                // Toggles: two aligned 48dp rows.
+                ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
+                    { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
+                ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
+                    { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) })
+
+                Spacer(Modifier.height(RowGap))
+                Text("HOT CUES · B", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
+                    modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().height(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.cues.forEachIndexed { index, cue ->
+                        Box(Modifier.weight(1f).height(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (cue == null) Glass else scheme.primary)
+                            .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
                             .combinedClickable(
                                 onClick = { DjRemix.jumpCue(index) },
-                                onLongClick = { DjRemix.setCue(index) },
-                            )
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                onLongClick = { DjRemix.setCue(index) }),
+                            contentAlignment = Alignment.Center) {
+                            Text("${index + 1}",
+                                color = if (cue == null) Muted else scheme.onPrimary,
+                                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(RowGap))
+                // BPM / key + take over, one 24dp line.
+                Row(Modifier.fillMaxWidth().height(24.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "A ${analysisA?.let { "${it.bpm.toInt()} BPM · ${it.keyName}" } ?: "—"}" +
+                            "    B ${analysisB?.let { "${it.bpm.toInt()} BPM · ${it.keyName}" } ?: "—"}",
+                        color = Muted, fontSize = 13.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
+                    if (session.running) {
+                        Text("Take over", color = Cloud, fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { SmartDj.manualTakeover() })
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Grab a disc to scratch — full turns, real song sound. " +
+                        "Outer ring pitch-bends. Long-press a cue pad to set it.",
+                    color = Muted, fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(SectionGap))
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Deck B volume", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = state.volume,
-                onValueChange = { DjRemix.setVolume(it) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Deck A tempo ${(mainTempo * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = mainTempo,
-                onValueChange = { value ->
-                    mainTempo = value
-                    controller?.playbackParameters = PlaybackParameters(value)
-                },
-                valueRange = 0.5f..1.5f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Deck B tempo ${(state.tempo * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = state.tempo,
-                onValueChange = { DjRemix.setTempo(it) },
-                valueRange = 0.5f..1.5f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Deck B pitch ${(state.pitch * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = state.pitch,
-                onValueChange = { DjRemix.setPitch(it) },
-                valueRange = 0.5f..1.5f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Effects — deck B", style = MaterialTheme.typography.labelLarge)
-            Text("Echo ${(state.echo * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
-            Slider(value = state.echo, onValueChange = { DjRemix.setEcho(it) }, modifier = Modifier.fillMaxWidth())
-            Text("Filter ${(state.filter * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
-            Slider(value = state.filter, onValueChange = { DjRemix.setFilter(it) }, modifier = Modifier.fillMaxWidth())
-            Text("Reverb ${(state.reverb * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
-            Slider(value = state.reverb, onValueChange = { DjRemix.setReverb(it) }, modifier = Modifier.fillMaxWidth())
-            Text(
-                "Grab a vinyl to scratch — full turns, either way. " +
-                    "Drag its outer ring to pitch-bend.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row {
-                TextButton(onClick = {
-                    mainTempo = 1f
-                    controller?.playbackParameters = PlaybackParameters.DEFAULT
-                    DjRemix.setTempo(1f)
-                    DjRemix.setPitch(1f)
-                    DjRemix.setEcho(0f)
-                    DjRemix.setFilter(0f)
-                    DjRemix.setReverb(0f)
-                    controller?.volume = DjRemix.setCrossfade(0f)
-                }) { Text("Reset") }
-                if (song != null) {
-                    Button(onClick = { turnOff(); onCloseDj() }) { Text("Stop DJ") }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/**
- * A big vinyl disc. Angle is locked to playback position (200°/s at
- * 33⅓ rpm); grabbing it scratches with continuous rotation — the
- * hand can turn it a full turn back or forward, and further.
- * Smart DJ gestures animate an extra offset so its hands are visible.
- */
 @Composable
-private fun Deck(
-    deckIndex: Int,
-    gesture: SmartDj.Gesture,
-    label: String,
-    title: String,
-    artist: String,
-    artwork: String?,
-    spinning: Boolean,
-    discSize: Dp,
-    lockedAngle: Float,
-    onScratchStart: () -> Unit = {},
-    onScratch: (Float, Float) -> Unit = { _, _ -> },
-    onScratchEnd: (Float) -> Unit = {},
-    onBend: (Float) -> Unit = {},
-    onBendEnd: () -> Unit = {},
+private fun CircleIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(IconBtn).clip(CircleShape).background(Glass)
+            .border(1.dp, GlassLine, CircleShape).clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Cloud, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun DeckTag(letter: String, accent: Color) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(Glass)
+            .border(1.dp, GlassLine, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Text(letter, color = Cloud, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+}
+
+@Composable
+private fun TransportRow(
+    accent: Color, playing: Boolean, onPlayPause: () -> Unit, onCue: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Glass)
+                .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+                .clickable { onCue() }.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text("CUE", color = Cloud, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.width(16.dp))
+        // Calm glass play: one circle, one hairline. Accent only
+        // as a faint tint while playing — no ring, no double core.
+        Box(
+            Modifier.size(PlayBtn).clip(CircleShape)
+                .background(
+                    if (playing) accent.copy(alpha = 0.20f) else Glass,
+                )
+                .border(1.dp, GlassLine, CircleShape)
+                .clickable { onPlayPause() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (playing) "Pause" else "Play", tint = Cloud,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    label1: String, checked1: Boolean, label2: String, checked2: Boolean,
+    onChange1: (Boolean) -> Unit, onChange2: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label1, color = Cloud, fontSize = 14.sp, modifier = Modifier.width(80.dp))
+        Switch(checked = checked1, onCheckedChange = onChange1,
+            modifier = Modifier.scale(0.85f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = Muted, uncheckedTrackColor = Glass,
+                uncheckedBorderColor = GlassLine))
+        Spacer(Modifier.weight(1f))
+        Text(label2, color = Cloud, fontSize = 14.sp, modifier = Modifier.width(80.dp))
+        Switch(checked = checked2, onCheckedChange = onChange2,
+            modifier = Modifier.scale(0.85f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = Muted, uncheckedTrackColor = Glass,
+                uncheckedBorderColor = GlassLine))
+    }
+}
+
+@Composable
+private fun MixSlider(
+    label: String, value: Float, range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(80.dp))
+        Slider(
+            value = value, onValueChange = onChange, valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = Cloud,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+            ),
+            // End padding keeps the thumb at 100% clear of the value.
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        Text("${(value * 100).toInt()}%", color = Cloud, fontSize = 13.sp,
+            modifier = Modifier.width(56.dp).padding(start = 8.dp),
+            textAlign = TextAlign.End)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DeckColumn(
+    deckIndex: Int, gesture: SmartDj.Gesture, accent: Color, label: String,
+    title: String, artist: String, artwork: String?, spinning: Boolean,
+    discSize: Dp, lockedAngle: Float, empty: Boolean, onEmptyTap: () -> Unit,
+    onScratchStart: () -> Unit, onScratch: (Float, Float) -> Unit,
+    onScratchEnd: (Float) -> Unit, onBend: (Float) -> Unit, onBendEnd: () -> Unit,
 ) {
     var angle by remember { mutableFloatStateOf(0f) }
     var scratching by remember { mutableStateOf(false) }
@@ -584,27 +792,19 @@ private fun Deck(
         var last = 0L
         while (spinning && !scratching) {
             withFrameMillis { frame ->
-                if (last != 0L) angle += (frame - last) * 0.2f // 200°/s
+                if (last != 0L) angle += (frame - last) * 0.2f
                 last = frame
             }
         }
     }
-    LaunchedEffect(lockedAngle) {
-        if (!scratching && !spinning) angle = lockedAngle
-    }
+    LaunchedEffect(lockedAngle) { if (!scratching && !spinning) angle = lockedAngle }
     LaunchedEffect(gesture.id) {
         if (gesture.id == 0L || gesture.deck != deckIndex || scratching) return@LaunchedEffect
         when (gesture.kind) {
             SmartDj.GestureKind.SCRATCH -> gestureOffset.animateTo(
-                0f,
-                keyframes {
+                0f, keyframes {
                     durationMillis = 900
-                    0f at 0
-                    -80f at 180
-                    60f at 360
-                    -45f at 540
-                    25f at 720
-                    0f at 900
+                    0f at 0; -80f at 180; 60f at 360; -45f at 540; 25f at 720; 0f at 900
                 },
             )
             SmartDj.GestureKind.BACKSPIN -> {
@@ -620,122 +820,157 @@ private fun Deck(
         }
     }
     val shownAngle = angle + gestureOffset.value
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(discSize)) {
         Box(
-            Modifier.size(discSize).pointerInput(Unit) {
-                var lastTouchAngle = 0f
-                var lastTime = 0L
-                var velocity = 0f
-                var bending = false
-                fun touchAngle(offset: Offset): Float =
-                    Math.toDegrees(
-                        atan2(
-                            (offset.y - size.height / 2f).toDouble(),
-                            (offset.x - size.width / 2f).toDouble(),
-                        ),
-                    ).toFloat()
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        val radius = hypot(
-                            offset.x - size.width / 2f,
-                            offset.y - size.height / 2f,
-                        )
-                        // Outer ring = pitch bend, platter = scratch.
-                        bending = radius > size.width * 0.42f
-                        lastTouchAngle = touchAngle(offset)
-                        lastTime = System.currentTimeMillis()
-                        velocity = 0f
-                        if (!bending) {
-                            scratching = true
-                            onScratchStart()
+            Modifier.size(discSize)
+                .then(
+                    if (empty) Modifier.clickable { onEmptyTap() } else Modifier.pointerInput(Unit) {
+                        var lastTouchAngle = 0f
+                        var lastTime = 0L
+                        var velocity = 0f
+                        var bending = false
+                        fun touchAngle(offset: Offset): Float =
+                            Math.toDegrees(
+                                atan2(
+                                    (offset.y - size.height / 2f).toDouble(),
+                                    (offset.x - size.width / 2f).toDouble(),
+                                ),
+                            ).toFloat()
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                val radius = hypot(offset.x - size.width / 2f, offset.y - size.height / 2f)
+                                bending = radius > size.width * 0.42f
+                                lastTouchAngle = touchAngle(offset)
+                                lastTime = System.currentTimeMillis()
+                                velocity = 0f
+                                if (!bending) { scratching = true; onScratchStart() }
+                            },
+                            onDragEnd = {
+                                if (bending) onBendEnd() else { scratching = false; onScratchEnd(velocity) }
+                            },
+                            onDragCancel = {
+                                if (bending) onBendEnd() else { scratching = false; onScratchEnd(0f) }
+                            },
+                        ) { change, _ ->
+                            change.consume()
+                            val nowAngle = touchAngle(change.position)
+                            var delta = nowAngle - lastTouchAngle
+                            while (delta > 180f) delta -= 360f
+                            while (delta < -180f) delta += 360f
+                            lastTouchAngle = nowAngle
+                            val now = System.currentTimeMillis()
+                            val dt = (now - lastTime).coerceAtLeast(1L)
+                            lastTime = now
+                            velocity = velocity * 0.6f + (delta * 1000f / dt) * 0.4f
+                            if (bending) {
+                                onBend((1f + velocity / 2500f).coerceIn(0.92f, 1.08f))
+                            } else {
+                                angle += delta
+                                onScratch(delta, velocity)
+                            }
                         }
                     },
-                    onDragEnd = {
-                        if (bending) onBendEnd() else {
-                            scratching = false
-                            onScratchEnd(velocity)
-                        }
-                    },
-                    onDragCancel = {
-                        if (bending) onBendEnd() else {
-                            scratching = false
-                            onScratchEnd(0f)
-                        }
-                    },
-                ) { change, _ ->
-                    change.consume()
-                    val nowAngle = touchAngle(change.position)
-                    var delta = nowAngle - lastTouchAngle
-                    // Unwrap: continuous rotation, full turns either way.
-                    while (delta > 180f) delta -= 360f
-                    while (delta < -180f) delta += 360f
-                    lastTouchAngle = nowAngle
-                    val now = System.currentTimeMillis()
-                    val dt = (now - lastTime).coerceAtLeast(1L)
-                    lastTime = now
-                    val instant = delta * 1000f / dt
-                    velocity = velocity * 0.6f + instant * 0.4f
-                    if (bending) {
-                        onBend((1f + velocity / 2500f).coerceIn(0.92f, 1.08f))
-                    } else {
-                        angle += delta
-                        onScratch(delta, velocity)
-                    }
-                }
-            },
+                ),
             contentAlignment = Alignment.Center,
         ) {
+            // A real LP, like the old record players: black vinyl,
+            // fine grooves with track bands, paper label in the
+            // middle, small spindle hole dead centre. No dots.
             Canvas(Modifier.size(discSize).rotate(shownAngle)) {
-                drawCircle(Color(0xFF111111))
-                for (i in 1..6) {
-                    drawCircle(
-                        Color.White.copy(alpha = 0.10f),
-                        radius = size.minDimension / 2f * (0.52f + i * 0.075f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
-                    )
-                }
-                // Marker dot so rotation and backspin read clearly.
+                val r = size.minDimension / 2f
+                val c = center
+                // Vinyl body, slightly lighter toward the label.
                 drawCircle(
-                    Color.White.copy(alpha = 0.9f),
-                    radius = 6f,
-                    center = Offset(center.x, center.y - size.minDimension * 0.42f),
+                    Brush.radialGradient(
+                        listOf(Color(0xFF1A1A1E), Color(0xFF0B0B0D), Color(0xFF050506)),
+                        center = c, radius = r,
+                    ),
+                    radius = r,
+                )
+                // Lead-in groove at the edge.
+                drawCircle(
+                    Color.White.copy(alpha = 0.05f), radius = r * 0.965f,
+                    style = Stroke(width = r * 0.012f),
+                )
+                // Fine grooves between the big artwork label
+                // (0.29r) and the edge, wider smooth track bands
+                // between songs. Quiet alphas — no harsh lines.
+                var groove = 0.37f
+                var band = 0
+                while (groove < 0.95f) {
+                    val inBandGap = band % 9 == 8
+                    if (!inBandGap) {
+                        drawCircle(
+                            Color.White.copy(alpha = if (band % 3 == 0) 0.045f else 0.025f),
+                            radius = r * groove,
+                            style = Stroke(width = 1f),
+                        )
+                    }
+                    groove += 0.016f
+                    band++
+                }
+                // Run-out / dead wax: smooth ring before the label.
+                drawCircle(
+                    Color.White.copy(alpha = 0.04f), radius = r * 0.335f,
+                    style = Stroke(width = r * 0.04f),
+                )
+                // Edge: one faint hairline, nothing harsh.
+                drawCircle(
+                    Color.White.copy(alpha = 0.07f), radius = r * 0.995f,
+                    style = Stroke(width = 1f),
                 )
             }
-            if (artwork != null) {
+            // Artwork label: big, 58% of the disc, song picture clear.
+            if (empty) {
+                Column(
+                    Modifier.size(discSize * 0.58f).clip(CircleShape)
+                        .background(Color(0xFF17171B))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Rounded.Add, "Add song", tint = Cloud,
+                        modifier = Modifier.size(24.dp))
+                    Text("Add song", color = Cloud, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold)
+                }
+            } else if (artwork != null) {
                 AsyncImage(
-                    model = artwork,
-                    contentDescription = null,
+                    model = artwork, contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(discSize * 0.44f).clip(CircleShape)
+                    modifier = Modifier.size(discSize * 0.58f).clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                         .rotate(shownAngle),
                 )
             } else {
                 Box(
-                    Modifier.size(discSize * 0.44f).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                    Modifier.size(discSize * 0.58f).clip(CircleShape)
+                        .background(Color(0xFF232328))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Text("♪", color = MaterialTheme.colorScheme.onPrimary) }
+                ) { Text("♪", color = Cloud, fontSize = 22.sp) }
             }
+            // Spindle hole: small, clean, exactly in the centre.
             Box(
-                Modifier.size(12.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface),
+                Modifier.align(Alignment.Center).size(7.dp).clip(CircleShape)
+                    .background(Color.Black)
+                    .border(0.5.dp, Color.White.copy(alpha = 0.30f), CircleShape),
             )
+            // Tag fully inside disc bounds, above vinyl.
+            Box(
+                Modifier.align(Alignment.TopStart).padding(4.dp).zIndex(2f),
+            ) { DeckTag(label, accent) }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(8.dp))
         Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+            title, color = Cloud, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().height(24.dp),
         )
         Text(
-            artist,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+            artist, color = Muted, fontSize = 13.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().height(20.dp),
         )
     }
 }

@@ -29,8 +29,15 @@ object DjScratchBuffer {
     @Volatile private var windowStartMs = 0L
     @Volatile private var playhead = 0.0 // samples in window
     @Volatile private var targetRate = 0.0
+    @Volatile private var targetGain = 1.0
     @Volatile private var running = false
     @Volatile private var generation = 0
+    // Pre-decoded window, filled when a deck loads so the first grab
+    // scratches the real song instantly instead of waiting on decode
+    // while a synth chirp covers the gap (Mostafa: «مبتذل… عايزه حقيقي»).
+    @Volatile private var cachedUri: String? = null
+    @Volatile private var cachedStartMs = 0L
+    @Volatile private var cachedPcm: FloatArray? = null
 
     val ready: Boolean get() = pcm != null
 
@@ -38,12 +45,39 @@ object DjScratchBuffer {
      * Decode the window and start the playhead at [centerMs].
      * [uri] may be a local content/file uri or an http stream url.
      */
+    /** Decode the window ahead of time (deck load), no sound. */
+    fun preload(uri: String?, headers: Map<String, String>, centerMs: Long) {
+        if (uri.isNullOrBlank() || uri == cachedUri) return
+        Thread {
+            val decoded = runCatching { decode(uri, headers, centerMs) }.getOrNull()
+            if (decoded != null) {
+                cachedUri = uri
+                cachedStartMs = decoded.first
+                cachedPcm = decoded.second
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
     fun grab(uri: String?, headers: Map<String, String>, centerMs: Long) {
         stop()
         val gen = ++generation
         pcm = null
         targetRate = 0.0
         if (uri.isNullOrBlank()) return
+        val cached = cachedPcm
+        if (uri == cachedUri && cached != null &&
+            centerMs in cachedStartMs..(cachedStartMs + cached.size * 1000L / RATE)
+        ) {
+            windowStartMs = cachedStartMs
+            pcm = cached
+            playhead = ((centerMs - windowStartMs).coerceAtLeast(0L) * RATE / 1000).toDouble()
+            running = true
+            Thread { renderLoop(gen) }.apply { isDaemon = true; start() }
+            // Refresh the window around the new centre for next time.
+            cachedUri = null
+            preload(uri, headers, centerMs)
+            return
+        }
         Thread {
             val decoded = runCatching { decode(uri, headers, centerMs) }.getOrNull()
             if (decoded != null && gen == generation) {
@@ -61,10 +95,61 @@ object DjScratchBuffer {
         targetRate = (degreesPerSecond / 200.0).coerceIn(-8.0, 8.0)
     }
 
+    /**
+     * Smart DJ's scratch: the real song, rocked back and forth by a
+     * virtual hand. Returns false when the song cannot be decoded —
+     * caller may then use the quiet synth as a last resort.
+     */
+    suspend fun playBurst(
+        uri: String?,
+        headers: Map<String, String>,
+        centerMs: Long,
+        millis: Long = 900,
+    ): Boolean {
+        grab(uri, headers, centerMs)
+        var waited = 0L
+        while (!ready && waited < 2_500) {
+            kotlinx.coroutines.delay(50); waited += 50
+        }
+        if (!ready) { release(); return false }
+        val steps = (millis / 45).toInt().coerceAtLeast(1)
+        for (i in 0 until steps) {
+            val t = i.toDouble() / steps
+            updateVelocity((kotlin.math.sin(t * Math.PI * 6) * 1100).toFloat())
+            kotlinx.coroutines.delay(45)
+        }
+        release()
+        return true
+    }
+
+    /**
+     * Perform a scratch technique: real song PCM driven by the
+     * pattern's hand velocity + crossfader gain automation,
+     * beat-timed by [DjBrain.pattern]. False if undecodable.
+     */
+    suspend fun playPattern(
+        uri: String?, headers: Map<String, String>, centerMs: Long,
+        technique: DjBrain.ScratchTechnique, beatMs: Long,
+    ): Boolean {
+        grab(uri, headers, centerMs)
+        var waited = 0L
+        while (!ready && waited < 2_500) { kotlinx.coroutines.delay(50); waited += 50 }
+        if (!ready) { release(); return false }
+        for (step in DjBrain.pattern(technique, beatMs)) {
+            updateVelocity(step.velocity)
+            targetGain = step.gain.toDouble()
+            kotlinx.coroutines.delay(step.millis)
+        }
+        targetGain = 1.0
+        release()
+        return true
+    }
+
     fun release() {
         generation++
         running = false
         targetRate = 0.0
+        targetGain = 1.0
         pcm = null
     }
 
@@ -104,7 +189,7 @@ object DjScratchBuffer {
                     val frac = (playhead - idx).toFloat()
                     val a = samples.getOrNull(idx) ?: 0f
                     val b = samples.getOrNull(idx + 1) ?: 0f
-                    val v = (a + (b - a) * frac) * 0.9f
+                    val v = (a + (b - a) * frac) * 0.9f * targetGain.toFloat()
                     chunk[i] = (v.coerceIn(-1f, 1f) * 32767).toInt().toShort()
                     if (idx < 0 || idx >= samples.size - 1) {
                         // Ran off the decoded window: hold at the edge.

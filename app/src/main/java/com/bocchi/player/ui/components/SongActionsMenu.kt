@@ -71,6 +71,7 @@ import com.bocchi.player.data.OfflinePlaylists
 import com.bocchi.player.download.DownloadState
 import com.bocchi.player.download.Downloads
 import com.bocchi.player.playback.DjRemix
+import com.bocchi.player.playback.SmartDj
 import com.bocchi.player.playback.SleepTimer
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.ui.components.thumbnailBorder
@@ -358,7 +359,12 @@ fun SongActionsMenu(
                 accent = palette.accent,
             ) {
                 if (!isRemix) {
+                    // Setup ends here: putting the second song on
+                    // starts the mix properly — deck B blends in,
+                    // the AI reads both songs, tools go live.
                     AppSettings.setDjModeEnabled(true)
+                    AppSettings.setSmartDjEnabled(true)
+                    SmartDj.setEnabled(true)
                     DjRemix.start(remixContext, song)
                 }
                 // Two songs on the decks: the player becomes the DJ
