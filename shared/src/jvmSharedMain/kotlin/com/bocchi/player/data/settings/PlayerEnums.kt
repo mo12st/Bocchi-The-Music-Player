@@ -42,11 +42,11 @@ enum class PlayerTheme {
 /** How the karaoke lyrics are dressed: colour, glow and type. */
 enum class KaraokeTheme(val label: String) {
     CLASSIC("Classic"),
-    NEON("Neon"),
-    SUNSET("Sunset"),
-    OCEAN("Ocean"),
-    GOLD("Gold"),
-    MONO("Mono"),
+    NEON("Aurora"),
+    SUNSET("Golden Hour"),
+    OCEAN("Midnight"),
+    GOLD("Rose"),
+    MONO("Pearl"),
 }
 
 /** The surface that was last open inside the expanded player. */

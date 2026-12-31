@@ -244,10 +244,7 @@ private const val GLOW_ALPHA = 0.62f
  */
 private val GLOW_RADIUS = 6.dp
 
-/** One karaoke dress: sung-word colour, bloom strength/size, and type. */
-private enum class KaraokeBackdrop { SPOTLIGHT, NEON_GRID, SUNSET, OCEAN_WAVES, GOLD_STAGE, MONO_LINES }
-private enum class KaraokeHighlight { GLOW, PILL, UNDERLINE, BAR }
-
+/** One karaoke dress: calm premium aurora palette, elegant type, soft glow. */
 private data class KaraokeLook(
     val color: Color,
     val glowScale: Float,
@@ -256,91 +253,59 @@ private data class KaraokeLook(
     val fontWeight: FontWeight,
     val fontStyle: FontStyle,
     val letterSpacing: Float,
-    val backdrop: KaraokeBackdrop = KaraokeBackdrop.SPOTLIGHT,
-    val highlight: KaraokeHighlight = KaraokeHighlight.GLOW,
-    val activeScale: Float = 1f,
+    val top: Color,
+    val bottom: Color,
+    val orb: Color,
+    val activeScale: Float = 1.02f,
 )
 
 private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
-    KaraokeTheme.CLASSIC -> KaraokeLook(Color.White, 1f, GLOW_RADIUS, null, FontWeight.ExtraBold, FontStyle.Normal, 0f, KaraokeBackdrop.SPOTLIGHT, KaraokeHighlight.GLOW, 1f)
-    KaraokeTheme.NEON -> KaraokeLook(Color(0xFF39FF88), 1.6f, 10.dp, FontFamily.Monospace, FontWeight.Black, FontStyle.Normal, 0.5f, KaraokeBackdrop.NEON_GRID, KaraokeHighlight.PILL, 1.04f)
-    KaraokeTheme.SUNSET -> KaraokeLook(Color(0xFFFF9E5E), 1.3f, 9.dp, FontFamily.Cursive, FontWeight.Bold, FontStyle.Italic, 0.2f, KaraokeBackdrop.SUNSET, KaraokeHighlight.UNDERLINE, 1.02f)
-    KaraokeTheme.OCEAN -> KaraokeLook(Color(0xFF5EC8FF), 1.2f, 8.dp, FontFamily.SansSerif, FontWeight.ExtraBold, FontStyle.Normal, 0.3f, KaraokeBackdrop.OCEAN_WAVES, KaraokeHighlight.UNDERLINE, 1.02f)
-    KaraokeTheme.GOLD -> KaraokeLook(Color(0xFFFFD35E), 1.4f, 9.dp, FontFamily.Serif, FontWeight.Bold, FontStyle.Normal, 0.4f, KaraokeBackdrop.GOLD_STAGE, KaraokeHighlight.PILL, 1.03f)
-    KaraokeTheme.MONO -> KaraokeLook(Color(0xFFE8E8E8), 0.35f, 3.dp, FontFamily.Monospace, FontWeight.Bold, FontStyle.Normal, 1f, KaraokeBackdrop.MONO_LINES, KaraokeHighlight.BAR, 1f)
+    // Enum names are persisted in settings; labels carry the calm names.
+    KaraokeTheme.CLASSIC -> KaraokeLook(Color.White, 1f, GLOW_RADIUS, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF1A2340), Color(0xFF2A1B3D), Color(0xFF7FA8FF))
+    KaraokeTheme.NEON -> KaraokeLook(Color(0xFFBFE3FF), 1.15f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF12233F), Color(0xFF341F4D), Color(0xFF5EC8FF))
+    KaraokeTheme.SUNSET -> KaraokeLook(Color(0xFFFFE3C2), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF33200F), Color(0xFF4D2A18), Color(0xFFFFBE6E))
+    KaraokeTheme.OCEAN -> KaraokeLook(Color(0xFFD6D9FF), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF0D1024), Color(0xFF1E1A3E), Color(0xFFAAAAFF))
+    KaraokeTheme.GOLD -> KaraokeLook(Color(0xFFFFD9E4), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF331423), Color(0xFF47203A), Color(0xFFFF96B4))
+    KaraokeTheme.MONO -> KaraokeLook(Color(0xFFF2F2F5), 0.8f, 7.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
+        Color(0xFF17181C), Color(0xFF23242B), Color(0xFFC9CCD6))
 }
 
-/** Real themed stage behind the lyrics — not just a colour swap. Light Canvas, static unless playing. */
+/**
+ * Calm aurora stage behind the lyrics, Apple Music style: a deep gradient
+ * wash and two large soft orbs of light drifting very slowly. Cheap Canvas,
+ * static unless playing, no patterns competing with the words.
+ */
 @Composable
 private fun KaraokeStage(look: KaraokeLook, playing: Boolean, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "karaokeStage")
     val phase by transition.animateFloat(
         initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
         label = "karaokePhase",
     )
     val t = if (playing) phase else 0.25f
     Canvas(modifier) {
-        val w = size.width; val h = size.height; val c = look.color
-        when (look.backdrop) {
-            KaraokeBackdrop.SPOTLIGHT -> {
-                drawCircle(c.copy(alpha = 0.10f), radius = w * 0.55f, center = center)
-                drawCircle(c.copy(alpha = 0.06f), radius = w * 0.85f, center = center)
-            }
-            KaraokeBackdrop.NEON_GRID -> {
-                val step = w / 8f
-                for (i in 0..8) {
-                    drawLine(c.copy(alpha = 0.10f), Offset(i * step, 0f), Offset(i * step, h), 1.5f)
-                    drawLine(c.copy(alpha = 0.07f), Offset(0f, i * h / 8f), Offset(w, i * h / 8f), 1.5f)
-                }
-                drawCircle(c.copy(alpha = 0.16f), radius = w * 0.28f,
-                    center = Offset(w * (0.2f + 0.6f * t), h * 0.3f))
-                drawCircle(Color(0xFFFF3DF2).copy(alpha = 0.12f), radius = w * 0.22f,
-                    center = Offset(w * (0.8f - 0.6f * t), h * 0.7f))
-            }
-            KaraokeBackdrop.SUNSET -> {
-                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color(0xFF3B1055).copy(alpha = 0.55f), Color(0xFFFF6B35).copy(alpha = 0.28f), Color.Transparent)))
-                drawCircle(Color(0xFFFFB35E).copy(alpha = 0.35f), radius = w * 0.30f,
-                    center = Offset(w / 2f, h * (0.72f - 0.08f * t)))
-                drawLine(c.copy(alpha = 0.35f), Offset(0f, h * 0.72f), Offset(w, h * 0.72f), 2f)
-            }
-            KaraokeBackdrop.OCEAN_WAVES -> {
-                for (row in 0..5) {
-                    val yBase = h * (0.18f + row * 0.14f)
-                    var prev: Offset? = null
-                    for (i in 0..40) {
-                        val x = w * i / 40f
-                        val y = yBase + kotlin.math.sin((i / 40f * 6.28f) + t * 6.28f + row) * h * 0.018f
-                        val pt = Offset(x, y)
-                        prev?.let { drawLine(c.copy(alpha = 0.16f - row * 0.015f), it, pt, 2.5f) }
-                        prev = pt
-                    }
-                }
-            }
-            KaraokeBackdrop.GOLD_STAGE -> {
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(w * 0.42f, 0f); lineTo(w * 0.58f, 0f)
-                    lineTo(w * 0.95f, h); lineTo(w * 0.05f, h); close()
-                }
-                drawPath(path, c.copy(alpha = 0.10f))
-                for (i in 0..28) {
-                    val x = ((i * 137) % 100) / 100f * w
-                    val y = (((i * 89) % 100) / 100f + t * 0.15f) % 1f * h
-                    drawCircle(c.copy(alpha = 0.35f), radius = 2.2f, center = Offset(x, y))
-                }
-            }
-            KaraokeBackdrop.MONO_LINES -> {
-                for (i in 0..24) {
-                    drawLine(Color.White.copy(alpha = 0.045f),
-                        Offset(0f, i * h / 24f), Offset(w, i * h / 24f), 1f)
-                }
-                drawRect(Color.White.copy(alpha = 0.10f),
-                    topLeft = Offset(w * 0.04f, h * 0.04f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.92f, h * 0.92f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f))
-            }
-        }
+        val w = size.width; val h = size.height
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(look.top.copy(alpha = 0.55f), look.bottom.copy(alpha = 0.55f), Color.Transparent)))
+        val drift = kotlin.math.sin(t * 6.283f) * w * 0.06f
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(look.orb.copy(alpha = 0.20f), Color.Transparent)),
+            radius = w * 0.75f,
+            center = Offset(w * 0.82f + drift, h * 0.22f),
+        )
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(look.orb.copy(alpha = 0.13f), Color.Transparent)),
+            radius = w * 0.65f,
+            center = Offset(w * 0.12f - drift, h * 0.82f),
+        )
     }
 }
 
@@ -1022,6 +987,7 @@ private fun SweptLyricLine(
                             inset = glowRoom.toPx(),
                             peak = WORD_RISE.toPx(),
                             growth = growth,
+                            glowColor = color,
                         )
                     }
                 }
@@ -1212,6 +1178,7 @@ private fun ContentDrawScope.riseWith(
     inset: Float,
     peak: Float,
     growth: CharGrowth,
+    glowColor: Color = Color.White,
 ) {
     if (!line.isLifted(positionMs)) {
         drawContent()
@@ -1259,9 +1226,28 @@ private fun ContentDrawScope.riseWith(
                     start, end, top, bottom, inset, peak, em, growth,
                 )
             } else {
-                // Only what is off the floor gets room above the row to be off
-                // it in; see [top].
-                sliceRisen(from, top - peak, to, bottom, -lift * peak)
+                // Glow pop (Mostafa's pick): the word being sung grows and
+                // glows smoothly on the same lift curve that raises it, then
+                // settles back as the next word takes over. Previous and
+                // upcoming words stay flat and dim under the sweep.
+                val pop = 1f + 0.16f * lift
+                val cx = (from + to) / 2f
+                val cy = (top + bottom) / 2f - lift * peak
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(glowColor.copy(alpha = 0.30f * lift), Color.Transparent)),
+                    radius = maxOf(to - from, bottom - top) * 0.9f,
+                    center = Offset(cx, cy),
+                )
+                val over = (to - from) * (pop - 1f) / 2f
+                clipShiftedDown(
+                    left = from - over, top = top - peak * GROW_HEADROOM,
+                    right = to + over, bottom = bottom, dy = -lift * peak,
+                ) {
+                    scale(pop, pop, Offset(cx, (top + bottom) / 2f)) {
+                        this@riseWith.drawContent()
+                    }
+                }
             }
             at = end
             edge = to
@@ -2438,23 +2424,6 @@ internal fun LyricsPanel(
                 // text gets the full column and wraps where the panel does.
                 val shape = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (!isActive) Modifier else when (look.highlight) {
-                            KaraokeHighlight.PILL -> Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(look.color.copy(alpha = 0.14f))
-                            KaraokeHighlight.UNDERLINE -> Modifier.drawBehind {
-                                drawLine(look.color.copy(alpha = 0.8f),
-                                    Offset(0f, size.height - 3f),
-                                    Offset(size.width * 0.55f, size.height - 3f), 5f)
-                            }
-                            KaraokeHighlight.BAR -> Modifier.drawBehind {
-                                drawRect(look.color.copy(alpha = 0.9f),
-                                    size = androidx.compose.ui.geometry.Size(6f, size.height))
-                            }
-                            KaraokeHighlight.GLOW -> Modifier
-                        },
-                    )
                     // The lane the other voice sings in, kept clear. Applied
                     // before the layer below so the row scales about the edge
                     // it is actually written from.
