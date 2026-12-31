@@ -10,15 +10,20 @@ import com.bocchi.player.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /**
  * Bocchi ships as a sideloaded APK off GitHub Releases rather than through
@@ -52,14 +57,69 @@ object AppUpdateChecker {
     )
 
     private const val CACHE_SUBDIR = "updates"
+    private const val MAX_DOWNLOAD_ATTEMPTS = 8
 
     // The list, not ".../releases/latest": GitHub's "latest" never returns a
     // pre-release, and every test build is one, so a phone on 0.1.5 was told it
     // was up to date while 0.1.6 sat on the releases page.
     private const val RELEASES_URL =
-        "https://api.github.com/repos/mo12st/Bocchi-The-Music-Player/releases?per_page=30"
+        "https://api.github.com/repos/mo12st/Bocchi-The-Music-Player/releases?per_page=100"
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * Dedicated updater transport. GitHub asset URLs 302 to a signed CDN URL;
+     * redirects must be followed explicitly, and a 38 MB APK on a weak mobile
+     * link needs far longer than the shared client's 30 s read timeout between
+     * chunks. No call timeout: total time is bounded by the retry loop, not by
+     * an arbitrary wall clock that kills a slow-but-progressing download.
+     * Uses [Http.transportClient] so no ambient WebDAV credential can ride
+     * along to GitHub or its CDN.
+     */
+    private val updateClient: OkHttpClient by lazy {
+        Http.transportClient.newBuilder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private fun userAgent(): String =
+        "Bocchi/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})"
+
+    private fun githubRequest(url: String): Request.Builder = Request.Builder()
+        .url(url)
+        .header("User-Agent", userAgent())
+        .header("Accept", "application/vnd.github+json")
+
+    /** HTTP statuses worth another attempt (throttling / transient server side). */
+    internal fun isRetryableStatus(code: Int): Boolean =
+        code == 408 || code == 425 || code == 429 || code in 500..599
+
+    /** Exponential backoff with a cap; attempt is 1-based. */
+    internal fun retryDelayMs(attempt: Int): Long =
+        minOf(30_000L, 1_000L shl minOf(attempt - 1, 5))
+
+    /** Start offset from a `Content-Range: bytes <start>-<end>/<total>` header. */
+    internal fun contentRangeStart(header: String?): Long? =
+        header?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
+
+    /**
+     * The single newest release carrying our APK — always the latest directly,
+     * however many intermediate versions were skipped. Never the next-oldest
+     * step: a phone on 1.0.50 with 1.0.58 published is offered 1.0.58.
+     */
+    internal fun selectLatestRelease(releases: List<JsonObject>): JsonObject? =
+        releases.reduceOrNull { best, r ->
+            val a = r["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
+            val b = best["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
+            if (isNewer(a, b)) r else best
+        }
 
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val available = _available.asStateFlow()
@@ -87,12 +147,21 @@ object AppUpdateChecker {
     }
 
     suspend fun check(): CheckResult = withContext(Dispatchers.IO) {
+        // Transient aborts (the reported "Software caused connection abort")
+        // must not read as "no update": retry the metadata fetch a few times.
+        var body: String? = null
+        for (attempt in 1..3) {
+            body = runCatching {
+                updateClient.newCall(githubRequest(RELEASES_URL).build()).execute().use { response ->
+                    if (!response.isSuccessful) null else response.body?.string()
+                }
+            }.getOrNull()
+            if (body != null) break
+            if (attempt < 3) delay(retryDelayMs(attempt))
+        }
+        val text = body ?: return@withContext CheckResult.Failed
         runCatching {
-            val request = Request.Builder().url(RELEASES_URL).build()
-            val body = Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching CheckResult.Failed
-            val releases = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)
+            val releases = (json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonArray)
                 ?.mapNotNull { it as? JsonObject }
                 ?.filter { it["draft"]?.jsonPrimitive?.contentOrNull != "true" }
                 ?.filter { r ->
@@ -100,11 +169,9 @@ object AppUpdateChecker {
                     selectUpdateApk(r, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX) != null
                 }
                 .orEmpty()
-            val release = releases.reduceOrNull { best, r ->
-                val a = r["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
-                val b = best["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
-                if (isNewer(a, b)) r else best
-            } ?: return@runCatching CheckResult.UpToDate(BuildConfig.VERSION_NAME)
+            // Always the newest release directly, skipping intermediates.
+            val release = selectLatestRelease(releases)
+                ?: return@runCatching CheckResult.UpToDate(BuildConfig.VERSION_NAME)
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching CheckResult.Failed
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching CheckResult.Failed
             val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
@@ -134,7 +201,11 @@ object AppUpdateChecker {
      * out whether a leftover file is still good.
      */
     suspend fun clearCache(context: Context) = withContext(Dispatchers.IO) {
-        File(context.cacheDir, CACHE_SUBDIR).listFiles()?.forEach { it.delete() }
+        // Finished APKs go; a .part stays so an interrupted update resumes
+        // instead of restarting from zero on the next launch.
+        File(context.cacheDir, CACHE_SUBDIR).listFiles()
+            ?.filter { !it.name.endsWith(".part") }
+            ?.forEach { it.delete() }
     }
 
     /**
@@ -211,54 +282,90 @@ object AppUpdateChecker {
 
         runCatching {
             val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
-            // Drop anything left over from an earlier attempt.
-            dir.listFiles()?.forEach { it.delete() }
             val target = File(dir, "bocchi-${info.version}.apk")
+            val partial = File(dir, "bocchi-${info.version}.apk.part")
+            // Drop other versions' leftovers, never this version's partial:
+            // resuming it is the whole point after a connection abort.
+            dir.listFiles()?.forEach {
+                if (it != partial && it != target) it.delete()
+            }
+            if (target.exists()) target.delete()
+            val expectedSize = info.apkSize
+            if (expectedSize != null && partial.length() > expectedSize) partial.delete()
 
-            val request = Request.Builder().url(url).build()
-            val digest = MessageDigest.getInstance("SHA-256")
-            var readTotal = 0L
-            Http.client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
-                val body = response.body ?: error("Empty download body")
-                val total = body.contentLength().takeIf { it > 0 }
-
-                body.byteStream().use { input ->
-                    target.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            if (downloadCancelled) {
-                                target.delete()
-                                _download.value = DownloadState.Idle
-                                return@withContext
+            var lastError: Exception? = null
+            var completed = expectedSize != null && partial.length() == expectedSize
+            var attempt = 0
+            while (!completed && attempt < MAX_DOWNLOAD_ATTEMPTS) {
+                attempt++
+                try {
+                    val resumeFrom = partial.length()
+                    val request = Request.Builder().url(url)
+                        .header("User-Agent", userAgent())
+                        .header("Accept", "application/octet-stream")
+                        // Identity: a gzip body would make Content-Length and
+                        // Range offsets disagree with the bytes on disk.
+                        .header("Accept-Encoding", "identity")
+                        .apply {
+                            if (resumeFrom > 0) header("Range", "bytes=$resumeFrom-")
+                        }
+                        .build()
+                    updateClient.newCall(request).execute().use { response ->
+                        when {
+                            response.code == 416 && expectedSize != null &&
+                                partial.length() == expectedSize -> completed = true
+                            response.code == 206 -> {
+                                val start = contentRangeStart(response.header("Content-Range"))
+                                check(start == resumeFrom) {
+                                    "Resume offset mismatch: asked $resumeFrom, got $start"
+                                }
+                                appendBody(response, partial, append = true, expectedSize)
                             }
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            digest.update(buffer, 0, read)
-                            readTotal += read
-                            total?.let {
-                                _download.value =
-                                    DownloadState.Downloading((readTotal.toFloat() / it).coerceIn(0f, 1f))
+                            response.isSuccessful -> {
+                                // Server ignored Range (or fresh download):
+                                // start over rather than append a full body
+                                // onto a partial and corrupt the APK.
+                                appendBody(response, partial, append = false, expectedSize)
                             }
+                            isRetryableStatus(response.code) ->
+                                throw IOException("Download failed: HTTP ${response.code}")
+                            else -> error("Download failed: HTTP ${response.code}")
                         }
                     }
+                    completed = expectedSize == null || partial.length() == expectedSize
+                    if (!completed) {
+                        throw IOException(
+                            "Connection closed at ${partial.length()} of $expectedSize bytes",
+                        )
+                    }
+                } catch (e: Exception) {
+                    if (downloadCancelled) {
+                        // Keep the partial: tapping Download again resumes.
+                        _download.value = DownloadState.Idle
+                        return@withContext
+                    }
+                    lastError = e
+                    // A short/corrupt resume offset will never heal by
+                    // retrying the same Range; drop it and restart clean.
+                    if (e.message?.contains("Resume offset mismatch") == true) partial.delete()
+                    if (attempt < MAX_DOWNLOAD_ATTEMPTS) delay(retryDelayMs(attempt))
                 }
             }
-            val actual = digest.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
-            val expectedSize = info.apkSize
+            if (!completed) throw lastError ?: IOException("Download failed")
+
+            val actual = sha256(partial)
             val failure = when {
-                expectedSize != null && readTotal != expectedSize -> "Downloaded APK size does not match the release"
+                expectedSize != null && partial.length() != expectedSize ->
+                    "Downloaded APK size does not match the release"
                 info.apkSha256 != null && !info.apkSha256.equals(actual, ignoreCase = true) ->
                     "Downloaded APK failed its SHA-256 check"
                 else -> null
             }
             if (failure != null) {
-                // Never leave a file that failed verification where a later
-                // install could pick it up.
-                target.delete()
+                partial.delete()
                 error(failure)
             }
+            check(partial.renameTo(target)) { "Could not finalize downloaded APK" }
             _download.value = DownloadState.Ready(target)
         }.onFailure { error ->
             _download.value = if (downloadCancelled) {
@@ -267,6 +374,47 @@ object AppUpdateChecker {
                 DownloadState.Failed(error.message ?: "Download failed")
             }
         }
+    }
+
+    /** Streams one response body to [partial], reporting overall progress. */
+    private fun appendBody(
+        response: okhttp3.Response,
+        partial: File,
+        append: Boolean,
+        expectedSize: Long?,
+    ) {
+        val body = response.body ?: error("Empty download body")
+        var written = if (append) partial.length() else 0L
+        body.byteStream().use { input ->
+            FileOutputStream(partial, append).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    if (downloadCancelled) throw IOException("Download cancelled")
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    output.write(buffer, 0, read)
+                    written += read
+                    expectedSize?.takeIf { it > 0 }?.let {
+                        _download.value =
+                            DownloadState.Downloading((written.toFloat() / it).coerceIn(0f, 1f))
+                    }
+                }
+                output.flush()
+            }
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
     }
 
     /** Stops an in-flight download; the next read loop sees this and bails. */

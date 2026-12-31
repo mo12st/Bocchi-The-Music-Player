@@ -50,3 +50,33 @@ class UpdateAssetSelectionTest {
         assertEquals(false, AppUpdateChecker.isExpectedPackage(null, "com.bocchi.player"))
     }
 }
+
+class UpdateResumeAndLatestTest {
+    @Test
+    fun `latest release is offered directly skipping intermediates`() {
+        fun rel(tag: String) = Json.parseToJsonElement("""{"tag_name":"$tag"}""").jsonObject
+        val picked = AppUpdateChecker.selectLatestRelease(
+            listOf(rel("v1.0.51"), rel("v1.0.58"), rel("v1.0.53"), rel("v1.0.9")),
+        )
+        org.junit.Assert.assertEquals(
+            "v1.0.58",
+            picked?.get("tag_name")?.let { (it as kotlinx.serialization.json.JsonPrimitive).content },
+        )
+    }
+
+    @Test
+    fun `retryable statuses and backoff`() {
+        org.junit.Assert.assertTrue(AppUpdateChecker.isRetryableStatus(429))
+        org.junit.Assert.assertTrue(AppUpdateChecker.isRetryableStatus(503))
+        org.junit.Assert.assertFalse(AppUpdateChecker.isRetryableStatus(404))
+        org.junit.Assert.assertEquals(1_000L, AppUpdateChecker.retryDelayMs(1))
+        org.junit.Assert.assertEquals(30_000L, AppUpdateChecker.retryDelayMs(20))
+    }
+
+    @Test
+    fun `content range start parses`() {
+        org.junit.Assert.assertEquals(12345L, AppUpdateChecker.contentRangeStart("bytes 12345-99999/100000"))
+        org.junit.Assert.assertNull(AppUpdateChecker.contentRangeStart(null))
+        org.junit.Assert.assertNull(AppUpdateChecker.contentRangeStart("bytes */100000"))
+    }
+}
