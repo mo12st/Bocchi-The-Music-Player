@@ -25,6 +25,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.bocchi.player.data.innertube.StreamResolver
 import com.bocchi.player.data.model.ArtistRef
 import com.bocchi.player.data.model.NOTIFICATION_ART_PX
 import com.bocchi.player.data.model.PlaybackSourceType
@@ -1052,6 +1053,17 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     val requestedIndex = startIndex.coerceIn(songs.indices)
     val queueStart = playable.indexOfFirst { it.index >= requestedIndex }
         .takeIf { it >= 0 } ?: playable.lastIndex
+    // Resolve in parallel with everything below. Building a long queue's
+    // media items and the session round trip used to sit *in front of* the
+    // stream resolve, which only started when ExoPlayer opened the item —
+    // tap, wait, then start resolving. Warming the picked track and the two
+    // after it now overlaps the resolve with the queue build; it is
+    // coalesced and cached, so the player's own open joins the same walk or
+    // reads the finished URL, and background walks never spend extraction
+    // ahead of the tap itself.
+    queueSongs.drop(queueStart).take(3)
+        .filter { it.localUri == null && SourceRegistry.parseTrackKey(it.videoId) == null }
+        .forEach { StreamResolver.warm(it.videoId) }
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
         Bundle.EMPTY,

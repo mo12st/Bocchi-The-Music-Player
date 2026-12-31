@@ -167,7 +167,7 @@ object AudioCache {
      * skips into a single fetch of wherever the listener lands, and leaves the
      * player's opening burst holding the cache entry alone — see [fetchWhole].
      */
-    private const val PREFETCH_DELAY_MS = 8_000L
+    private const val PREFETCH_DELAY_MS = 2_500L
 
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
@@ -183,20 +183,20 @@ object AudioCache {
      * early is worth it purely to keep a fast run of skips from ever landing
      * on a track that has to resolve cold.
      *
-     * One, not three, and the difference is not the round trips. While every
-     * player client is being refused, *every* warm-up falls through to NewPipe
-     * extraction — the one step in this app that does not share out when it is
-     * run concurrently, but collapses: 1.8s alone against 30.3s with three in
-     * flight. Warming three tracks ahead therefore did not cost three cheap
-     * resolves in the background, it cost the track the listener was waiting on
-     * a thirty-second start. See
-     * [StreamResolver][com.bocchi.player.data.innertube.StreamResolver]'s
-     * extraction gate, which serialises what is left of that.
+     * Three again, now that a background warm-up cannot fall through to
+     * NewPipe extraction. That fall-through was the reason this was cut to
+     * one: while every player client is being refused, every warm-up became
+     * an extraction — 1.8s alone against 30.3s with three in flight — and
+     * warming three tracks ahead cost the track the listener was waiting on
+     * a thirty-second start. Background resolves now stop at InnerTubeX (see
+     * [StreamResolver.resolve]'s `background`), so three warm-ups are three
+     * handfuls of small round trips, staggered, and extraction stays the
+     * foreground open's alone.
      */
-    private const val QUEUE_LOOKAHEAD = 1
+    private const val QUEUE_LOOKAHEAD = 3
 
     /** Spacing between queued resolves, so warming the queue never competes with the track actually playing. */
-    private const val QUEUE_RESOLVE_STAGGER_MS = 500L
+    private const val QUEUE_RESOLVE_STAGGER_MS = 250L
 
     /** How many upcoming tracks are worth gathering for [prefetchQueue] — the caller doesn't need to know why. */
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
@@ -435,6 +435,14 @@ object AudioCache {
      * what the watch is handed, and the other way round.
      */
     const val WATCH_READ_PARAM = "watch_read"
+
+    /**
+     * Marks a read-ahead fetch, so the resolver knows nobody is listening to
+     * this open yet and must not spend extraction on it — see
+     * [StreamResolver.resolve]'s `background`. The cache key is built from
+     * `v` alone, so the marker never splits an entry.
+     */
+    const val BACKGROUND_READ_PARAM = "bg_read"
 
     private val keyFactory = CacheKeyFactory { spec ->
         val key = phoneKey(spec)
@@ -1496,14 +1504,20 @@ object AudioCache {
                     }
                 }
                 launch {
-                    delay(PREFETCH_DELAY_MS)
+                    // No PREFETCH_DELAY here: that grace period protects the
+                    // playing track's opening burst from competing *bytes*.
+                    // A URL resolve is a handful of small round trips, and
+                    // delaying it eight seconds meant a skip inside those
+                    // eight seconds — or a short track — landed on a cold
+                    // resolve anyway, which is the slow start read-ahead
+                    // exists to prevent.
                     for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).let { if (cacheBytes) it.drop(1) else it }) {
                         // A track already pinned to another source has no use
                         // for a YouTube URL: nothing will ask for one, and
                         // minting it spends a client walk to fill a cache entry
                         // that is never read.
                         if (id == next && warmed != null) continue
-                        runCatching { StreamResolver.resolve(id) }
+                        runCatching { StreamResolver.resolve(id, background = true) }
                             .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
                     }
@@ -1545,7 +1559,7 @@ object AudioCache {
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     .getOrNull()
                 val stream = addon ?: runCatching {
-                    val url = StreamResolver.resolve(id)
+                    val url = StreamResolver.resolve(id, background = true)
                     SourceStream(url, headers = StreamResolver.mediaHeadersFor(url))
                 }
                     .onFailure {
@@ -1636,7 +1650,7 @@ object AudioCache {
 
     /** @return true once every range of [videoId] is on disk. */
     private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
+        val total = runCatching { StreamResolver.contentLength(videoId, background = true) }.getOrNull()
             ?: return false
 
         var position = 0L
@@ -1923,7 +1937,7 @@ object AudioCache {
         if (!analysisHeadsInFlight.add(videoId)) return
         scope.launch {
             try {
-                val total = runCatching { StreamResolver.contentLength(videoId) }
+                val total = runCatching { StreamResolver.contentLength(videoId, background = true) }
                     .onFailure {
                         TrackLog.w(TAG, "contentLength failed for $videoId: ${it.message}", videoId)
                     }
@@ -2363,7 +2377,7 @@ object AudioCache {
      * from a track played earlier, or skipped back to — costs only the rest.
      */
     private suspend fun fetch(videoId: String, position: Long, length: Long) =
-        fetch(videoId, Uri.parse("bocchi://watch?v=$videoId"), position, length)
+        fetch(videoId, Uri.parse("bocchi://watch?v=$videoId&$BACKGROUND_READ_PARAM=1"), position, length)
 
     /**
      * [pinKey] forces the write to land under [cacheKey] instead of wherever

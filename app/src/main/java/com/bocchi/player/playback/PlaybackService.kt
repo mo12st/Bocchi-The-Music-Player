@@ -1639,6 +1639,11 @@ class PlaybackService : MediaLibraryService() {
             }
             val videoId = dataSpec.uri.getQueryParameter("v")
                 ?: return@Resolver dataSpec
+            // A read-ahead open: nobody is listening to it yet, so its resolve
+            // must never spend extraction ahead of a tap — see
+            // [AudioCache.BACKGROUND_READ_PARAM].
+            val backgroundRead =
+                dataSpec.uri.getQueryParameter(AudioCache.BACKGROUND_READ_PARAM) != null
             // Direct Source Stream holds every playback open of a track that
             // is neither playing nor next inside the window: read-ahead and
             // ExoPlayer's own early preparation of the next item alike. Not
@@ -1800,7 +1805,9 @@ class PlaybackService : MediaLibraryService() {
             if (!SourceResolver.canSubstituteForYouTube()) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) {
+                            StreamResolver.resolve(videoId, background = backgroundRead)
+                        }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -1836,7 +1843,9 @@ class PlaybackService : MediaLibraryService() {
             if (AudioCache.heldByYouTube(dataSpec.key ?: AudioCache.cacheKeyOf(dataSpec.uri))) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) {
+                            StreamResolver.resolve(videoId, background = backgroundRead)
+                        }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -1861,6 +1870,7 @@ class PlaybackService : MediaLibraryService() {
                 resolveWithModulePriority(
                     videoId = videoId,
                     target = SourceResolver.targetIn(dataSpec.uri),
+                    background = backgroundRead,
                 )
             }
             when (won) {
@@ -6595,6 +6605,7 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun resolveWithModulePriority(
         videoId: String,
         target: TrackMatcher.Target,
+        background: Boolean = false,
     ): Resolved {
         // A substitute already broke this track once — see
         // [StreamChoice.refuseSubstitutes]. Racing the modules again would find
@@ -6605,7 +6616,7 @@ class PlaybackService : MediaLibraryService() {
         // handing over the search that just cost three attempts would only
         // schedule a fourth.
         if (StreamChoice.substitutesRefused(videoId)) {
-            return Resolved.YouTube(StreamResolver.resolve(videoId))
+            return Resolved.YouTube(StreamResolver.resolve(videoId, background = background))
         }
         if (DirectSourceGate.isActive()) return resolveDirect(videoId, target)
         NerdStats.onLosslessRaceStart(videoId)
@@ -6622,7 +6633,7 @@ class PlaybackService : MediaLibraryService() {
         // that need it, and an async that fails without ever being awaited is
         // an unhandled exception in this service's scope.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            runCatching { StreamResolver.resolve(videoId) }
+            runCatching { StreamResolver.resolve(videoId, background = background) }
         }
 
         // First past the post. A null because [lookup] won is a module miss; a
@@ -6748,6 +6759,14 @@ class PlaybackService : MediaLibraryService() {
      * short cut before the first note rather than a YouTube start and a seam.
      */
     private suspend fun resolveDirect(videoId: String, target: TrackMatcher.Target): Resolved {
+        // YouTube resolves beside the addon lookup, not after it. The addon
+        // still gets first claim on the track, but a slow addon no longer
+        // adds its whole wait in front of a cold YouTube walk — the two
+        // waits overlap, and whichever path serves the track, the other
+        // answer is already cached.
+        val youtubeWarm = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+            runCatching { StreamResolver.resolve(videoId) }
+        }
         val direct = runCatching { DirectSourceGate.lookup(videoId, target) }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull()
@@ -6764,7 +6783,7 @@ class PlaybackService : MediaLibraryService() {
             about = videoId,
         )
         val url = try {
-            StreamResolver.resolve(videoId)
+            youtubeWarm.await().getOrThrow()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // YouTube cannot serve it, so a lookup still running is all that

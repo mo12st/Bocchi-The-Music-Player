@@ -65,14 +65,18 @@ object DirectSourceGate {
      * How long playback waits for the addons before falling back to YouTube.
      *
      * Shorter than [WINDOW_MS] on purpose: a lookup started when the window
-     * opens is answered or given up on with ten seconds still to go, which is
-     * time for the YouTube fallback to resolve and buffer before the blend.
+     * opens is answered or given up on with time still to go for the YouTube
+     * fallback to buffer before the blend — and that fallback now resolves
+     * beside the lookup rather than after it, so the wait is the only thing
+     * this number buys. Fifteen seconds of it was a song that took very long
+     * to open whenever an addon was slow; six is still a generous addon
+     * answer, and a later one swaps in under the music.
      *
      * A limit on the wait, not on the lookup, which runs on until the addon
      * client answers or gives up: a cold FLAC can take an addon longer than
      * this to produce.
      */
-    const val LOOKUP_TIMEOUT_MS = 15_000L
+    const val LOOKUP_TIMEOUT_MS = 6_000L
 
     /**
      * Whether Direct Source Stream is on *and* has an addon to stream from.

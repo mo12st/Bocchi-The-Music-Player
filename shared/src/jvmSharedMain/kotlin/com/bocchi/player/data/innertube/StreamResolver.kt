@@ -277,8 +277,19 @@ object StreamResolver {
      * Results are held briefly — see [recent]. Resolving is the slow part of
      * starting a track, and ExoPlayer asks again for every re-open: each seek
      * outside the buffer, and each range the cache fills in.
+     *
+     * @param background a warm-up nobody is listening to yet (read-ahead, a
+     *   tap's parallel pre-resolve of the tracks after the picked one). A
+     *   background walk never falls through to NewPipe extraction: extraction
+     *   is serialised behind [extractionGate] and CPU-bound, so a warm-up
+     *   holding it is a tap on another track waiting seconds behind work
+     *   nobody asked to hear — the priority inversion behind "some songs take
+     *   very long to open" whenever the player clients are being refused.
+     *   InnerTubeX still warms the URL cache, which is the cheap half; if it
+     *   finds nothing, extraction is left for the foreground open, which is
+     *   the one caller entitled to spend it.
      */
-    suspend fun resolve(videoId: String): String {
+    suspend fun resolve(videoId: String, background: Boolean = false): String {
         init
 
         recent[videoId]
@@ -290,7 +301,7 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        val stream = coalescedResolve(videoId)
+        val stream = coalescedResolve(videoId, allowExtraction = !background)
 
         // The container carries no bitrate field, so this is the only place the
         // real figure is ever known.
@@ -298,6 +309,26 @@ object StreamResolver {
         stream.loudnessDb?.let { loudness[videoId] = it }
         remember(videoId, stream.url)
         return stream.url
+    }
+
+    /**
+     * Fire-and-forget background warm-up of [videoId]'s URL, for the moment a
+     * tap names the queue: the picked track and the ones after it resolve
+     * while the queue's media items are still being built, instead of the
+     * resolve starting only once ExoPlayer opens the item. Coalesced and
+     * cached, so a warm-up that loses to the real open costs nothing, and
+     * extraction-free, so it can never hold [extractionGate] against a tap.
+     */
+    fun warm(videoId: String) {
+        if (recent[videoId]?.let { MonotonicClock.nowMs() - it.at < URL_TTL_MS } == true) return
+        resolverScope.async(TrackLog.about(videoId)) {
+            runCatching { resolve(videoId, background = true) }
+                .onFailure {
+                    if (it !is CancellationException) {
+                        TrackLog.d(TAG, "warm-up skipped $videoId: ${it.message}", about = videoId)
+                    }
+                }
+        }
     }
 
     /** Per-track loudness, read once and kept for as long as the process runs. */
@@ -407,18 +438,36 @@ object StreamResolver {
      * single largest producer of lines in the log, and every one of them was
      * previously filed against whatever happened to be playing while the walk
      * ran, which for read-ahead is the track before this one.
-     */    private suspend fun coalescedResolve(videoId: String): Stream {
-        inFlight[videoId]?.let { return it.await() }
+     */    private suspend fun coalescedResolve(videoId: String, allowExtraction: Boolean): Stream {
+        inFlight[videoId]?.let { running ->
+            // A foreground caller joining a background walk gets its answer
+            // when it has one — but a background walk that came up empty
+            // never tried extraction, so its failure is not the foreground's
+            // answer. Fall through and walk again with extraction allowed
+            // rather than failing a tap on a warm-up's cheaper attempt.
+            if (allowExtraction && !running.allowExtraction) {
+                joinedOrNull(running)?.let { return it }
+            } else {
+                return running.deferred.await()
+            }
+        }
         // Started lazily so that losing the race below costs nothing: the walk
         // that gets discarded has not run a line, so cancelling it fires no
         // requests and leaves no half-finished deferred behind.
-        val walk = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
-            resolveUncached(videoId)
+        val deferred = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
+            resolveUncached(videoId, allowExtraction)
         }
+        val walk = Walk(deferred, allowExtraction)
         val running = inFlight.putIfAbsent(videoId, walk)
         if (running != null) {
-            walk.cancel()
-            return running.await()
+            deferred.cancel()
+            if (allowExtraction && !running.allowExtraction) {
+                joinedOrNull(running)?.let { return it }
+                // The background walk is done and empty; take its place.
+                inFlight.remove(videoId, running)
+                return coalescedResolve(videoId, allowExtraction)
+            }
+            return running.deferred.await()
         }
         // Unregistered by the walk's own completion rather than by the awaiter,
         // which is the difference between coalescing and only appearing to.
@@ -434,27 +483,69 @@ object StreamResolver {
         // resolves for one track, 4472ms and 4620ms, 2.8s of them concurrent,
         // each paying for the other's round trips. The doc comment above
         // promised one walk per videoId and the finally guaranteed the opposite.
-        walk.invokeOnCompletion { inFlight.remove(videoId, walk) }
-        walk.start()
-        return walk.await()
+        deferred.invokeOnCompletion { inFlight.remove(videoId, walk) }
+        deferred.start()
+        return deferred.await()
     }
 
-    private val inFlight = ConcurrentHashMap<String, Deferred<Stream>>()
+    /** [running]'s answer, or null when it failed — cancellation still propagates. */
+    private suspend fun joinedOrNull(running: Walk): Stream? = try {
+        running.deferred.await()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    private class Walk(val deferred: Deferred<Stream>, val allowExtraction: Boolean)
+
+    private val inFlight = ConcurrentHashMap<String, Walk>()
+
+    /** When a background walk last found nothing for a track; see [resolveUncached]. */
+    private val backgroundFailedAt = ConcurrentHashMap<String, Long>()
+
+    private fun backgroundJustFailed(videoId: String): Boolean {
+        val at = backgroundFailedAt[videoId] ?: return false
+        if (MonotonicClock.nowMs() - at < BACKGROUND_FAILURE_TTL_MS) return true
+        backgroundFailedAt.remove(videoId)
+        return false
+    }
+
+    private const val BACKGROUND_FAILURE_TTL_MS = 30_000L
 
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private suspend fun resolveUncached(videoId: String): Stream {
+    private suspend fun resolveUncached(videoId: String, allowExtraction: Boolean = true): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            // A background walk that just came up empty already paid the
+            // InnerTubeX walk; a foreground retry repeating it before
+            // extraction would double the wait it exists to shorten.
+            val innerTubeX = if (allowExtraction && backgroundJustFailed(videoId)) {
+                TrackLog.d(TAG, "$videoId: background walk just failed; going straight to extraction")
+                null
+            } else {
+                timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            }
+            innerTubeX
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist
                     // and then ends. Live is played from its HLS playlist.
-                    if (!isLiveUrl(found.url)) found
+                    // A background warm-up skips the HLS lookup too: it sits
+                    // behind the same extraction gate.
+                    if (!isLiveUrl(found.url) || !allowExtraction) found
                     else timed("$videoId live HLS") { liveHlsStream(videoId) } ?: found
                 }
                 ?: run {
+                    if (!allowExtraction) {
+                        // Not a verdict about the track — extraction was
+                        // never tried. The foreground open retries with it,
+                        // and [backgroundJustFailed] keeps it from repeating
+                        // the InnerTubeX walk this one just paid for.
+                        backgroundFailedAt[videoId] = MonotonicClock.nowMs()
+                        throw IOException("Background warm-up deferred extraction for $videoId")
+                    }
                     TrackLog.w(TAG, "InnerTubeX found no usable stream for $videoId; falling back to extraction")
                     timed("$videoId newPipeStream") { newPipeStream(videoId, ::pickForQuality) }
                 }
@@ -776,10 +867,13 @@ object StreamResolver {
     /**
      * How long the first ask has before a second starts beside it. A healthy
      * resolve, a player request and its probe, takes about half a second; one
-     * still without a playable link at a second and a half is stuck on
-     * something, a slow client or a slow connection.
+     * still without a playable link past that is stuck on something, a slow
+     * client or a slow connection, and every extra hundred milliseconds of
+     * patience is silence the listener sits in. 700ms keeps the hedge off the
+     * healthy path while starting the parallel ask while it can still win
+     * the start, not merely finish second.
      */
-    private const val HEDGE_DELAY_MS = 1_500L
+    private const val HEDGE_DELAY_MS = 700L
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {
@@ -1115,7 +1209,10 @@ object StreamResolver {
             .build()
     }
 
-    private const val PROBE_TIMEOUT_SECONDS = 6L
+    // A probe is a yes/no question with 16KB to read; three seconds is already
+    // generous on a shaped connection, and six was silence added to every
+    // start whose first client was being trickled.
+    private const val PROBE_TIMEOUT_SECONDS = 3L
 
     /** Where googlevideo stops authorising some clients' URLs (InnerTubeX: "CDN 403 after 1 MiB"). */
     private const val AUTH_BOUNDARY_BYTES = 1024L * 1024
@@ -1469,8 +1566,8 @@ object StreamResolver {
      * so read-ahead would have no way to know when it was finished. Resolving
      * is memoised, so asking costs nothing beyond the first time.
      */
-    suspend fun contentLength(videoId: String): Long? =
-        resolve(videoId).toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
+    suspend fun contentLength(videoId: String, background: Boolean = false): Long? =
+        resolve(videoId, background).toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
 
     private class Resolved(val url: String, val at: Long)
 
@@ -1490,13 +1587,19 @@ object StreamResolver {
     private const val URL_TTL_MS = 20 * 60 * 1000L
 
     /** Enough for the queue in hand; this is a latency cache, not a store. */
-    private const val MAX_REMEMBERED = 32
+    private const val MAX_REMEMBERED = 64
 
     private fun remember(videoId: String, url: String) {
-        if (recent.size >= MAX_REMEMBERED) {
+        if (recent.size >= MAX_REMEMBERED && videoId !in recent) {
             val cutoff = MonotonicClock.nowMs() - URL_TTL_MS
             recent.entries.removeAll { it.value.at < cutoff }
-            if (recent.size >= MAX_REMEMBERED) recent.clear()
+            // Evict the oldest, never clear: clearing threw away every warmed
+            // URL in the queue at once, so the next several skips all resolved
+            // cold — a self-inflicted slow start every 32 tracks.
+            while (recent.size >= MAX_REMEMBERED) {
+                val oldest = recent.entries.minByOrNull { it.value.at } ?: break
+                recent.remove(oldest.key)
+            }
         }
         recent[videoId] = Resolved(url, MonotonicClock.nowMs())
     }
