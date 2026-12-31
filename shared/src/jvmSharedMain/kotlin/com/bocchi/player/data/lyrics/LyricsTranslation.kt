@@ -371,8 +371,8 @@ object LyricsTranslation {
      */
     private fun modelVariant(target: String): String = when {
         !target.equals(MASRI_CODE, ignoreCase = true) -> "model-$target-v1"
-        geminiKey()?.isNotBlank() == true -> "masri-gemini-v14"
-        else -> "masri-llm-v14"
+        geminiKey()?.isNotBlank() == true -> "masri-gemini-v15"
+        else -> "masri-llm-v15"
     }
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
 
@@ -899,7 +899,32 @@ object LyricsTranslation {
         "يداك" to "إيدك", "ترتجفان" to "بترعش", "ترتجف" to "بترعش",
         "المزيد من" to "كمان", "نادرًا ما" to "قليل لما", "نادرا ما" to "قليل لما",
         "أواصل" to "بكمل", "تنهي" to "تخلص", "أخريين" to "كمان",
-        "بعضنا البعض" to "بعض", "لا تحترمني" to "مش بتحترمني",
+        "بعضنا البعض" to "بعض",
+        "لا تحترمني" to "مش بتحترمني",
+        "إلى" to "ل", "لكن" to "بس", "لذلك" to "عشان كده", "هكذا" to "كده",
+        "اليوم" to "النهارده", "غدًا" to "بكره", "بكرة" to "بكره", "غدا" to "بكره", "أمس" to "إمبارح",
+        "دائمًا" to "دايمًا", "دائما" to "دايمًا", "حقًا" to "بجد", "حقا" to "بجد",
+        "ربما" to "يمكن", "بالتأكيد" to "أكيد", "قليلًا" to "شوية", "قليلا" to "شوية",
+        "كثيرًا" to "كتير", "كثيرا" to "كتير", "جيدًا" to "كويس", "جيدا" to "كويس",
+        "سعيد" to "مبسوط", "سعيدة" to "مبسوطة", "وحيد" to "لوحدي", "وحيدة" to "لوحدي",
+        "أذهب" to "بروح", "أرى" to "بشوف", "أشعر" to "حاسس", "أظن" to "فاكر",
+        "أعتقد" to "فاكر", "أتمنى" to "نفسي", "أحبك" to "بحبك", "أكره" to "بكره",
+        "أخاف" to "خايف", "أنسى" to "بنسي", "أتذكر" to "فاكر", "أبكي" to "بعيط",
+        "أضحك" to "بضحك", "أعرف" to "عارف", "أفهم" to "فاهم", "أنتظر" to "مستني",
+        "أحتاج" to "محتاج", "أحاول" to "بحاول", "أعيش" to "عايش", "أموت" to "بموت",
+        "هم" to "هما", "أنتم" to "إنتو", "تلك" to "دي", "هؤلاء" to "دول",
+        "دون" to "من غير", "نحو" to "ناحية", "ثم" to "وبعدين", "بينما" to "و",
+        "رغم" to "رغم إن", "علشان" to "عشان", "لأني" to "عشان أنا", "لأن" to "عشان",
+        "حين" to "لما", "متى" to "إمتى", "كم" to "كام", "أي" to "أنهي",
+        "كل شيء" to "كل حاجة", "لا شيء" to "ولا حاجة", "شيء" to "حاجة",
+        "رجل" to "راجل", "امرأة" to "ست", "فتاة" to "بنت", "صبي" to "ولد",
+        "منزل" to "بيت", "سيارة" to "عربية", "هاتف" to "موبايل", "نقود" to "فلوس",
+        "المال" to "الفلوس", "طعام" to "أكل", "شراب" to "شرب", "عمل" to "شغل",
+        "وظيفة" to "شغلانة", "صديق" to "صاحب", "أصدقاء" to "صحاب",
+        "الآن" to "دلوقتي", "فورًا" to "حالًا", "فورا" to "حالًا",
+        "سأذهب" to "هروح", "سأرى" to "هشوف", "سأكون" to "هكون", "سوف أكون" to "هكون",
+        "لن أذهب" to "مش هروح", "لا أريد" to "مش عايز", "لا أعرف" to "مش عارف",
+        "لا أستطيع" to "مش قادر", "لا أفهم" to "مش فاهم", "لا أحب" to "مش بحب",
     )
 
     internal fun egyptianize(line: String): String {
@@ -943,7 +968,7 @@ object LyricsTranslation {
             "أيضا", "جدا", "الآن", "ماذا", "لماذا", "أريد", "أستطيع", "يجب",
             "طوال", "كلما", "عندما", "أتنفس", "كيف", "أنت", "نحن", "هم",
             "يبدو", "دعونا", "شيئا", "شيئًا", "هل", "أين", "لديك", "أواصل",
-            "نادرا", "نادرًا", "المزيد", "اثنان", "ثلاثة", "تقل",
+            "نادرا", "نادرًا", "المزيد", "اثنان", "ثلاثة", "تقل", "لكن", "لذلك", "هكذا", "اليوم", "غدا", "أمس", "دائما", "حقا", "ربما", "قليلا", "كثيرا", "أذهب", "أرى", "أشعر", "أظن", "أتمنى", "أنسى", "أتذكر", "أبكي", "تلك", "هؤلاء", "دون", "نحو", "ثم", "بينما", "لأن", "حين", "متى", "رجل", "امرأة", "فتاة", "منزل", "سيارة", "هاتف", "نقود", "سأذهب", "سأكون",
         )
         val words = text.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
         if (words.any { it in banned }) return true
@@ -1081,7 +1106,7 @@ object LyricsTranslation {
             append(source.name).append(" song into spoken Cairo Egyptian. Carry meaning, character, emotion and context; never translate word by word. It must sound written in Egyptian from the start — would an Egyptian singer say it this way? If it sounds translated or fusha, rewrite it. ")
             append("PRIORITY: natural Egyptian > tone/character > literal accuracy. Same length as the source, simple, no added explanation, invitation or filler. Keep gender/person right (وحشاني female, وحشني male, never وحشتني). party = سهرة, never فرحة. ")
             append("NEVER fusha (إذا، الذي، هذا، سوف، ليس، أيضا، جدا، الآن، ماذا، لماذا، كيف، أريد، يجب، عندما، يبدو، لا تقل، اثنان، ثلاثة); say لو، اللي، ده، مش، عايز، عشان، كده، أوي، دلوقتي، إزاي، ليه، إيه، معايا، اتنين، تلاتة. ")
-            append("IDIOMS: use the established Egyptian equivalent, never literal, never force an unrelated proverb: what's done is done = اللي فات مات; once in a blue moon = كل فين وفين; speak of the devil = جبنا سيرة القط جه ينط; reading between your lines = بقرا اللي بين سطور كلامك; I couldn't care less = مش فارق معايا أصلًا; I wasn't born yesterday = أنا مش عبيط يعني; there's a party, do you wanna go = في سهرة، تيجي؟; because I miss you all the time = عشان وحشاني طول الوقت. ")
+            append("GRAMMAR pure Egyptian only, zero fusha words: negation مش/ما...ش (مش عايز، ما أعرفش), future هـ (هروح), present بـ (بروح، بحبك), عشان not لأن, بس not لكن, كده not هكذا, النهارده/بكره/إمبارح, دايمًا, يمكن, شوية, كتير, مبسوط, لوحدي, نفسي, حاسس, مستني, إنتو/هما/دول. Every single word must be spoken Egyptian; if one word is fusha the line is wrong. ")\n            append("IDIOMS: use the established Egyptian equivalent, never literal, never force an unrelated proverb: what's done is done = اللي فات مات; once in a blue moon = كل فين وفين; speak of the devil = جبنا سيرة القط جه ينط; reading between your lines = بقرا اللي بين سطور كلامك; I couldn't care less = مش فارق معايا أصلًا; I wasn't born yesterday = أنا مش عبيط يعني; there's a party, do you wanna go = في سهرة، تيجي؟; because I miss you all the time = عشان وحشاني طول الوقت. ")
             if (source.code != "en") {
                 append("SOURCE LANGUAGE: ").append(source.name).append(", NOT English. ")
                 if (gloss != null) append("The literal English gloss under each line is its meaning — adapt that meaning, never guess from how the words look. ")
