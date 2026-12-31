@@ -161,6 +161,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     var deckBAngle by remember { mutableFloatStateOf(0f) }
     var addHint by remember { mutableStateOf(false) }
     var scratchingAny by remember { mutableStateOf(false) }
+    // Live positions for the two seek bars (A = main player,
+    // B = remix deck). 250 ms keeps the thumbs honest without
+    // recomposing the whole page every frame.
+    var posA by remember { mutableLongStateOf(0L) }
+    var durA by remember { mutableLongStateOf(0L) }
+    var posB by remember { mutableLongStateOf(0L) }
+    var durB by remember { mutableLongStateOf(0L) }
     LaunchedEffect(controller) {
         while (true) {
             mainPlaying = controller?.isPlaying == true
@@ -168,7 +175,11 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
             controller?.mediaMetadata?.title?.toString()?.let { mainTitle = it }
             controller?.mediaMetadata?.artist?.toString()?.let { mainArtist = it }
             controller?.mediaMetadata?.artworkUri?.toString()?.let { mainArt = it }
-            delay(500)
+            posA = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            durA = controller?.duration?.takeIf { it > 0 } ?: 0L
+            posB = DjRemix.positionMs().coerceAtLeast(0L)
+            durB = DjRemix.durationMs()
+            delay(250)
         }
     }
     // Pre-decode both decks so the first grab scratches the real song.
@@ -484,7 +495,29 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     )
                 }
 
-                Spacer(Modifier.height(SectionGap))
+                Spacer(Modifier.height(RowGap))
+                // Progress / seek for BOTH songs, full width so the
+                // timing of each deck can be lined up precisely.
+                // Dragging previews the target time; the seek lands
+                // on release (no buffering storm mid-drag).
+                DeckSeekBar(
+                    label = "A", positionMs = posA, durationMs = durA,
+                    enabled = mainLoaded && durA > 0,
+                    onSeek = { target ->
+                        controller?.seekTo(target)
+                        posA = target
+                    },
+                )
+                DeckSeekBar(
+                    label = "B", positionMs = posB, durationMs = durB,
+                    enabled = song != null && durB > 0,
+                    onSeek = { target ->
+                        DjRemix.seekB(target)
+                        posB = target
+                    },
+                )
+
+                Spacer(Modifier.height(RowGap))
                 // Crossfader: 48dp row, A/B labels in 24dp columns.
                 Row(
                     Modifier.fillMaxWidth().height(40.dp)
@@ -1016,6 +1049,89 @@ private fun ToggleRow(
     }
 }
 
+private fun formatDeckTime(ms: Long): String {
+    if (ms <= 0L) return "0:00"
+    val totalSec = ms / 1000
+    val h = totalSec / 3600
+    val m = (totalSec % 3600) / 60
+    val s = totalSec % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/**
+ * One deck's progress bar: A/B tag, elapsed, seek slider, total.
+ * While dragging, the elapsed label previews the target time and
+ * the seek is applied once, on release. [compact] is the mini
+ * player's slim variant (no total, shorter row).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeckSeekBar(
+    label: String,
+    positionMs: Long,
+    durationMs: Long,
+    enabled: Boolean,
+    compact: Boolean = false,
+    onSeek: (Long) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var dragFraction by remember(label) { mutableStateOf<Float?>(null) }
+    val liveFraction = if (durationMs > 0)
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    val shownFraction = dragFraction ?: liveFraction
+    val shownMs = if (durationMs > 0) (shownFraction * durationMs).toLong() else 0L
+    Row(
+        Modifier.fillMaxWidth().height(if (compact) 24.dp else 36.dp)
+            .alpha(if (enabled) 1f else 0.38f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, fontSize = if (compact) 11.sp else 13.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(20.dp), textAlign = TextAlign.Center)
+        Text(
+            formatDeckTime(shownMs), color = Cloud,
+            fontSize = if (compact) 11.sp else 12.sp,
+            modifier = Modifier.width(if (compact) 36.dp else 44.dp),
+            textAlign = TextAlign.End,
+        )
+        Slider(
+            enabled = enabled,
+            value = shownFraction,
+            onValueChange = { dragFraction = it },
+            onValueChangeFinished = {
+                dragFraction?.let { fraction ->
+                    if (durationMs > 0) onSeek((fraction * durationMs).toLong())
+                }
+                dragFraction = null
+            },
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = Cloud, activeTrackColor = scheme.primary,
+                inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+            ),
+            thumb = {
+                Box(Modifier.size(if (compact) 12.dp else 16.dp).clip(CircleShape)
+                    .background(Cloud).border(1.dp, GlassLine, CircleShape))
+            },
+            track = { pos ->
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.22f))) {
+                    Box(Modifier.fillMaxWidth(pos.value.coerceIn(0f, 1f))
+                        .height(4.dp).background(scheme.primary))
+                }
+            },
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
+        if (!compact) {
+            Text(
+                if (durationMs > 0) formatDeckTime(durationMs) else "--:--",
+                color = Muted, fontSize = 12.sp,
+                modifier = Modifier.width(44.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun SectionLabel(text: String) {
     // Generous line height + padding: 11sp in a 16dp box clipped
@@ -1325,11 +1441,19 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
     // The mini button runs the whole mix, so its icon follows
     // either deck, not just deck B.
     var eitherPlaying by remember { mutableStateOf(false) }
+    var miniPosA by remember { mutableLongStateOf(0L) }
+    var miniDurA by remember { mutableLongStateOf(0L) }
+    var miniPosB by remember { mutableLongStateOf(0L) }
+    var miniDurB by remember { mutableLongStateOf(0L) }
     LaunchedEffect(state.song?.videoId) {
         while (true) {
             DjRemix.mainTitle()?.let { polledTitleA = it }
             DjRemix.mainArtwork()?.let { polledArtA = it }
             eitherPlaying = DjRemix.eitherPlaying()
+            miniPosA = DjRemix.mainPositionMs().coerceAtLeast(0L)
+            miniDurA = DjRemix.mainDurationMs()
+            miniPosB = DjRemix.positionMs().coerceAtLeast(0L)
+            miniDurB = DjRemix.durationMs()
             delay(500)
         }
     }
@@ -1399,5 +1523,17 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
             )
             Text("B", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
+        // Slim seek bars for both decks, so either song's timing
+        // can be adjusted without opening the DJ page.
+        DeckSeekBar(
+            label = "A", positionMs = miniPosA, durationMs = miniDurA,
+            enabled = miniDurA > 0, compact = true,
+            onSeek = { target -> DjRemix.mainSeek(target); miniPosA = target },
+        )
+        DeckSeekBar(
+            label = "B", positionMs = miniPosB, durationMs = miniDurB,
+            enabled = state.song != null && miniDurB > 0, compact = true,
+            onSeek = { target -> DjRemix.seekB(target); miniPosB = target },
+        )
     }
 }

@@ -728,7 +728,17 @@ object DjRemix {
         }
     }
 
-    fun seekB(millis: Long) { player?.seekTo(millis.coerceAtLeast(0L)) }
+    fun seekB(millis: Long) {
+        val exo = player ?: return
+        val dur = exo.duration.takeIf { it > 0 }
+        val target = millis.coerceAtLeast(0L).let { if (dur != null) it.coerceAtMost(dur) else it }
+        exo.seekTo(target)
+        // Scrubbing back from the end revives the deck: it is no
+        // longer "ended", so Play resumes from the scrubbed point
+        // instead of restarting from the top.
+        if (_state.value.ended && (dur == null || target < dur))
+            _state.value = _state.value.copy(ended = false, playing = exo.playWhenReady)
+    }
     fun playB() {
         if (_state.value.ended || player?.playbackState == Player.STATE_ENDED) player?.seekTo(0)
         player?.play(); _state.value = _state.value.copy(playing = true, ended = false)
