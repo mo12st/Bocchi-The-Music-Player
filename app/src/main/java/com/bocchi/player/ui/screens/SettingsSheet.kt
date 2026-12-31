@@ -1124,8 +1124,9 @@ fun SettingsScreen(
                             checked = djMode,
                             onCheckedChange = { on ->
                                 if (on) {
-                                    AppSettings.setDjModeEnabled(true)
-                                    openDjGuarded()
+                                    if (openDjGuarded()) {
+                                        AppSettings.setDjModeEnabled(true)
+                                    }
                                 } else {
                                     DjRemix.turnOff(context)
                                     AppSettings.setDjModeEnabled(false)

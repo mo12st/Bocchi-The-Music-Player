@@ -1233,9 +1233,12 @@ object AppSettings {
         // One-time reset: DJ/Smart DJ were auto-enabled by adding a
         // second song; they now stay OFF until his explicit toggle.
         if (!prefs.getBoolean(KEY_DJ_EXPLICIT_ONLY, false)) {
+            // commit(), not apply(): he turned DJ off and it came back
+            // ON — an async apply() lost to a crash/kill before flush
+            // resurrects the persisted true. Synchronous from here.
             prefs.edit().putBoolean(KEY_DJ_MODE, false)
                 .putBoolean(KEY_SMART_DJ, false)
-                .putBoolean(KEY_DJ_EXPLICIT_ONLY, true).apply()
+                .putBoolean(KEY_DJ_EXPLICIT_ONLY, true).commit()
         }
         djModeEnabled.value = prefs.getBoolean(KEY_DJ_MODE, false)
         karaokeTheme.value = runCatching {
@@ -1636,7 +1639,9 @@ object AppSettings {
 
     fun setDjModeEnabled(value: Boolean) {
         djModeEnabled.value = value
-        prefs.edit().putBoolean(KEY_DJ_MODE, value).apply()
+        // commit(): OFF must survive a crash/kill, never resurrect.
+        if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_DJ_MODE, value).commit()
+        if (!value) setSmartDjEnabled(false)
     }
 
     fun setKaraokeTheme(value: KaraokeTheme) {
@@ -1646,7 +1651,7 @@ object AppSettings {
 
     fun setSmartDjEnabled(value: Boolean) {
         smartDjEnabled.value = value
-        prefs.edit().putBoolean(KEY_SMART_DJ, value).apply()
+        if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_SMART_DJ, value).commit()
     }
 
     fun setAutoMixArtTransition(value: Boolean) {
@@ -2860,7 +2865,7 @@ object AppSettings {
     private const val KEY_DJ_MODE = "dj_mode_enabled"
     private const val KEY_KARAOKE_THEME = "karaoke_theme"
     private const val KEY_SMART_DJ = "smart_dj_enabled"
-    private const val KEY_DJ_EXPLICIT_ONLY = "dj_explicit_only_v53"
+    private const val KEY_DJ_EXPLICIT_ONLY = "dj_explicit_only_v54"
     private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"

@@ -20,6 +20,7 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.Http
 import com.bocchi.player.data.innertube.StreamResolver
 import com.bocchi.player.data.model.Song
@@ -631,6 +632,11 @@ object DjRemix {
         // too, not only deck B. Toggles that only flipped the
         // setting used to leave Smart DJ performing.
         SmartDj.setEnabled(false)
+        // Persist OFF here, centrally: every off path (toggles, mix
+        // page X) lands in turnOff, so no caller can stop the decks
+        // and leave the persisted toggle ON behind it.
+        AppSettings.setDjModeEnabled(false)
+        AppSettings.setSmartDjEnabled(false)
         stop()
         val appContext = context.applicationContext
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))

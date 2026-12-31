@@ -130,8 +130,10 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     checked = djMode,
                     onChecked = { on ->
                         if (on) {
-                            AppSettings.setDjModeEnabled(true)
-                            if (openDjGuarded()) onDismiss()
+                            if (openDjGuarded()) {
+                                AppSettings.setDjModeEnabled(true)
+                                onDismiss()
+                            }
                         } else {
                             DjRemix.turnOff(context)
                             AppSettings.setDjModeEnabled(false)
