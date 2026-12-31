@@ -42,8 +42,8 @@ buildscript {
  * release tag's alone.
  */
 // Test builds count up with the CI run number so each installs over the last.
-extra["bocchiVersionCode"] = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 500 + it } ?: 51)
-extra["bocchiVersionName"] = "1.0.51"
+extra["bocchiVersionCode"] = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 500 + it } ?: 52)
+extra["bocchiVersionName"] = "1.0.52"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

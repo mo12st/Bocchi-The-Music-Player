@@ -1047,9 +1047,11 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
 
         mediaItems
     }
-    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
-    prepare()
-    play()
+    withContext(Dispatchers.Main.immediate) {
+        setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
+        prepare()
+        play()
+    }
 }
 
 /**

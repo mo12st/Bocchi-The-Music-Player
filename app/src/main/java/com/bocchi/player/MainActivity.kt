@@ -1529,7 +1529,11 @@ private fun BocchiApp(
         )
     }
 
-    val scope = rememberCoroutineScope()
+    // Dispatchers.Main, not the composition's immediate dispatcher: a
+    // coroutine resumed by a Cast/Guava future must post back to the main
+    // looper before touching the MediaController, never run inline on the
+    // completing thread (crash on Android 10: wrong-thread controller call).
+    val scope = rememberCoroutineScope { Dispatchers.Main }
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
     // A clash suspends the batch on WebDavUploads.conflict until the dialog
@@ -1581,6 +1585,7 @@ private fun BocchiApp(
         try {
             TrackLog.d("Player", "audio switch requested for '${song.title}'", song.videoId)
             val audio = runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
+            withContext(Dispatchers.Main.immediate) {}
             val stillCurrent = c.currentMediaItemIndex == index &&
                 c.currentMediaItem?.mediaId == song.videoId
 
@@ -1655,6 +1660,7 @@ private fun BocchiApp(
         try {
             TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
             val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            withContext(Dispatchers.Main.immediate) {}
             val stillCurrent = c.currentMediaItemIndex == index &&
                 c.currentMediaItem?.mediaId == song.videoId
 

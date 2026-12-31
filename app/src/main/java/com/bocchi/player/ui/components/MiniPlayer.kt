@@ -2,6 +2,7 @@ package com.bocchi.player.ui.components
 
 import com.bocchi.player.R
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -443,7 +451,12 @@ fun MiniPlayer(
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                if (showsPicture) {
+                    MiniPlayerArtwork(song, autoMixArtwork)
+                } else {
+                    // The song as its vinyl disc, turning while it plays.
+                    MiniVinylArtwork(song, isPlaying, animationsActive, autoMixArtwork)
+                }
                 // A music video keeps playing in the cover's place, cropped to
                 // it, as the web player's mini player does — the full player,
                 // when it is up, takes the picture over.
@@ -533,6 +546,47 @@ internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?
         autoMixArtwork(model, modifier)
     } else {
         AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    }
+}
+
+/** Mini player artwork as the song's spinning vinyl disc. */
+@Composable
+internal fun MiniVinylArtwork(
+    song: Song,
+    isPlaying: Boolean,
+    animationsActive: Boolean = true,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+) {
+    var angle by remember(song.videoId) { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying, animationsActive) {
+        var last = 0L
+        while (isPlaying && animationsActive) {
+            withFrameMillis { frame ->
+                if (last != 0L) angle = (angle + (frame - last) * 0.09f) % 360f
+                last = frame
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val disc = minOf(maxWidth, maxHeight)
+        Canvas(Modifier.size(disc)) {
+            val r = size.minDimension / 2f
+            drawCircle(Color(0xFF0B0B0D), radius = r)
+            listOf(0.92f, 0.84f, 0.76f, 0.68f).forEach { f ->
+                drawCircle(Color.White.copy(alpha = 0.07f), radius = r * f,
+                    style = Stroke(width = r * 0.02f))
+            }
+            drawCircle(Color.White.copy(alpha = 0.14f), radius = r * 0.985f,
+                style = Stroke(width = r * 0.02f))
+        }
+        Box(
+            Modifier.size(disc * 0.58f).clip(CircleShape).rotate(angle)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) { MiniPlayerArtwork(song, autoMixArtwork) }
+        Box(
+            Modifier.size(disc * 0.10f).clip(CircleShape).background(Color.Black)
+                .border(0.5.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+        )
     }
 }
 

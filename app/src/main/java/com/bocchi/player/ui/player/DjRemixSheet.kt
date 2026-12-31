@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -77,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackParameters
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.DjScratchBuffer
@@ -84,6 +87,7 @@ import com.bocchi.player.playback.DjScratchSound
 import com.bocchi.player.playback.DjBrain
 import com.bocchi.player.playback.SmartDj
 import com.bocchi.player.playback.rememberMediaController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.atan2
@@ -110,7 +114,7 @@ import kotlin.math.hypot
 // palette applied across the whole app), never DJ-only colours.
 private val Ink = Color(0xFF101014)
 private val Cloud = Color.White
-private val Muted = Color.White.copy(alpha = 0.62f)
+private val Muted = Color.White.copy(alpha = 0.78f)
 private val Glass = Color.White.copy(alpha = 0.13f)
 private val GlassLine = Color.White.copy(alpha = 0.18f)
 
@@ -147,7 +151,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val controller = rememberMediaController()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { Dispatchers.Main }
     val song = state.song
     var mainTempo by remember { mutableFloatStateOf(1f) }
     var mainPlaying by remember { mutableStateOf(false) }
@@ -225,16 +229,21 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
         // The player's own backdrop: artwork, blurred, under a scrim.
         val backdrop = mainArt ?: song?.thumbnailUrl
         if (backdrop != null) {
+            // Decoded tiny and scaled up: a real blur on every Android.
+            // Modifier.blur is API 31+ and silently does nothing on
+            // Android 10, which left sharp artwork behind the text.
             AsyncImage(
-                model = backdrop, contentDescription = null,
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(backdrop).size(48).crossfade(false).build(),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(48.dp),
+                modifier = Modifier.fillMaxSize().scale(1.15f),
             )
         }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.72f)),
+                    listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.68f), Color.Black.copy(alpha = 0.88f)),
                 ),
             ),
         )
@@ -485,6 +494,18 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             thumbColor = Cloud, activeTrackColor = scheme.primary,
                             inactiveTrackColor = Color.White.copy(alpha = 0.22f),
                         ),
+                        thumb = {
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(Cloud)
+                                .border(1.dp, GlassLine, CircleShape))
+                        },
+                        track = { pos ->
+                            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                                .background(Color.White.copy(alpha = 0.22f))) {
+                                Box(Modifier.fillMaxWidth(pos.valueRange.let {
+                                    ((pos.value - it.start) / (it.endInclusive - it.start)).coerceIn(0f, 1f)
+                                }).height(4.dp).background(scheme.primary))
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     Text("B", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -561,38 +582,39 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         )
                     }
-                    Spacer(Modifier.width(RowGap))
-                    Text(
-                        when {
-                            session.remixing -> "AI Remix — ${session.status.label.lowercase()}"
-                            session.running -> buildString {
-                                append(session.status.label); append(" · ")
-                                append(session.energyStage.label)
-                                if (session.nextTitle.isNotBlank()) {
-                                    append(" · next: ${session.nextTitle}")
-                                }
-                            }
-                            song == null -> "Choose the second song to start the mix"
-                            state.loading -> "Loading deck B — blending in…"
-                            analysisB == null -> "Mixing — reading both songs…"
-                            else -> "Mixing — " +
-                                "${analysisA?.bpm?.toInt() ?: "—"} / " +
-                                "${analysisB?.bpm?.toInt() ?: "—"} BPM"
-                        },
-                        color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
-                        softWrap = true,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
                 }
 
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when {
+                        session.remixing -> "AI Remix — ${session.status.label.lowercase()}"
+                        session.running -> buildString {
+                            append(session.status.label); append(" · ")
+                            append(session.energyStage.label)
+                            if (session.nextTitle.isNotBlank()) {
+                                append(" · next: ${session.nextTitle}")
+                            }
+                        }
+                        song == null -> "Choose the second song to start the mix"
+                        state.loading -> "Loading deck B — blending in…"
+                        analysisB == null -> "Mixing — reading both songs…"
+                        else -> "Mixing — " +
+                            "${analysisA?.bpm?.toInt() ?: "—"} / " +
+                            "${analysisB?.bpm?.toInt() ?: "—"} BPM"
+                    },
+                    color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                    softWrap = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(SectionGap))
                 // Personality pills: five equal 40dp pills, 8dp gaps.
-                Row(Modifier.fillMaxWidth().height(34.dp),
+                Row(Modifier.fillMaxWidth().height(34.dp)
+                    .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DjBrain.Personality.entries.forEach { personality ->
                         val selected = session.personality == personality
                         Box(
-                            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(17.dp))
+                            Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
                                 .background(if (selected) scheme.primary else Glass)
                                 .border(1.dp, GlassLine, RoundedCornerShape(17.dp))
                                 .clickable { SmartDj.setPersonality(personality) },
@@ -601,7 +623,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             Text(personality.label,
                                 color = if (selected) scheme.onPrimary else Cloud,
                                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1)
+                                maxLines = 1, softWrap = false,
+                                modifier = Modifier.padding(horizontal = 14.dp))
                         }
                     }
                 }
@@ -767,6 +790,18 @@ private fun MixSlider(
                 activeTrackColor = MaterialTheme.colorScheme.primary,
                 inactiveTrackColor = Color.White.copy(alpha = 0.18f),
             ),
+            thumb = {
+                Box(Modifier.size(16.dp).clip(CircleShape).background(Cloud)
+                    .border(1.dp, GlassLine, CircleShape))
+            },
+            track = { pos ->
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxWidth(pos.valueRange.let {
+                        ((pos.value - it.start) / (it.endInclusive - it.start)).coerceIn(0f, 1f)
+                    }).height(4.dp).background(MaterialTheme.colorScheme.primary))
+                }
+            },
             // End padding keeps the thumb at 100% clear of the value.
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
