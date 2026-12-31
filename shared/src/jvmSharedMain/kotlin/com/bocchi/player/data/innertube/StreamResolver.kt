@@ -1590,7 +1590,7 @@ object StreamResolver {
     private const val MAX_REMEMBERED = 64
 
     private fun remember(videoId: String, url: String) {
-        if (recent.size >= MAX_REMEMBERED && videoId !in recent) {
+        if (recent.size >= MAX_REMEMBERED && !recent.containsKey(videoId)) {
             val cutoff = MonotonicClock.nowMs() - URL_TTL_MS
             recent.entries.removeAll { it.value.at < cutoff }
             // Evict the oldest, never clear: clearing threw away every warmed
