@@ -5,18 +5,16 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * LAST-RESORT scratch only, when the song itself cannot be decoded:
- * a hand dragging vinyl, synthesized live from the
- * drag itself. Feed it the disc's angular velocity (degrees/second,
- * signed) and it renders filtered noise plus a chirping tone whose
- * pitch and loudness follow how fast — and which way — the record is
- * moving, the way a real scratch squeals faster the harder you push.
- * Silence when the hand holds still; it decays on its own when updates
- * stop, so a dropped gesture never leaves a stuck hiss.
+ * Fallback scratch surface, only while the song itself cannot be
+ * decoded yet. No synth squeal — a real record under a hand is
+ * filtered surface noise and crackle whose brightness and loudness
+ * follow hand speed, silent when the hand holds still. The moment
+ * [DjScratchBuffer] has the real song, this layer is not used.
  */
 object DjScratchSound {
 
@@ -26,7 +24,6 @@ object DjScratchSound {
     @Volatile private var running = false
     private var thread: Thread? = null
 
-    /** Begin a scratch gesture. Safe to call when already running. */
     @Synchronized
     fun start() {
         if (running) return
@@ -35,13 +32,11 @@ object DjScratchSound {
         thread = Thread { renderLoop() }.apply { isDaemon = true; start() }
     }
 
-    /** Current hand speed on the disc, degrees/second, signed. */
+    /** Hand speed, degrees/second signed. No smoothing: sync first. */
     fun update(degreesPerSecond: Float) {
-        // Smooth a little so one jittery touch sample does not chirp.
-        velocity = velocity * 0.55f + degreesPerSecond * 0.45f
+        velocity = degreesPerSecond
     }
 
-    /** End the gesture; the sound winds down instead of cutting dead. */
     @Synchronized
     fun stop() {
         running = false
@@ -50,10 +45,13 @@ object DjScratchSound {
 
     private fun renderLoop() {
         val random = Random(7)
-        val chunk = ShortArray(512)
-        var phase = 0.0
-        var lowPass = 0.0
+        val frames = 256
+        val chunk = ShortArray(frames * 2)
         var level = 0.0
+        // Two bandpasses (L/R slightly apart) retuned by speed.
+        var bpState = DoubleArray(4)
+        var bpStateR = DoubleArray(4)
+        var lp = 0.0
         val track = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -66,10 +64,15 @@ object DjScratchSound {
                     AudioFormat.Builder()
                         .setSampleRate(RATE)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                         .build(),
                 )
-                .setBufferSizeInBytes(chunk.size * 2 * 4)
+                .setBufferSizeInBytes(
+                    AudioTrack.getMinBufferSize(
+                        RATE, AudioFormat.CHANNEL_OUT_STEREO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                    ).coerceAtLeast(chunk.size * 2),
+                )
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
         }.getOrNull() ?: run {
@@ -78,35 +81,49 @@ object DjScratchSound {
         }
         runCatching {
             track.play()
-            // Keep rendering briefly after stop() so the tail decays.
             var tailChunks = 0
-            while (running || tailChunks < 10) {
+            while (running || tailChunks < 8) {
                 if (!running) tailChunks++
                 val v = velocity
-                velocity *= 0.90f // hand lifted: speed bleeds off
+                // No new touch event = hand easing to a stop.
+                velocity *= 0.86f
                 val speed = abs(v)
-                // 33⅓ rpm is 200°/s; a hard scratch throw is ~4 turns/s.
-                val target = (speed / 550f).coerceIn(0f, 1f).toDouble()
-                level += (target - level) * 0.35
-                // Pitch climbs with speed; direction bends it, like vinyl.
-                val freq = 500.0 + speed.coerceAtMost(1600f) * 1.1 +
-                    if (v < 0) -180.0 else 120.0
-                // Filter opens with speed: slow drag is a dull rub,
-                // fast throw is a bright squeal.
-                val cutoff = 0.08 + (speed / 1600f).coerceIn(0f, 1f) * 0.55
-                for (i in chunk.indices) {
-                    phase += 2 * PI * freq / RATE
+                // 200°/s is normal play; a hard throw is ~8× that.
+                val target = (speed / 900f).coerceIn(0f, 1f).toDouble()
+                level += (target - level) * 0.5
+                val centre = 600.0 + (speed / 1600f).coerceIn(0f, 1f) * 3400.0
+                val coeffs = bandPass(centre, 0.85)
+                val coeffsR = bandPass(centre * 1.07, 0.85)
+                for (i in 0 until frames) {
                     val noise = random.nextDouble(-1.0, 1.0)
-                    lowPass += (noise - lowPass) * cutoff
-                    val rub = lowPass * 0.9
-                    val squeal = sin(phase) * 0.35 + sin(phase * 2.7) * 0.12
-                    val sample = (rub + squeal) * level * 0.6
-                    chunk[i] = (sample.coerceIn(-1.0, 1.0) * 32767).toInt().toShort()
+                    lp += (noise - lp) * 0.22
+                    // Crackle: rare short pops, denser when moving fast.
+                    val pop = if (random.nextDouble() < 0.0006 + level * 0.002)
+                        random.nextDouble(-1.0, 1.0) * 0.7 else 0.0
+                    val src = (noise * 0.55 + lp * 0.8 + pop) * level
+                    val l = biquad(coeffs, bpState, src) * 1.5
+                    val r = biquad(coeffsR, bpStateR, src) * 1.5
+                    chunk[i * 2] = (l.coerceIn(-1.0, 1.0) * 30000).toInt().toShort()
+                    chunk[i * 2 + 1] = (r.coerceIn(-1.0, 1.0) * 30000).toInt().toShort()
                 }
                 track.write(chunk, 0, chunk.size)
             }
         }
         runCatching { track.stop() }
         runCatching { track.release() }
+    }
+
+    private fun bandPass(freq: Double, q: Double): DoubleArray {
+        val w = 2 * PI * freq.coerceIn(60.0, RATE * 0.45) / RATE
+        val a = sin(w) / (2 * q)
+        val norm = 1.0 / (1.0 + a)
+        return doubleArrayOf(a * norm, 0.0, -a * norm, -2 * cos(w) * norm, (1 - a) * norm)
+    }
+
+    /** state = [x1, x2, y1, y2] */
+    private fun biquad(c: DoubleArray, s: DoubleArray, x: Double): Double {
+        val y = c[0] * x + c[1] * s[0] + c[2] * s[1] - c[3] * s[2] - c[4] * s[3]
+        s[1] = s[0]; s[0] = x; s[3] = s[2]; s[2] = y
+        return y
     }
 }

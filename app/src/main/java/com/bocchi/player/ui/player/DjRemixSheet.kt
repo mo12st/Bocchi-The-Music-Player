@@ -208,32 +208,26 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     var pendingSeekB by remember { mutableLongStateOf(0L) }
     var lastSeekB by remember { mutableLongStateOf(0L) }
 
-    fun scratchSound(velocity: Float) {
-        // Both layers: real-song PCM when decoded, synth always
-        // underneath so a grab is never silent on device.
-        DjScratchBuffer.updateVelocity(velocity)
-        DjScratchSound.start()
-        DjScratchSound.update(velocity)
+    fun scratchSound(deltaDegrees: Float, velocity: Float) {
+        // Position-locked: the song target moves by the exact angle
+        // the disc just turned. Surface-noise fallback only until
+        // the real song is decoded, never layered on top of it.
+        DjScratchBuffer.rotateBy(deltaDegrees)
+        if (DjScratchBuffer.ready) {
+            DjScratchSound.stop()
+        } else {
+            DjScratchSound.start()
+            DjScratchSound.update(velocity)
+        }
     }
     fun releaseInertia(velocity: Float, resume: () -> Unit) {
-        DjScratchBuffer.release()
+        // Platter inertia: sound keeps turning with the disc, same
+        // decay, then fades as the deck playback carries on. The
+        // song underneath never paused and never bent, so there is
+        // nothing to ease back.
+        DjScratchBuffer.releaseWithVelocity(velocity)
         DjScratchSound.stop()
-        if (velocity < -700f) {
-            scope.launch {
-                // Backspin with the real song if decoded, else quiet synth.
-                val real = DjScratchBuffer.playBurst(
-                    DjRemix.streamUri, DjRemix.streamHeaders,
-                    DjRemix.positionMs(), 700,
-                )
-                if (!real) {
-                    DjScratchSound.start()
-                    var v = velocity.coerceAtLeast(-2400f)
-                    while (v < -150f) { DjScratchSound.update(v); delay(60); v *= 0.82f }
-                    DjScratchSound.stop()
-                }
-                resume()
-            }
-        } else resume()
+        resume()
     }
 
     Box(Modifier.fillMaxSize().background(Ink)) {
@@ -297,33 +291,18 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             )
                             DjScratchSound.start()
                         },
-                        onScratch = { _, rawVelocity ->
-                            val velocity = rawVelocity * cue.sensitivity
-                            scratchSound(velocity)
-                            if (scratchWasPlayingA) {
-                                val bend = (velocity / 200f).coerceIn(0.25f, 2f)
-                                controller?.playbackParameters =
-                                    PlaybackParameters((mainTempo * bend).coerceIn(0.2f, 2.5f))
-                            }
+                        onScratch = { delta, rawVelocity ->
+                            // No tempo bend underneath: bending the deck
+                            // while the disc reverses is exactly the
+                            // movement/sound mismatch. Song keeps
+                            // playing at tempo, scratch is locked to
+                            // the disc angle.
+                            scratchSound(delta * cue.sensitivity, rawVelocity * cue.sensitivity)
                         },
                         onScratchEnd = { velocity ->
                             scratchingAny = false
                             pendingSeekA = 0L
-                            val wasPlaying = scratchWasPlayingA
-                            releaseInertia(velocity) {
-                                // Song never stopped: just ease the bent
-                                // rate back to tempo, seamlessly.
-                                if (wasPlaying) scope.launch {
-                                    var speed = (mainTempo * (velocity / 200f).coerceIn(0.25f, 2f))
-                                        .coerceIn(0.2f, 2.5f)
-                                    while (kotlin.math.abs(speed - mainTempo) > 0.03f) {
-                                        speed += (mainTempo - speed) * 0.35f
-                                        controller?.playbackParameters = PlaybackParameters(speed)
-                                        delay(40)
-                                    }
-                                    controller?.playbackParameters = PlaybackParameters(mainTempo)
-                                }
-                            }
+                            releaseInertia(velocity) {}
                         },
                         onBend = { bend ->
                             controller?.playbackParameters =
@@ -347,34 +326,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             )
                             DjScratchSound.start()
                         },
-                        onScratch = { _, rawVelocity ->
-                            val velocity = rawVelocity * cue.sensitivity
-                            scratchSound(velocity)
-                            if (scratchWasPlayingB) {
-                                val bend = (velocity / 200f).coerceIn(0.25f, 2f)
-                                DjRemix.setTempo(
-                                    (state.tempo * bend).coerceIn(0.2f, 2.5f),
-                                    keepState = true,
-                                )
-                            }
+                        onScratch = { delta, rawVelocity ->
+                            scratchSound(delta * cue.sensitivity, rawVelocity * cue.sensitivity)
                         },
                         onScratchEnd = { velocity ->
                             scratchingAny = false
                             pendingSeekB = 0L
-                            val wasPlaying = scratchWasPlayingB
-                            releaseInertia(velocity) {
-                                DjRemix.endScratch()
-                                if (wasPlaying) scope.launch {
-                                    var speed = (state.tempo * (velocity / 200f).coerceIn(0.25f, 2f))
-                                        .coerceIn(0.2f, 2.5f)
-                                    while (kotlin.math.abs(speed - state.tempo) > 0.03f) {
-                                        speed += (state.tempo - speed) * 0.35f
-                                        DjRemix.setTempo(speed, keepState = true)
-                                        delay(40)
-                                    }
-                                    DjRemix.setTempo(state.tempo, keepState = true)
-                                }
-                            }
+                            releaseInertia(velocity) { DjRemix.endScratch() }
                         },
                         onBend = { bend ->
                             DjRemix.setTempo((state.tempo * bend).coerceIn(0.5f, 1.5f), keepState = true)
@@ -1278,7 +1236,7 @@ private fun DeckColumn(
                                 val radius = hypot(offset.x - size.width / 2f, offset.y - size.height / 2f)
                                 bending = radius > size.width * 0.42f
                                 lastTouchAngle = touchAngle(offset)
-                                lastTime = System.currentTimeMillis()
+                                lastTime = 0L
                                 velocity = 0f
                                 if (!bending) { scratching = true; onScratchStart() }
                             },
@@ -1301,10 +1259,12 @@ private fun DeckColumn(
                             while (delta > 180f) delta -= 360f
                             while (delta < -180f) delta += 360f
                             lastTouchAngle = nowAngle
-                            val now = System.currentTimeMillis()
-                            val dt = (now - lastTime).coerceAtLeast(1L)
+                            val now = change.uptimeMillis
+                            val dt = if (lastTime == 0L) 16L else (now - lastTime).coerceIn(1L, 100L)
                             lastTime = now
-                            velocity = velocity * 0.6f + (delta * 1000f / dt) * 0.4f
+                            // Light smoothing for the release-throw
+                            // estimate only; the angle itself is exact.
+                            velocity = velocity * 0.35f + (delta * 1000f / dt) * 0.65f
                             if (bending) {
                                 onBend((1f + velocity / 2500f).coerceIn(0.92f, 1.08f))
                             } else {
