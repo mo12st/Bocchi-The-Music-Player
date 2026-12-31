@@ -1439,19 +1439,11 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
     // The mini button runs the whole mix, so its icon follows
     // either deck, not just deck B.
     var eitherPlaying by remember { mutableStateOf(false) }
-    var miniPosA by remember { mutableLongStateOf(0L) }
-    var miniDurA by remember { mutableLongStateOf(0L) }
-    var miniPosB by remember { mutableLongStateOf(0L) }
-    var miniDurB by remember { mutableLongStateOf(0L) }
     LaunchedEffect(state.song?.videoId) {
         while (true) {
             DjRemix.mainTitle()?.let { polledTitleA = it }
             DjRemix.mainArtwork()?.let { polledArtA = it }
             eitherPlaying = DjRemix.eitherPlaying()
-            miniPosA = DjRemix.mainPositionMs().coerceAtLeast(0L)
-            miniDurA = DjRemix.mainDurationMs()
-            miniPosB = DjRemix.positionMs().coerceAtLeast(0L)
-            miniDurB = DjRemix.durationMs()
             delay(500)
         }
     }
@@ -1523,18 +1515,8 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
             )
             Text("B", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        // Slim seek bars for both decks, so either song's timing
-        // can be adjusted without opening the DJ page.
-        DeckSeekBar(
-            label = "A", positionMs = miniPosA, durationMs = miniDurA,
-            enabled = miniDurA > 0, compact = true,
-            onSeek = { target -> DjRemix.mainSeek(target); miniPosA = target },
-        )
-        DeckSeekBar(
-            label = "B", positionMs = miniPosB, durationMs = miniDurB,
-            enabled = state.song != null && miniDurB > 0, compact = true,
-            onSeek = { target -> DjRemix.seekB(target); miniPosB = target },
-        )
+        // Crossfader only: per-deck seek bars live on the DJ page,
+        // the mini stays a glanceable mix strip.
     }
 }
 
