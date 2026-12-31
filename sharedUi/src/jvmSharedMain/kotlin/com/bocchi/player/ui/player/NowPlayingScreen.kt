@@ -1950,10 +1950,13 @@ fun NowPlayingScreen(
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
+            // Tall enough for the caption's whole line box plus the room its
+            // blended glyphs draw into (see chromeRoom): at 20dp top-aligned
+            // the device name's lower half was cut off on his phone.
             Box(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
-                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 OutputCaption(
                     accountName = accountName,
@@ -4225,6 +4228,10 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    // A hair of start room so the title's first
+                                    // glyph never sits flush on the marquee's
+                                    // clipped edge.
+                                    .padding(start = 2.dp)
                                     // Not limited by the header's height: the two lines
                                     // are laid out whole and centred, never cut.
                                     .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
@@ -4772,7 +4779,10 @@ fun NowPlayingScreen(
                     }
 
                     playerActions()
-                    Spacer(Modifier.height(18.dp))
+                    // Clear of the gesture bar / navigation inset the outer
+                    // column already pads for, without pushing the caption
+                    // past the sheet's bottom edge.
+                    Spacer(Modifier.height(12.dp))
                     }
                     }
                     }

@@ -1660,6 +1660,7 @@ internal fun OutputCaption(
             text = outputName,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             ),
@@ -1668,7 +1669,7 @@ internal fun OutputCaption(
     } else {
         Text(
             text = if (badge.inParty) jamName else outputName,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
             color = chromeWhite(0.55f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
