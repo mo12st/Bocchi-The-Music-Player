@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,8 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
     val eqEnabled by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
     val bands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
     val reverb by AppSettings.reverbMix.collectAsStateWithLifecycle()
+    val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
+    var showDjDeck by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -106,6 +109,27 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                GroupHeader("DJ Mode")
+                ToggleRow(
+                    label = "DJ Mode — two decks, crossfader",
+                    checked = djMode,
+                    onChecked = { on ->
+                        AppSettings.setDjModeEnabled(on)
+                        if (on) showDjDeck = true
+                    },
+                )
+                if (djMode) {
+                    Text(
+                        text = "Open DJ deck",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable { showDjDeck = true }
+                            .padding(vertical = 8.dp),
+                    )
+                }
+                if (showDjDeck) DjRemixSheet { showDjDeck = false }
 
                 GroupHeader(stringResource(R.string.sound_group_8d))
                 ChipRow(

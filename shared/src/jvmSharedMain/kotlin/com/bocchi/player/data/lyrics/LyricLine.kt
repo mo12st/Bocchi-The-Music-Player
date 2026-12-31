@@ -651,3 +651,33 @@ private const val GROW_BLOOM_LONG = 1.1f
 /** A word held this long lifts as far as it is going to. */
 private const val GROW_LIFT_PACE_MS = 2_000f
 private const val GROW_LIFT_FLOOR = 0.3f
+
+/**
+ * Karaoke for line-only lyrics: providers like LRCLIB stamp whole lines, so
+ * the sweep had nothing to follow and the line lit all at once. Estimate each
+ * word's span inside the line's slot, weighted by word length, so the colour
+ * still travels word by word. Lines that already carry real word timing are
+ * returned untouched — an estimate never replaces a measurement.
+ */
+fun List<LyricLine>.withEstimatedKaraokeWords(): List<LyricLine> = mapIndexed { index, line ->
+    if (line.words.isNotEmpty() || line.text.isBlank()) return@mapIndexed line
+    val tokens = line.text.split(' ').filter { it.isNotEmpty() }
+    if (tokens.size < 2) return@mapIndexed line
+    val nextStart = getOrNull(index + 1)?.timeMs
+    val slotEnd = line.sungUntilMs ?: nextStart ?: (line.timeMs + tokens.sumOf { it.length } * 110L)
+    // A long slot is usually a held line plus silence; don't stretch the
+    // words over the silence — sing them at a natural pace, then rest.
+    val natural = line.timeMs + (line.text.length * 95L).coerceAtLeast(600L)
+    val end = minOf(slotEnd, maxOf(natural, line.timeMs + 600L))
+    if (end <= line.timeMs) return@mapIndexed line
+    val weights = tokens.map { it.length + 1 }
+    val total = weights.sum().toFloat()
+    var cursor = line.timeMs
+    val words = tokens.mapIndexed { i, token ->
+        val span = ((end - line.timeMs) * weights[i] / total).toLong().coerceAtLeast(60L)
+        val wordEnd = if (i == tokens.lastIndex) end else minOf(end, cursor + span)
+        LyricWord(startMs = cursor, endMs = maxOf(cursor + 1, wordEnd), text = token)
+            .also { cursor = wordEnd }
+    }
+    line.copy(words = words)
+}

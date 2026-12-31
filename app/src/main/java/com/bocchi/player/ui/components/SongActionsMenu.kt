@@ -70,7 +70,9 @@ import com.bocchi.player.data.webdav.WebDavUploads
 import com.bocchi.player.data.OfflinePlaylists
 import com.bocchi.player.download.DownloadState
 import com.bocchi.player.download.Downloads
+import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.SleepTimer
+import com.bocchi.player.ui.player.DjRemixSheet
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.ui.components.thumbnailBorder
 import com.bocchi.player.ui.theme.ArtworkPalette
@@ -192,6 +194,8 @@ fun SongActionsMenu(
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
 ) {
+    var showingDjRemix by remember { mutableStateOf(false) }
+    if (showingDjRemix) DjRemixSheet { showingDjRemix = false }
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var editingTags by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -342,6 +346,26 @@ fun SongActionsMenu(
                 accent = palette.accent,
                 onClick = onAddToQueue,
             )
+        }
+        // DJ Remix: this song on top of the one playing, both together.
+        // Tapping again while it is the remix opens its controls instead.
+        run {
+            val remixContext = LocalContext.current
+            val remixState by DjRemix.state.collectAsStateWithLifecycle()
+            val isRemix = remixState.song?.videoId == song.videoId
+            ActionRow(
+                icon = SfIcons.GraphicEq,
+                label = stringResource(
+                    if (isRemix) R.string.dj_remix_controls else R.string.dj_remix,
+                ),
+                accent = palette.accent,
+            ) {
+                if (!isRemix) {
+                    AppSettings.setDjModeEnabled(true)
+                    DjRemix.start(remixContext, song)
+                }
+                showingDjRemix = true
+            }
         }
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {

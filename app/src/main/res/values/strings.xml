@@ -185,6 +185,8 @@
     <string name="sign_in_discord">Sign in to Discord</string>
     <string name="personalized_recommendations">Get personalized recommendations for you</string>
     <string name="play_next">Play next</string>
+    <string name="dj_remix">DJ Remix — play on top</string>
+    <string name="dj_remix_controls">DJ Remix controls</string>
     <string name="queue">Queue</string>
     <string name="source_unrecognised">Bocchi could not tell what that link is</string>
     <string name="source_already_added">Already added as %1$s</string>

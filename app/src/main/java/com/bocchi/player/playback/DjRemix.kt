@@ -1,0 +1,236 @@
+package com.bocchi.player.playback
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.bocchi.player.data.Http
+import com.bocchi.player.data.innertube.StreamResolver
+import com.bocchi.player.data.model.Song
+import com.bocchi.player.data.sources.SourceRegistry
+import com.bocchi.player.data.sources.SourceResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * DJ Remix: a second song playing ON TOP of the one already playing, like a
+ * remix/mashup — not Automix, which only blends the end of one track into
+ * the start of the next.
+ *
+ * The main player is never touched: this owns a separate, focus-less
+ * ExoPlayer, so starting/stopping a remix cannot pause, seek or re-queue
+ * what is playing. The second track resolves through the same resolvers
+ * the main player uses (local file, source catalogue, or YouTube).
+ */
+object DjRemix {
+
+    data class State(
+        val song: Song? = null,
+        val loading: Boolean = false,
+        val playing: Boolean = false,
+        val error: String? = null,
+        /** Second song's own volume, 0..1. */
+        val volume: Float = 0.8f,
+        /** Crossfader: -1 = main only, 0 = both, 1 = remix only. */
+        val crossfade: Float = 0f,
+        /** Deck B tempo, 0.5..1.5 (1 = normal). */
+        val tempo: Float = 1f,
+        /** Deck B pitch, 0.5..1.5 (1 = normal), independent of tempo. */
+        val pitch: Float = 1f,
+        /** Deck B loops instead of ending. */
+        val loop: Boolean = false,
+    ) {
+        val active: Boolean get() = song != null
+    }
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var player: ExoPlayer? = null
+    private var loadJob: Job? = null
+
+    /** Starts [song] from its beginning, on top of whatever is playing. */
+    fun start(context: Context, song: Song) {
+        stop()
+        val appContext = context.applicationContext
+        val keep = _state.value
+        _state.value = State(
+            song = song, loading = true, volume = keep.volume,
+            crossfade = keep.crossfade, tempo = keep.tempo,
+            pitch = keep.pitch, loop = keep.loop,
+        )
+        loadJob = scope.launch {
+            runCatching { resolve(song) }
+                .onSuccess { (url, headers) ->
+                    if (_state.value.song?.videoId != song.videoId) return@onSuccess
+                    val exo = ExoPlayer.Builder(appContext)
+                        .setMediaSourceFactory(
+                            DefaultMediaSourceFactory(
+                                DefaultDataSource.Factory(
+                                    appContext,
+                                    OkHttpDataSource.Factory(Http.client)
+                                        .setDefaultRequestProperties(headers),
+                                ),
+                            ),
+                        )
+                        // No audio focus: the main player owns it, and asking
+                        // here would pause the song being remixed over.
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(C.USAGE_MEDIA)
+                                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                                .build(),
+                            /* handleAudioFocus = */ false,
+                        )
+                        .setWakeMode(C.WAKE_MODE_LOCAL)
+                        .build()
+                    player = exo
+                    exo.addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(state: Int) {
+                            if (state == Player.STATE_ENDED) stop()
+                        }
+
+                        override fun onPlayerError(error: PlaybackException) {
+                            _state.value = _state.value.copy(
+                                loading = false,
+                                playing = false,
+                                error = error.message ?: "Remix failed to play",
+                            )
+                        }
+                    })
+                    exo.setMediaItem(
+                        MediaItem.Builder().setMediaId(song.videoId).setUri(url).build(),
+                    )
+                    exo.volume = effectiveVolume()
+                    exo.playbackParameters = PlaybackParameters(
+                        _state.value.tempo, _state.value.pitch,
+                    )
+                    exo.repeatMode = if (_state.value.loop) {
+                        Player.REPEAT_MODE_ONE
+                    } else {
+                        Player.REPEAT_MODE_OFF
+                    }
+                    exo.prepare()
+                    exo.play()
+                    _state.value = _state.value.copy(loading = false, playing = true)
+                }
+                .onFailure { e ->
+                    if (_state.value.song?.videoId == song.videoId) {
+                        _state.value = _state.value.copy(
+                            loading = false,
+                            playing = false,
+                            error = e.message ?: "Could not load that song",
+                        )
+                    }
+                }
+        }
+    }
+
+    private suspend fun resolve(song: Song): Pair<String, Map<String, String>> =
+        withContext(Dispatchers.IO) {
+            song.localUri?.takeIf { it.isNotBlank() }?.let { return@withContext it to emptyMap() }
+            if (song.videoId.startsWith("content://") || song.videoId.startsWith("file://")) {
+                return@withContext song.videoId to emptyMap()
+            }
+            SourceRegistry.parseTrackKey(song.videoId)?.let { (configId, trackId) ->
+                val stream = SourceResolver.resolve(
+                    Uri.parse(SourceRegistry.trackUri(configId, trackId).toString()),
+                ) ?: error("That song could not be loaded")
+                return@withContext stream.url to stream.headers
+            }
+            val url = StreamResolver.resolve(song.videoId)
+            url to StreamResolver.mediaHeadersFor(url)
+        }
+
+    fun setVolume(volume: Float) {
+        _state.value = _state.value.copy(volume = volume.coerceIn(0f, 1f))
+        player?.volume = effectiveVolume()
+    }
+
+    /** Returns the main player's share so the UI can apply it to its controller. */
+    fun setCrossfade(crossfade: Float): Float {
+        _state.value = _state.value.copy(crossfade = crossfade.coerceIn(-1f, 1f))
+        player?.volume = effectiveVolume()
+        return mainShare()
+    }
+
+    /** Equal-power crossfader shares, so the middle is not quieter than the ends. */
+    fun mainShare(): Float {
+        val angle = (_state.value.crossfade + 1f) / 2f * (Math.PI / 2)
+        return cos(angle).toFloat().coerceIn(0f, 1f)
+    }
+
+    private fun remixShare(): Float {
+        val angle = (_state.value.crossfade + 1f) / 2f * (Math.PI / 2)
+        return sin(angle).toFloat().coerceIn(0f, 1f)
+    }
+
+    private fun effectiveVolume(): Float =
+        (_state.value.volume * remixShare() / 0.7071f).coerceIn(0f, 1f)
+
+    fun setTempo(tempo: Float) {
+        _state.value = _state.value.copy(tempo = tempo.coerceIn(0.5f, 1.5f))
+        applyParameters()
+    }
+
+    fun setPitch(pitch: Float) {
+        _state.value = _state.value.copy(pitch = pitch.coerceIn(0.5f, 1.5f))
+        applyParameters()
+    }
+
+    private fun applyParameters() {
+        player?.playbackParameters = PlaybackParameters(
+            _state.value.tempo, _state.value.pitch,
+        )
+    }
+
+    fun setLoop(loop: Boolean) {
+        _state.value = _state.value.copy(loop = loop)
+        player?.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    /** Nudge deck B forward/back to line the beats up by ear. */
+    fun nudge(millis: Long) {
+        val exo = player ?: return
+        exo.seekTo((exo.currentPosition + millis).coerceAtLeast(0L))
+    }
+
+    fun togglePlay() {
+        val exo = player ?: return
+        if (exo.isPlaying) exo.pause() else exo.play()
+        _state.value = _state.value.copy(playing = exo.isPlaying)
+    }
+
+    /** Back to the top of the remix song, for lining the two up again. */
+    fun restart() {
+        player?.seekTo(0)
+        player?.play()
+        _state.value = _state.value.copy(playing = true)
+    }
+
+    fun stop() {
+        loadJob?.cancel()
+        loadJob = null
+        player?.release()
+        player = null
+        if (_state.value.active) _state.value = State()
+    }
+}

@@ -194,6 +194,7 @@ import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
+import com.bocchi.player.ui.player.DjRemixSheet
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
@@ -395,6 +396,9 @@ fun SettingsScreen(
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
+    var showSongRecognition by remember { mutableStateOf(false) }
+    var showDjDeck by remember { mutableStateOf(false) }
+    val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -1094,6 +1098,31 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+            row("DJ Mode", "dj", "remix", "crossfader", "deck", "vinyl") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = "DJ Mode",
+                    subtitle = "Two decks, crossfader, tempo and pitch",
+                    trailing = {
+                        IosSwitch(
+                            checked = djMode,
+                            onCheckedChange = { on ->
+                                AppSettings.setDjModeEnabled(on)
+                                if (on) showDjDeck = true
+                            },
+                        )
+                    },
+                    onClick = { showDjDeck = true },
+                )
+            }
+            row("What's playing?", "recognize", "shazam", "identify", "mic", "listen") {
+                SettingsRow(
+                    icon = SfIcons.Artist,
+                    title = "What's playing?",
+                    subtitle = "Name the song playing around you",
+                    onClick = { showSongRecognition = true },
+                )
             }
             // The weights Automix analyses with live outside the APK (see
             // AutomixModels): switching Automix on fetches them by itself,
@@ -2246,6 +2275,8 @@ fun SettingsScreen(
 
     // Deleting also turns Automix off: left on, its next analysis pass would
     // simply download the model again.
+    if (showSongRecognition) SongRecognitionSheet { showSongRecognition = false }
+    if (showDjDeck) DjRemixSheet { showDjDeck = false }
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },
