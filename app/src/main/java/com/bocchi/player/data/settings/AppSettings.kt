@@ -1220,6 +1220,13 @@ object AppSettings {
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, true)
+        // One-time reset: DJ/Smart DJ were auto-enabled by adding a
+        // second song; they now stay OFF until his explicit toggle.
+        if (!prefs.getBoolean(KEY_DJ_EXPLICIT_ONLY, false)) {
+            prefs.edit().putBoolean(KEY_DJ_MODE, false)
+                .putBoolean(KEY_SMART_DJ, false)
+                .putBoolean(KEY_DJ_EXPLICIT_ONLY, true).apply()
+        }
         djModeEnabled.value = prefs.getBoolean(KEY_DJ_MODE, false)
         karaokeTheme.value = runCatching {
             KaraokeTheme.valueOf(prefs.getString(KEY_KARAOKE_THEME, null).orEmpty())
@@ -2841,6 +2848,7 @@ object AppSettings {
     private const val KEY_DJ_MODE = "dj_mode_enabled"
     private const val KEY_KARAOKE_THEME = "karaoke_theme"
     private const val KEY_SMART_DJ = "smart_dj_enabled"
+    private const val KEY_DJ_EXPLICIT_ONLY = "dj_explicit_only_v53"
     private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"

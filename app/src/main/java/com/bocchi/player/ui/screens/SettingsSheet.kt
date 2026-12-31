@@ -196,7 +196,6 @@ import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.data.settings.KaraokeTheme
 import com.bocchi.player.playback.DjRemix
-import com.bocchi.player.ui.player.DjRemixSheet
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import com.bocchi.player.data.lyrics.LyricsTranslation
@@ -399,7 +398,6 @@ fun SettingsScreen(
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showSongRecognition by remember { mutableStateOf(false) }
-    var showDjDeck by remember { mutableStateOf(false) }
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
     val karaokeTheme by AppSettings.karaokeTheme.collectAsStateWithLifecycle()
     var showPerformanceWarning by remember { mutableStateOf(false) }
@@ -1113,7 +1111,7 @@ fun SettingsScreen(
                             onCheckedChange = { on ->
                                 if (on) {
                                     AppSettings.setDjModeEnabled(true)
-                                    showDjDeck = true
+                                    com.bocchi.player.playback.DjRemix.openMixPage()
                                 } else {
                                     DjRemix.turnOff(context)
                                     AppSettings.setDjModeEnabled(false)
@@ -1121,7 +1119,7 @@ fun SettingsScreen(
                             },
                         )
                     },
-                    onClick = { showDjDeck = true },
+                    onClick = { com.bocchi.player.playback.DjRemix.openMixPage() },
                 )
             }
             row("What's playing?", "recognize", "shazam", "identify", "mic", "listen") {
@@ -2297,7 +2295,6 @@ fun SettingsScreen(
     // Deleting also turns Automix off: left on, its next analysis pass would
     // simply download the model again.
     if (showSongRecognition) SongRecognitionSheet { showSongRecognition = false }
-    if (showDjDeck) DjRemixSheet { showDjDeck = false }
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },

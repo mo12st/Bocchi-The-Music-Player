@@ -362,9 +362,8 @@ fun SongActionsMenu(
                     // Setup ends here: putting the second song on
                     // starts the mix properly — deck B blends in,
                     // the AI reads both songs, tools go live.
-                    AppSettings.setDjModeEnabled(true)
-                    AppSettings.setSmartDjEnabled(true)
-                    SmartDj.setEnabled(true)
+                    // Adding deck B never flips DJ/Smart DJ on by
+                    // itself: only his explicit toggle or START does.
                     DjRemix.start(remixContext, song)
                 }
                 // Two songs on the decks: the player becomes the DJ

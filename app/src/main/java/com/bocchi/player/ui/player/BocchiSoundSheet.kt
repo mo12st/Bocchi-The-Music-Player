@@ -77,7 +77,6 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
     val reverb by AppSettings.reverbMix.collectAsStateWithLifecycle()
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showDjDeck by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -119,7 +118,8 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     onChecked = { on ->
                         if (on) {
                             AppSettings.setDjModeEnabled(true)
-                            showDjDeck = true
+                            DjRemix.openMixPage()
+                            onDismiss()
                         } else {
                             DjRemix.turnOff(context)
                             AppSettings.setDjModeEnabled(false)
@@ -132,11 +132,10 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clickable { showDjDeck = true }
+                            .clickable { DjRemix.openMixPage(); onDismiss() }
                             .padding(vertical = 8.dp),
                     )
                 }
-                if (showDjDeck) DjRemixSheet { showDjDeck = false }
 
                 GroupHeader(stringResource(R.string.sound_group_8d))
                 ChipRow(

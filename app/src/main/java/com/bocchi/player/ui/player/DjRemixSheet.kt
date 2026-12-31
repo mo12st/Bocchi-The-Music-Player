@@ -127,19 +127,6 @@ private val RowGap = 16.dp
 private val IconBtn = 40.dp
 private val PlayBtn = 52.dp
 
-/**
- * Settings / sound-sheet entry: turns DJ on and raises the player
- * in DJ form. Renders nothing itself — no dialog sheet anymore.
- */
-@Composable
-fun DjRemixSheet(onDismiss: () -> Unit) {
-    LaunchedEffect(Unit) {
-        AppSettings.setDjModeEnabled(true)
-        DjRemix.openMixPage()
-        onDismiss()
-    }
-}
-
 /** The player, transformed. Hosted inside the player sheet. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
