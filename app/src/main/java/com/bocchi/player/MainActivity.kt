@@ -5501,6 +5501,22 @@ private fun BocchiApp(
         }
         }
 
+        // ---- DJ mix player page ----
+        // A second song on deck B turns the player into the DJ mix
+        // page between the two songs. Closing DJ returns to the
+        // normal player of the song that was playing (deck A, its
+        // position untouched); minimizing keeps the mix running.
+        run {
+            val djState by com.bocchi.player.playback.DjRemix.state.collectAsStateWithLifecycle()
+            val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen.collectAsStateWithLifecycle()
+            if (djPageOpen && djState.song != null) {
+                com.bocchi.player.ui.player.DjMixPlayerPage(
+                    onCloseDj = { showNowPlaying = true },
+                    onMinimize = { com.bocchi.player.playback.DjRemix.closeMixPage() },
+                )
+            }
+        }
+
         BocchiReplayAndPickersSection {
         // ---- Replay stories ----
         // Mounted out here rather than inside the pane above, because a story

@@ -72,7 +72,6 @@ import com.bocchi.player.download.DownloadState
 import com.bocchi.player.download.Downloads
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.SleepTimer
-import com.bocchi.player.ui.player.DjRemixSheet
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.ui.components.thumbnailBorder
 import com.bocchi.player.ui.theme.ArtworkPalette
@@ -194,8 +193,6 @@ fun SongActionsMenu(
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
 ) {
-    var showingDjRemix by remember { mutableStateOf(false) }
-    if (showingDjRemix) DjRemixSheet { showingDjRemix = false }
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var editingTags by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -364,7 +361,9 @@ fun SongActionsMenu(
                     AppSettings.setDjModeEnabled(true)
                     DjRemix.start(remixContext, song)
                 }
-                showingDjRemix = true
+                // Two songs on the decks: the player becomes the DJ
+                // mix page between them.
+                DjRemix.openMixPage()
             }
         }
         DownloadRow(song, palette, isOffline, onDownload)

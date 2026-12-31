@@ -68,6 +68,8 @@ object DjRemix {
         val echo: Float = 0f,
         val filter: Float = 0f,
         val reverb: Float = 0f,
+        /** Crossfader curve: false = smooth equal-power, true = cut. */
+        val cutCurve: Boolean = false,
         /** Four hot cues on deck B, positions in ms, null = unset. */
         val cues: List<Long?> = listOf(null, null, null, null),
     ) {
@@ -77,9 +79,30 @@ object DjRemix {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /**
+     * True while the full DJ mix player page is up. Adding a second
+     * song raises it — the player becomes the mix page between the
+     * two songs — and closing DJ drops it back to the normal player
+     * of the song that was playing.
+     */
+    private val _mixPageOpen = MutableStateFlow(false)
+    val mixPageOpen: StateFlow<Boolean> = _mixPageOpen.asStateFlow()
+
+    fun openMixPage() { if (_state.value.song != null) _mixPageOpen.value = true }
+    fun closeMixPage() { _mixPageOpen.value = false }
+
+    /** Main player's controller, kept so the crossfader (and Smart
+     *  DJ's hand on it) can move deck A's volume from here. */
+    private var mainController: MediaController? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var player: ExoPlayer? = null
     private var loadJob: Job? = null
+    /** Resolved deck-B stream, for decoding the scratch PCM window. */
+    @Volatile var streamUri: String? = null
+        private set
+    @Volatile var streamHeaders: Map<String, String> = emptyMap()
+        private set
     private val fx = DjFxProcessor()
 
     /**
@@ -93,19 +116,25 @@ object DjRemix {
     /** Starts [song] from its beginning, on top of whatever is playing. */
     fun start(context: Context, song: Song) {
         val keep = _state.value
+        val pageWasOpen = _mixPageOpen.value
         stop()
+        _mixPageOpen.value = pageWasOpen
         val gen = ++generation
         val appContext = context.applicationContext
+        connectMain(appContext)
         _state.value = State(
             song = song, loading = true, volume = keep.volume,
             crossfade = keep.crossfade, tempo = keep.tempo,
             pitch = keep.pitch, loop = keep.loop,
             echo = keep.echo, filter = keep.filter, reverb = keep.reverb,
+            cutCurve = keep.cutCurve,
         )
         loadJob = scope.launch {
             runCatching { resolve(song) }
                 .onSuccess { (url, headers) ->
                     if (gen != generation) return@onSuccess
+                    streamUri = url
+                    streamHeaders = headers
                     fx.filterAmount = _state.value.filter
                     fx.echoAmount = _state.value.echo
                     fx.reverbAmount = _state.value.reverb
@@ -211,30 +240,67 @@ object DjRemix {
         player?.volume = effectiveVolume()
     }
 
-    /** Returns the main player's share so the UI can apply it to its controller. */
+    /** Returns the main player's share; also applies it to deck A. */
     fun setCrossfade(crossfade: Float): Float {
         _state.value = _state.value.copy(crossfade = crossfade.coerceIn(-1f, 1f))
         player?.volume = effectiveVolume()
+        mainController?.volume = mainShare()
         return mainShare()
     }
 
-    /** Equal-power crossfader shares, so the middle is not quieter than the ends. */
+    private fun connectMain(appContext: Context) {
+        if (mainController != null) return
+        val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
+        val future = MediaController.Builder(appContext, token).buildAsync()
+        future.addListener(
+            { runCatching { mainController = future.get() } },
+            ContextCompat.getMainExecutor(appContext),
+        )
+    }
+
+    fun setCutCurve(cut: Boolean) {
+        _state.value = _state.value.copy(cutCurve = cut)
+        player?.volume = effectiveVolume()
+        mainController?.volume = mainShare()
+    }
+
+    /**
+     * Crossfader shares. Smooth: equal-power, middle not quieter
+     * than the ends. Cut: each deck stays full until the fader is
+     * nearly across, then drops fast — for scratch cutting.
+     */
     fun mainShare(): Float {
-        val angle = (_state.value.crossfade + 1f) / 2f * (Math.PI / 2)
-        return cos(angle).toFloat().coerceIn(0f, 1f)
+        val x = _state.value.crossfade
+        return if (_state.value.cutCurve) {
+            if (x < 0.8f) 1f else (1f - (x - 0.8f) / 0.2f).coerceIn(0f, 1f)
+        } else {
+            cos((x + 1f) / 2f * (Math.PI / 2)).toFloat().coerceIn(0f, 1f)
+        }
     }
 
     private fun remixShare(): Float {
-        val angle = (_state.value.crossfade + 1f) / 2f * (Math.PI / 2)
-        return sin(angle).toFloat().coerceIn(0f, 1f)
+        val x = _state.value.crossfade
+        return if (_state.value.cutCurve) {
+            if (x > -0.8f) 1f else (1f - (-0.8f - x) / 0.2f).coerceIn(0f, 1f)
+        } else {
+            sin((x + 1f) / 2f * (Math.PI / 2)).toFloat().coerceIn(0f, 1f)
+        }
     }
 
     private fun effectiveVolume(): Float =
         (_state.value.volume * remixShare() / 0.7071f).coerceIn(0f, 1f)
 
-    fun setTempo(tempo: Float) {
-        _state.value = _state.value.copy(tempo = tempo.coerceIn(0.5f, 1.5f))
-        applyParameters()
+    /**
+     * [keepState] applies a momentary tempo (pitch bend, release
+     * inertia ramp) without overwriting the deck's set tempo.
+     */
+    fun setTempo(tempo: Float, keepState: Boolean = false) {
+        if (!keepState) {
+            _state.value = _state.value.copy(tempo = tempo.coerceIn(0.5f, 1.5f))
+        }
+        player?.playbackParameters = PlaybackParameters(
+            tempo.coerceIn(0.5f, 1.5f), _state.value.pitch,
+        )
     }
 
     fun setPitch(pitch: Float) {
@@ -318,6 +384,13 @@ object DjRemix {
         exo.seekTo((exo.currentPosition + millis).coerceAtLeast(0L))
     }
 
+    /**
+     * Scratch by disc angle, real vinyl mapping: 33⅓ rpm means one
+     * full turn (360°) is 1.8 seconds of music, forward or back,
+     * as many turns as the hand makes.
+     */
+    fun scratchByAngle(degrees: Float) = scratchBy((degrees * 5f).toLong())
+
     fun endScratch() {
         if (scratchWasPlaying) player?.play()
         _state.value = _state.value.copy(playing = player?.isPlaying == true)
@@ -335,6 +408,9 @@ object DjRemix {
         fx.filterAmount = 0f
         fx.echoAmount = 0f
         fx.reverbAmount = 0f
+        _mixPageOpen.value = false
+        streamUri = null
+        streamHeaders = emptyMap()
         _state.value = State()
     }
 
