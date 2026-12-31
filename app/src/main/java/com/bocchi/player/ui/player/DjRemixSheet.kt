@@ -127,7 +127,7 @@ fun DjRemixSheet(onDismiss: () -> Unit) {
                             Text("  Loading deck B…", modifier = Modifier.padding(top = 12.dp))
                         }
                         state.error != null -> Text(
-                            state.error,
+                            state.error.orEmpty(),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
