@@ -80,6 +80,10 @@ object DjRemix {
         /** Centre/vocals and side/music gains, 0..1 (1 = full). */
         val vocals: Float = 1f,
         val music: Float = 1f,
+        /** Deck A own volume + vocals/music, 0..1. */
+        val volumeA: Float = 1f,
+        val vocalsA: Float = 1f,
+        val musicA: Float = 1f,
         /** Crossfader curve: false = smooth equal-power, true = cut. */
         val cutCurve: Boolean = false,
         /** 3-band EQ deck B: 0.5 flat, 0 kill, 1 boost. */
@@ -414,7 +418,7 @@ object DjRemix {
         } else {
             cos((x + 1f) / 2f * (Math.PI / 2)).toFloat().coerceIn(0f, 1f)
         }
-        return maxOf(share, DjCue.floorFor(deckIsB = false))
+        return maxOf(share * _state.value.volumeA, DjCue.floorFor(deckIsB = false))
     }
 
     private fun remixShare(): Float {
@@ -592,6 +596,19 @@ object DjRemix {
         fx.beatRepeatAmount = _state.value.beatRepeat
     }
 
+    fun setVolumeA(volume: Float) {
+        _state.value = _state.value.copy(volumeA = volume.coerceIn(0f, 1f))
+        onMain { it.volume = mainShare() }
+    }
+    fun setVocalsA(amount: Float) {
+        _state.value = _state.value.copy(vocalsA = amount.coerceIn(0f, 1f))
+        DjDeckAFx.processor.vocalsGain = _state.value.vocalsA
+    }
+    fun setMusicA(amount: Float) {
+        _state.value = _state.value.copy(musicA = amount.coerceIn(0f, 1f))
+        DjDeckAFx.processor.musicGain = _state.value.musicA
+    }
+
     fun setVocals(amount: Float) {
         _state.value = _state.value.copy(vocals = amount.coerceIn(0f, 1f))
         if (DjStems.ready) scheduleStemRender() else fx.vocalsGain = _state.value.vocals
@@ -645,7 +662,7 @@ object DjRemix {
             volume = 1f, crossfade = 0f, tempo = 1f, pitch = 1f,
             loop = false, echo = 0f, filter = 0f, reverb = 0f,
             highPass = 0f, flanger = 0f, beatRepeat = 0f,
-            vocals = 1f, music = 1f, cutCurve = false,
+            vocals = 1f, music = 1f, volumeA = 1f, vocalsA = 1f, musicA = 1f, cutCurve = false,
             eqLow = 0.5f, eqMid = 0.5f, eqHigh = 0.5f,
             keylock = true, slip = true, loopRollBeats = 0,
             cues = listOf(null, null, null, null),
@@ -653,6 +670,7 @@ object DjRemix {
         fx.filterAmount = 0f; fx.echoAmount = 0f; fx.reverbAmount = 0f
         fx.highPassAmount = 0f; fx.flangerAmount = 0f; fx.beatRepeatAmount = 0f
         fx.vocalsGain = 1f; fx.musicGain = 1f
+        DjDeckAFx.processor.vocalsGain = 1f; DjDeckAFx.processor.musicGain = 1f
         fx.eqLow = 0.5f; fx.eqMid = 0.5f; fx.eqHigh = 0.5f
         player?.let { exo ->
             exo.volume = effectiveVolume()

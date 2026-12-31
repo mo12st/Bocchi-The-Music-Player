@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -87,6 +88,7 @@ import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.DjStems
 import com.bocchi.player.playback.DjCue
+import com.bocchi.player.playback.DjSounds
 import com.bocchi.player.playback.DjScratchBuffer
 import com.bocchi.player.playback.DjScratchSound
 import com.bocchi.player.playback.DjBrain
@@ -141,7 +143,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val analysisA by SmartDj.analysisAFlow.collectAsState()
     val analysisB by SmartDj.analysisBFlow.collectAsState()
     val stemStatus by DjStems.status.collectAsState()
-    var djTab by remember { mutableStateOf(0) } // 0 Stems 1 Mix 2 FX 3 EQ 4 Cue
+    var djTab by remember { mutableStateOf(0) }
+    var stemDeckB by remember { mutableStateOf(true) } // 0 Stems 1 Mix 2 FX 3 EQ 4 Cue
     val cue by DjCue.state.collectAsState()
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -193,12 +196,11 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     var lastSeekB by remember { mutableLongStateOf(0L) }
 
     fun scratchSound(velocity: Float) {
-        if (DjScratchBuffer.ready) {
-            DjScratchSound.stop()
-            DjScratchBuffer.updateVelocity(velocity)
-        } else {
-            DjScratchSound.update(velocity)
-        }
+        // Both layers: real-song PCM when decoded, synth always
+        // underneath so a grab is never silent on device.
+        DjScratchBuffer.updateVelocity(velocity)
+        DjScratchSound.start()
+        DjScratchSound.update(velocity)
     }
     fun releaseInertia(velocity: Float, resume: () -> Unit) {
         DjScratchBuffer.release()
@@ -280,7 +282,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                 controller?.currentMediaItem?.localConfiguration?.uri?.toString(),
                                 emptyMap(), controller?.currentPosition ?: 0L,
                             )
-                            if (!DjScratchBuffer.ready) DjScratchSound.start()
+                            DjScratchSound.start()
                         },
                         onScratch = { _, rawVelocity ->
                             val velocity = rawVelocity * cue.sensitivity
@@ -330,7 +332,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             DjScratchBuffer.grab(
                                 DjRemix.streamUri, DjRemix.streamHeaders, DjRemix.positionMs(),
                             )
-                            if (!DjScratchBuffer.ready) DjScratchSound.start()
+                            DjScratchSound.start()
                         },
                         onScratch = { _, rawVelocity ->
                             val velocity = rawVelocity * cue.sensitivity
@@ -659,7 +661,20 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 }
                 Spacer(Modifier.height(RowGap))
                 when (djTab) {
-                    0 -> SliderCard("VOCALS / MUSIC \u00b7 B") {
+                    0 -> SliderCard(if (stemDeckB) "VOCALS / MUSIC \u00b7 B" else "VOCALS / MUSIC \u00b7 A") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(false to "Deck A", true to "Deck B").forEach { (isB, label) ->
+                                Box(Modifier.weight(1f).height(36.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (stemDeckB == isB) scheme.primary else Glass)
+                                    .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+                                    .clickable { stemDeckB = isB },
+                                    contentAlignment = Alignment.Center) {
+                                    Text(label, color = if (stemDeckB == isB) scheme.onPrimary else Cloud,
+                                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         Text(
                             when (val st = stemStatus) {
                                 is DjStems.Status.Separating ->
@@ -672,8 +687,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             },
                             color = Muted, fontSize = 12.sp,
                         )
-                        MixSlider("Vocals", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
-                        MixSlider("Music", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                        if (stemDeckB) {
+                            MixSlider("Vocals B", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
+                            MixSlider("Music B", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                        } else {
+                            MixSlider("Vocals A", state.vocalsA, 0f..1f) { DjRemix.setVocalsA(it) }
+                            MixSlider("Music A", state.musicA, 0f..1f) { DjRemix.setMusicA(it) }
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
                                 "Full" to (1f to 1f),
@@ -684,9 +704,14 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                     .alpha(if (song != null) 1f else 0.38f)
                                     .clip(RoundedCornerShape(18.dp)).background(Glass)
                                     .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
-                                    .clickable(enabled = song != null) {
-                                        DjRemix.setVocals(gains.first)
-                                        DjRemix.setMusic(gains.second)
+                                    .clickable(enabled = song != null || !stemDeckB) {
+                                        if (stemDeckB) {
+                                            DjRemix.setVocals(gains.first)
+                                            DjRemix.setMusic(gains.second)
+                                        } else {
+                                            DjRemix.setVocalsA(gains.first)
+                                            DjRemix.setMusicA(gains.second)
+                                        }
                                     },
                                     contentAlignment = Alignment.Center) {
                                     Text(label, color = Cloud, fontSize = 13.sp,
@@ -702,6 +727,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                 controller?.playbackParameters = PlaybackParameters(it)
                             }
                             MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
+                            MixSlider("Volume A", state.volumeA, 0f..1f) { DjRemix.setVolumeA(it) }
                             MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
                         }
                         ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
@@ -767,6 +793,23 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             MixSlider("High-pass", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
                             MixSlider("Flanger", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
                             MixSlider("Beat repeat", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
+                        }
+                        SliderCard("DJ SOUNDS") {
+                            FlowRow(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DjSounds.pads.forEach { pad ->
+                                    Box(Modifier.height(38.dp)
+                                        .clip(RoundedCornerShape(19.dp)).background(Glass)
+                                        .border(1.dp, GlassLine, RoundedCornerShape(19.dp))
+                                        .clickable { DjSounds.play(pad) },
+                                        contentAlignment = Alignment.Center) {
+                                        Text(pad, color = Cloud, fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 16.dp))
+                                    }
+                                }
+                            }
                         }
                         ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
                             { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
@@ -1066,7 +1109,7 @@ private fun DeckColumn(
         while (!scratching && (spinning || kotlin.math.abs(speed) > 2f)) {
             withFrameMillis { frame ->
                 if (last != 0L) {
-                    val dt = (frame - last).coerceAtMost(50L)
+                    val dt = (frame - last).coerceIn(1L, 100L)
                     val target = if (spinning) 200f else 0f
                     speed += (target - speed) * (dt / 450f).coerceAtMost(1f)
                     angle += speed * dt / 1000f
@@ -1162,7 +1205,7 @@ private fun DeckColumn(
             // A real LP, like the old record players: black vinyl,
             // fine grooves with track bands, paper label in the
             // middle, small spindle hole dead centre. No dots.
-            Canvas(Modifier.size(discSize).rotate(shownAngle)) {
+            Canvas(Modifier.size(discSize).graphicsLayer { rotationZ = shownAngle }) {
                 val r = size.minDimension / 2f
                 val c = center
                 // Vinyl body, slightly lighter toward the label.
@@ -1226,7 +1269,7 @@ private fun DeckColumn(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(discSize * 0.58f).clip(CircleShape)
                         .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                        .rotate(shownAngle),
+                        .graphicsLayer { rotationZ = shownAngle },
                 )
             } else {
                 Box(

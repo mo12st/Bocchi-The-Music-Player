@@ -47,7 +47,7 @@ object AutomixModels {
      * disk they keep the plain names.
      */
     private const val RELEASE_URL =
-        "https://github.com/mo12st/bocchi-player/releases/latest/download/model_"
+        "https://github.com/mo12st/Bocchi-The-Music-Player/releases/latest/download/model_"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -83,6 +83,7 @@ object AutomixModels {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     @Volatile private var filesDir: File? = null
+    @Volatile private var appContext: Context? = null
     private var job: Job? = null
     private var failedAt = 0L
 
@@ -94,6 +95,7 @@ object AutomixModels {
         synchronized(lock) {
             if (filesDir != null) return
             filesDir = context.applicationContext.filesDir
+            appContext = context.applicationContext
         }
         if (ALL.all(::isPresent)) _state.value = State.Ready
         scope.launch {
@@ -115,8 +117,23 @@ object AutomixModels {
     fun path(model: Model): String {
         val file = fileFor(model) ?: throw FileNotFoundException("AutomixModels.install was never called")
         if (isPresent(model)) return file.absolutePath
+        // The vocals model ships in the APK assets: unpack it instead
+        // of depending on a release download that may not exist —
+        // that dependency is why stem separation said "unavailable".
+        if (extractBundled(model, file)) return file.absolutePath
         request(force = false)
         throw FileNotFoundException("${model.fileName} has not been downloaded yet")
+    }
+
+    private fun extractBundled(model: Model, target: File): Boolean {
+        val ctx = appContext ?: return false
+        return try {
+            ctx.assets.open(model.fileName).use { input ->
+                val part = File(target.parentFile, "${model.fileName}.part")
+                part.outputStream().use { input.copyTo(it) }
+                if (part.length() == model.bytes) part.renameTo(target) else { part.delete(); false }
+            }
+        } catch (e: Exception) { false }
     }
 
     /** Settings' Download / Retry: fetch whatever is missing now, whether or not Automix is on. */
