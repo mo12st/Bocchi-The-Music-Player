@@ -274,17 +274,6 @@ private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
         Color(0xFF17181C), Color(0xFF23242B))
 }
 
-/**
- * Calm stage behind the lyrics, Apple Music style: a deep gradient
- * wash only — no orbs, no patterns competing with the words.
- */
-@Composable
-private fun KaraokeStage(look: KaraokeLook, playing: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier.bleedHorizontally(PLAYER_GUTTER)) {
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(look.top.copy(alpha = 0.94f), look.bottom.copy(alpha = 0.97f))))
-    }
-}
 
 /**
  * Room reserved inside each copy of a line for the halo to spread into.
@@ -1207,7 +1196,7 @@ private fun ContentDrawScope.riseWith(
                 // glows smoothly on the same lift curve that raises it, then
                 // settles back as the next word takes over. Previous and
                 // upcoming words stay flat and dim under the sweep.
-                val pop = 1f + 0.16f * lift
+                val pop = 1f
                 val cx = (from + to) / 2f
                 val over = (to - from) * (pop - 1f) / 2f
                 clipShiftedDown(
@@ -2147,7 +2136,6 @@ internal fun LyricsPanel(
     }
 
     Box(modifier) {
-    KaraokeStage(look, panelPlaying && !reduceAnimation, Modifier.fillMaxSize())
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize()
@@ -2546,7 +2534,7 @@ internal fun LyricsPanel(
                         room = GLOW_ROOM,
                         alignEnd = alignEnd,
                         laneLocked = duet,
-                        color = look.color,
+                        color = Color.White,
                         glowRadius = look.glowRadius,
                         modifier = Modifier.fillMaxWidth(),
                     )
