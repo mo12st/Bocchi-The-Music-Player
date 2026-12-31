@@ -177,7 +177,7 @@ object SmartDj {
     private suspend fun awaitDeckBPlaying(songId: String): Boolean {
         while (true) {
             val state = DjRemix.state.value
-            if (state.song?.videoId != songId || state.error != null) return false
+            if (state.song?.videoId != songId || state.error != null || state.ended) return false
             if (state.playing) return true
             delay(250)
         }
@@ -187,7 +187,7 @@ object SmartDj {
         var move = 0
         while (true) {
             val songB = DjRemix.state.value.song ?: break
-            if (DjRemix.state.value.error != null) break
+            if (DjRemix.state.value.error != null || DjRemix.state.value.ended) break
             setStatus(Status.ANALYZING)
             if (analysisBForId != songB.videoId) resetAnalysisB(songB.videoId)
             val mainId = DjRemix.mainSongId(); val mainUri = DjRemix.mainUri()
@@ -359,9 +359,9 @@ object SmartDj {
                 delay(500); waited += 500
             }
             if (DjRemix.state.value.song?.videoId != next.videoId ||
-                DjRemix.state.value.error != null
+                DjRemix.state.value.error != null || DjRemix.state.value.ended
             ) {
-                // Deck B failed/emptied: don't retry the same pick
+                // Deck B failed/emptied/ended: don't retry the same pick
                 // in a tight loop; mark it played and re-pick.
                 playedIds.add(next.videoId)
                 delay(2_000)

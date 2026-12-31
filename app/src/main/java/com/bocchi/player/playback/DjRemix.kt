@@ -59,6 +59,8 @@ object DjRemix {
         val song: Song? = null,
         val loading: Boolean = false,
         val playing: Boolean = false,
+        /** Deck B reached its end: song stays loaded, DJ page/mode stay. */
+        val ended: Boolean = false,
         val error: String? = null,
         /** Second song's own volume, 0..1. */
         val volume: Float = 1f,
@@ -249,7 +251,15 @@ object DjRemix {
                                 // volume and normal tempo back — the
                                 // crossfader share must not leave the
                                 // main song ducked/silent or bent.
-                                stop()
+                                // But DJ mode/page STAY: when both
+                                // songs finish it just stops, it does
+                                // not throw the user out of DJ. The
+                                // song stays loaded (play restarts it);
+                                // only the explicit X/toggle exits.
+                                blendJob?.cancel(); blendJob = null
+                                _state.value = _state.value.copy(
+                                    playing = false, loading = false, ended = true,
+                                )
                                 restoreMain()
                             }
                         }
@@ -555,15 +565,18 @@ object DjRemix {
         // playWhenReady, not isPlaying: pausing while buffering
         // leaves isPlaying false either way, and the state (which
         // Smart DJ's pause respect reads) must show the pause.
-        if (exo.playWhenReady) exo.pause() else exo.play()
-        _state.value = _state.value.copy(playing = exo.playWhenReady)
+        if (exo.playWhenReady && !_state.value.ended) exo.pause() else {
+            if (_state.value.ended || exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+            exo.play()
+        }
+        _state.value = _state.value.copy(playing = exo.playWhenReady, ended = false)
     }
 
     /** Back to the top of the remix song, for lining the two up again. */
     fun restart() {
         player?.seekTo(0)
         player?.play()
-        _state.value = _state.value.copy(playing = true)
+        _state.value = _state.value.copy(playing = true, ended = false)
     }
 
     fun setEcho(amount: Float) {
@@ -685,7 +698,10 @@ object DjRemix {
     }
 
     fun seekB(millis: Long) { player?.seekTo(millis.coerceAtLeast(0L)) }
-    fun playB() { player?.play(); _state.value = _state.value.copy(playing = true) }
+    fun playB() {
+        if (_state.value.ended || player?.playbackState == Player.STATE_ENDED) player?.seekTo(0)
+        player?.play(); _state.value = _state.value.copy(playing = true, ended = false)
+    }
     fun pauseB() { player?.pause(); _state.value = _state.value.copy(playing = false) }
 
     /** Deck A transport for the autonomous session / phase nudge. */
@@ -862,8 +878,8 @@ object DjRemix {
         controller.volume = 1f
         controller.playbackParameters = PlaybackParameters.DEFAULT
         if (wasPlaying) controller.play()
-        stop()
-        _mixPageOpen.value = false
+        // Handoff is mid-session, not an exit: DJ page/mode stay up.
+        stop(keepPage = true)
         return DjHandoff.completeHandoff(transitionId)
     }
 
@@ -892,7 +908,7 @@ object DjRemix {
         }
     }
 
-    fun stop() {
+    fun stop(keepPage: Boolean = false) {
         generation++
         loadJob?.cancel()
         loadJob = null
@@ -917,7 +933,7 @@ object DjRemix {
         renderJob?.cancel(); renderJob = null
         stemMixActive = false; originalUrl = null
         DjStems.reset()
-        _mixPageOpen.value = false
+        if (!keepPage) _mixPageOpen.value = false
         streamUri = null
         streamHeaders = emptyMap()
         _state.value = State()
