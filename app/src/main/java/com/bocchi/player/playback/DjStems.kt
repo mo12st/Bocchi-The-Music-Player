@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -19,7 +20,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -29,9 +29,12 @@ import kotlin.math.sqrt
  *
  * Pipeline, all on-device: decode deck B to stereo PCM, STFT
  * (4096 Hann, hop 1024 @44.1k — the front end UMX was trained on),
- * model inference in its fixed 960-frame windows, Wiener power mask
- * from the predicted vocal magnitude, mask applied to the complex
- * spectrogram (mix phase), ISTFT overlap-add = vocals stem.
+ * model inference in its fixed 960-frame windows stepped by 768
+ * frames (192 frames of raised-cosine crossfade between windows, so
+ * no window edge is ever audible), soft Wiener power mask from the
+ * predicted vocal magnitude, smoothed over time/frequency against
+ * musical noise, mask applied to the complex spectrogram (mix
+ * phase), ISTFT overlap-add = vocals stem.
  * Music stem = mix − vocals, sample-exact. Stems are cached as WAV
  * in cacheDir; moving Vocals/Music re-renders the audible mix from
  * the two stems and deck B swaps to it in place.
@@ -43,6 +46,7 @@ object DjStems {
     private const val HOP = 1024
     private const val BINS = FFT / 2 + 1
     private const val FRAMES = 960 // model fixed width
+    private const val OVERLAP_FRAMES = 192 // crossfaded between windows
 
     sealed interface Status {
         data object Idle : Status
@@ -71,8 +75,8 @@ object DjStems {
         if (key == k && ready) return true
         reset(); key = k
         val dir = File(context.cacheDir, "djstems").apply { mkdirs() }
-        val voc = File(dir, "${k}_voc.wav")
-        val mus = File(dir, "${k}_mus.wav")
+        val voc = File(dir, "${k}_voc2.wav")
+        val mus = File(dir, "${k}_mus2.wav")
         if (voc.length() > 44 && voc.length() == mus.length()) {
             vocalFile = voc; musicFile = mus; _status.value = Status.Ready
             return true
@@ -96,20 +100,43 @@ object DjStems {
             )
             try {
                 val segSamples = FRAMES * HOP
+                val overlap = OVERLAP_FRAMES * HOP
+                val stride = segSamples - overlap
                 var start = 0
+                // Tail of the previous window, crossfaded into the
+                // head of the next: a window's first/last frames have
+                // no model context on one side and their mask is the
+                // least reliable, so they are faded out entirely
+                // instead of meeting the next window at a hard seam
+                // every ~22 s (the old audible glitch/artifact).
+                var pending: Array<FloatArray>? = null
                 while (start < total) {
                     val len = minOf(segSamples, total - start)
-                    val vocSeg = separateSegment(session, left, right, start, len)
-                    // 0.25 s crossfade into the previous segment tail
-                    // is unnecessary: segments are contiguous and the
-                    // mask is smooth; music = mix − vocals keeps the
-                    // sum exact at every sample.
-                    writePcm(vocOut, vocSeg[0], vocSeg[1], len)
-                    val musL = FloatArray(len) { left[start + it] - vocSeg[0][it] }
-                    val musR = FloatArray(len) { right[start + it] - vocSeg[1][it] }
-                    writePcm(musOut, musL, musR, len)
-                    start += len
-                    _status.value = Status.Separating((start * 100L / total).toInt())
+                    val vocSeg = separateSegment(session, left, right, start, len, total)
+                    val prev = pending
+                    if (prev != null) {
+                        val n = minOf(overlap, len)
+                        for (i in 0 until n) {
+                            val w = (0.5 - 0.5 * cos(PI * (i + 0.5) / overlap)).toFloat()
+                            vocSeg[0][i] = prev[0][i] * (1f - w) + vocSeg[0][i] * w
+                            vocSeg[1][i] = prev[1][i] * (1f - w) + vocSeg[1][i] * w
+                        }
+                    }
+                    val last = start + len >= total
+                    val writeLen = if (last) len else stride
+                    writePcm(vocOut, vocSeg[0], vocSeg[1], writeLen)
+                    val musL = FloatArray(writeLen) { left[start + it] - vocSeg[0][it] }
+                    val musR = FloatArray(writeLen) { right[start + it] - vocSeg[1][it] }
+                    writePcm(musOut, musL, musR, writeLen)
+                    _status.value = Status.Separating(
+                        (minOf(start + len, total) * 100L / total).toInt(),
+                    )
+                    if (last) break
+                    pending = arrayOf(
+                        vocSeg[0].copyOfRange(stride, len),
+                        vocSeg[1].copyOfRange(stride, len),
+                    )
+                    start += stride
                 }
             } finally {
                 runCatching { session.close() }
@@ -132,7 +159,7 @@ object DjStems {
         val voc = vocalFile ?: return null
         val mus = musicFile ?: return null
         if (!voc.exists() || !mus.exists()) return null
-        val out = File(voc.parentFile, "${key}_mix.wav")
+        val out = File(voc.parentFile, "${key}_mix2.wav")
         return try {
             val vIn = RandomAccessFile(voc, "r").apply { seek(44) }
             val mIn = RandomAccessFile(mus, "r").apply { seek(44) }
@@ -165,7 +192,7 @@ object DjStems {
     // ---- one 960-frame window through STFT -> UMX -> mask -> ISTFT ----
     private fun separateSegment(
         session: OrtSession, left: FloatArray, right: FloatArray,
-        start: Int, len: Int,
+        start: Int, len: Int, total: Int,
     ): Array<FloatArray> {
         val window = FloatArray(FFT) { (0.5 - 0.5 * cos(2 * PI * it / FFT)).toFloat() }
         // Complex spectrograms per channel: [ch][frame][bin] re/im.
@@ -178,10 +205,13 @@ object DjStems {
             for (f in 0 until FRAMES) {
                 val base = start + f * HOP - FFT / 2
                 for (i in 0 until FFT) {
-                    val idx = base + i
-                    frameRe[i] = if (idx in start until start + len) {
-                        src[ch][idx] * window[i]
-                    } else 0f
+                    // Real neighbouring samples outside this window
+                    // (the crossfade hides the window edges anyway),
+                    // reflect padding at the track ends — the
+                    // centre/reflect convention UMX was trained on.
+                    // Zero-padding here fed the model an abrupt
+                    // silence it never saw and smeared the mask.
+                    frameRe[i] = sampleAt(src[ch], base + i, total) * window[i]
                     frameIm[i] = 0f
                 }
                 fft(frameRe, frameIm, inverse = false)
@@ -202,14 +232,19 @@ object DjStems {
                 FloatArray(mag.size).also { buf.get(it) }
             }
         }
-        // Wiener power mask, mildly sharpened so the split is
-        // clearly audible; applied to complex mix (mix phase).
+        // Soft Wiener power mask, applied to complex mix (mix
+        // phase). The old mask was sharpened toward binary
+        // (m^1.5 renormalised), which is exactly what produces
+        // musical-noise chirps and watery vocals; the plain power
+        // ratio plus a [1,2,1] smoothing pass over time and
+        // frequency keeps the split clear without the artifacts.
+        // Mask is built in place over mag; target is the scratch.
+        for (i in mag.indices) {
+            mag[i] = wienerMask(mag[i], target[i])
+        }
+        smoothMask(mag, target)
         for (ch in 0..1) for (f in 0 until FRAMES) for (b in 0 until BINS) {
-            val i = (ch * BINS + b) * FRAMES + f
-            val mix = mag[i]; val voc = target[i].coerceAtLeast(0f)
-            val mus = (mix - voc).coerceAtLeast(0f)
-            var m = (voc * voc) / (voc * voc + mus * mus + 1e-12f)
-            m = m.pow(1.5f) / (m.pow(1.5f) + (1f - m).pow(1.5f) + 1e-12f)
+            val m = mag[(ch * BINS + b) * FRAMES + f]
             re[ch][f][b] *= m; im[ch][f][b] *= m
         }
         // ISTFT overlap-add.
@@ -237,9 +272,53 @@ object DjStems {
             }
         }
         for (ch in 0..1) for (i in 0 until len) {
-            if (norm[i] > 1e-6f) out[ch][i] /= norm[i]
+            // Interior norm is 1.5 (Hann, hop FFT/4); dividing by a
+            // near-zero norm at the edges would amplify mask error
+            // into a click, so taper instead.
+            out[ch][i] = if (norm[i] > 0.25f) out[ch][i] / norm[i]
+            else out[ch][i] * (norm[i] / 0.25f) / 0.25f
         }
         return out
+    }
+
+    /** Reflect-padded sample read, torch.stft centre convention. */
+    private fun sampleAt(src: FloatArray, idx: Int, total: Int): Float {
+        if (idx in 0 until total) return src[idx]
+        if (total <= 1) return 0f
+        val period = 2 * (total - 1)
+        var m = idx % period
+        if (m < 0) m += period
+        if (m >= total) m = period - m
+        return src[m]
+    }
+
+    /** Separable [1,2,1]/4 smoothing of a [2][BINS][FRAMES] mask. */
+    internal fun smoothMask(mask: FloatArray, scratch: FloatArray) {
+        // Over time (frames are the fast axis).
+        for (ch in 0..1) for (b in 0 until BINS) {
+            val base = (ch * BINS + b) * FRAMES
+            for (f in 0 until FRAMES) {
+                val prev = mask[base + maxOf(0, f - 1)]
+                val next = mask[base + minOf(FRAMES - 1, f + 1)]
+                scratch[base + f] = (prev + 2f * mask[base + f] + next) * 0.25f
+            }
+        }
+        // Over frequency (bins stride FRAMES apart).
+        for (ch in 0..1) for (f in 0 until FRAMES) {
+            for (b in 0 until BINS) {
+                val i = (ch * BINS + b) * FRAMES + f
+                val prev = scratch[(ch * BINS + maxOf(0, b - 1)) * FRAMES + f]
+                val next = scratch[(ch * BINS + minOf(BINS - 1, b + 1)) * FRAMES + f]
+                mask[i] = (prev + 2f * scratch[i] + next) * 0.25f
+            }
+        }
+    }
+
+    /** Soft Wiener power mask for one bin; voc clamped to the mix. */
+    internal fun wienerMask(mix: Float, voc: Float): Float {
+        val v = voc.coerceIn(0f, mix)
+        val mus = mix - v
+        return (v * v) / (v * v + mus * mus + 1e-12f)
     }
 
     private fun fft(re: FloatArray, im: FloatArray, inverse: Boolean) {
@@ -296,6 +375,7 @@ object DjStems {
                 format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
             var rate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE))
                 format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else RATE
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
             codec = MediaCodec.createDecoderByType(mime)
             codec.configure(format, null, null, 0); codec.start()
             val leftChunks = ArrayList<FloatArray>(); val rightChunks = ArrayList<FloatArray>()
@@ -327,6 +407,8 @@ object DjStems {
                             channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE))
                             rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        if (f.containsKey(MediaFormat.KEY_PCM_ENCODING))
+                            pcmEncoding = f.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     }
                     outIdx >= 0 -> {
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0)
@@ -335,12 +417,31 @@ object DjStems {
                             val buf = codec.getOutputBuffer(outIdx)!!
                             buf.order(ByteOrder.LITTLE_ENDIAN)
                             buf.position(info.offset); buf.limit(info.offset + info.size)
-                            val shorts = buf.asShortBuffer()
-                            val frames = shorts.remaining() / maxOf(1, channels)
+                            // Honour the decoder's PCM encoding:
+                            // reading float output as shorts is
+                            // pure noise, and taking only FL/FR of
+                            // a 5.1 track drops the centre vocal.
+                            val bytesPerSample =
+                                if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+                            val frames = buf.remaining() / (bytesPerSample * maxOf(1, channels))
+                            val floats = if (bytesPerSample == 4) buf.asFloatBuffer() else null
+                            val shorts = if (bytesPerSample == 2) buf.asShortBuffer() else null
+                            fun sample(frame: Int, ch: Int): Float {
+                                val idx = frame * channels + ch
+                                return floats?.get(idx) ?: (shorts!!.get(idx) / 32768f)
+                            }
                             val l = FloatArray(frames); val r = FloatArray(frames)
                             for (i in 0 until frames) {
-                                l[i] = shorts.get(i * channels) / 32768f
-                                r[i] = shorts.get(i * channels + if (channels > 1) 1 else 0) / 32768f
+                                if (channels >= 6) {
+                                    // FL FR C LFE SL SR: centre and
+                                    // surrounds folded in, LFE out.
+                                    val c = sample(i, 2) * 0.707f
+                                    l[i] = (sample(i, 0) + c + sample(i, 4) * 0.5f) * 0.7f
+                                    r[i] = (sample(i, 1) + c + sample(i, 5) * 0.5f) * 0.7f
+                                } else {
+                                    l[i] = sample(i, 0)
+                                    r[i] = sample(i, if (channels > 1) 1 else 0)
+                                }
                             }
                             leftChunks += l; rightChunks += r; total += frames
                         }
@@ -368,15 +469,24 @@ object DjStems {
         return out
     }
 
+    /**
+     * Catmull-Rom cubic resample to 44.1k. Linear interpolation
+     * (the old code) aliases audibly on 48k sources and the model
+     * then separates the aliasing as if it were content.
+     */
     private fun resample(input: FloatArray, fromRate: Int): FloatArray {
+        if (input.isEmpty()) return input
         val outLen = (input.size.toLong() * RATE / fromRate).toInt()
         val out = FloatArray(outLen)
+        fun at(i: Int) = input[i.coerceIn(0, input.size - 1)]
         for (i in 0 until outLen) {
             val pos = i.toDouble() * fromRate / RATE
-            val i0 = pos.toInt().coerceAtMost(input.size - 1)
-            val i1 = minOf(i0 + 1, input.size - 1)
-            val frac = (pos - i0).toFloat()
-            out[i] = input[i0] * (1 - frac) + input[i1] * frac
+            val i0 = pos.toInt()
+            val t = (pos - i0).toFloat()
+            val p0 = at(i0 - 1); val p1 = at(i0); val p2 = at(i0 + 1); val p3 = at(i0 + 2)
+            out[i] = 0.5f * ((2f * p1) + (-p0 + p2) * t +
+                (2f * p0 - 5f * p1 + 4f * p2 - p3) * t * t +
+                (-p0 + 3f * p1 - 3f * p2 + p3) * t * t * t)
         }
         return out
     }
