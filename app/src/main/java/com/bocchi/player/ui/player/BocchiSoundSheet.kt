@@ -87,7 +87,7 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
             DjRemix.openMixPage()
             return true
         }
-        Toast.makeText(context, "Play a song first, then open DJ", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.dj_play_first), Toast.LENGTH_SHORT).show()
         return false
     }
 
@@ -124,9 +124,9 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                GroupHeader("DJ Mode")
+                GroupHeader(stringResource(R.string.dj_mode))
                 ToggleRow(
-                    label = "DJ Mode — two decks, crossfader",
+                    label = stringResource(R.string.dj_mode_toggle),
                     checked = djMode,
                     onChecked = { on ->
                         if (on) {
@@ -142,7 +142,7 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                 )
                 if (djMode) {
                     Text(
-                        text = "Open DJ deck",
+                        text = stringResource(R.string.dj_open_deck),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier

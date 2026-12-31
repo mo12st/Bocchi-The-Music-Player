@@ -410,7 +410,7 @@ fun SettingsScreen(
             DjRemix.openMixPage()
             return true
         }
-        Toast.makeText(context, "Play a song first, then open DJ", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.dj_play_first), Toast.LENGTH_SHORT).show()
         return false
     }
     val karaokeTheme by AppSettings.karaokeTheme.collectAsStateWithLifecycle()
@@ -1117,8 +1117,8 @@ fun SettingsScreen(
             row("DJ Mode", "dj", "remix", "crossfader", "deck", "vinyl") {
                 SettingsRow(
                     icon = SfIcons.GraphicEq,
-                    title = "DJ Mode",
-                    subtitle = "Two decks, crossfader, tempo and pitch",
+                    title = stringResource(R.string.dj_mode),
+                    subtitle = stringResource(R.string.dj_mode_subtitle),
                     trailing = {
                         IosSwitch(
                             checked = djMode,
@@ -1143,7 +1143,7 @@ fun SettingsScreen(
                         } else {
                             Toast.makeText(
                                 context,
-                                "Turn on DJ Mode with the switch",
+                                context.getString(R.string.dj_turn_on_switch),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }

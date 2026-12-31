@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.bocchi.player.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -258,16 +260,16 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
             ) {
                 // Player header: chevron, title, close-DJ.
                 Row(Modifier.fillMaxWidth().height(IconBtn), verticalAlignment = Alignment.CenterVertically) {
-                    CircleIcon(Icons.Rounded.ExpandMore, "Minimize", onMinimize)
+                    CircleIcon(Icons.Rounded.ExpandMore, stringResource(R.string.dj_minimize), onMinimize)
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("DJ MIX", color = Muted, fontSize = 11.sp,
+                        Text(stringResource(R.string.dj_mix_title), color = Muted, fontSize = 11.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                         Text(
-                            if (song == null) "Add a second song" else "Two songs, one mix",
+                            if (song == null) stringResource(R.string.dj_add_second) else stringResource(R.string.dj_two_songs),
                             color = Cloud, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    CircleIcon(Icons.Rounded.Close, "Close DJ") { turnOff(); onCloseDj() }
+                    CircleIcon(Icons.Rounded.Close, stringResource(R.string.dj_close)) { turnOff(); onCloseDj() }
                 }
                 Spacer(Modifier.height(SectionGap))
 
@@ -278,7 +280,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 ) {
                     DeckColumn(
                         deckIndex = 0, gesture = gesture, accent = scheme.primary, label = "A",
-                        title = mainTitle ?: "Nothing playing", artist = mainArtist ?: "",
+                        title = mainTitle ?: stringResource(R.string.dj_nothing_playing), artist = mainArtist ?: "",
                         artwork = mainArt, spinning = mainPlaying, discSize = discSize,
                         lockedAngle = mainAngle, empty = false, onEmptyTap = {},
                         onScratchStart = {
@@ -331,8 +333,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     )
                     DeckColumn(
                         deckIndex = 1, gesture = gesture, accent = scheme.primary, label = "B",
-                        title = song?.title ?: "Empty deck",
-                        artist = song?.artist ?: "Tap to add a song",
+                        title = song?.title ?: stringResource(R.string.dj_empty_deck),
+                        artist = song?.artist ?: stringResource(R.string.dj_tap_add),
                         artwork = song?.thumbnailUrl, spinning = state.playing,
                         discSize = discSize, lockedAngle = deckBAngle,
                         empty = song == null, onEmptyTap = { addHint = true },
@@ -393,7 +395,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Add the second song",
+                                stringResource(R.string.dj_add_second_title),
                                 color = Cloud, fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
@@ -406,17 +408,14 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Rounded.Close, "Dismiss", tint = Cloud,
+                                    Icons.Rounded.Close, stringResource(R.string.dj_dismiss), tint = Cloud,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "1. Go to any song — Home, search, or a playlist.\n" +
-                                "2. Long-press the song.\n" +
-                                "3. Choose “DJ Remix”.\n" +
-                                "It lands on deck B and the mix starts by itself.",
+                            stringResource(R.string.dj_add_steps),
                             color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
                         )
                         Spacer(Modifier.height(RowGap))
@@ -428,7 +427,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "Got it", color = scheme.onPrimary, fontSize = 13.sp,
+                                stringResource(R.string.dj_got_it), color = scheme.onPrimary, fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -443,7 +442,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     ) {
                         CircularProgressIndicator(color = Cloud, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Loading deck B…", color = Muted, fontSize = 13.sp)
+                        Text(stringResource(R.string.dj_loading_b), color = Muted, fontSize = 13.sp)
                     }
                     state.error != null -> Text(
                         state.error.orEmpty(), color = Cloud, fontSize = 13.sp,
@@ -481,9 +480,9 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.Sync, "Sync tempo", tint = Cloud,
+                        Icon(Icons.Rounded.Sync, stringResource(R.string.dj_sync_tempo), tint = Cloud,
                             modifier = Modifier.size(18.dp))
-                        Text("SYNC", color = Muted, fontSize = 8.sp,
+                        Text(stringResource(R.string.dj_sync), color = Muted, fontSize = 8.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     }
                     TransportRow(
@@ -582,12 +581,12 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         Icon(
                             if (session.running) Icons.Rounded.Stop
                             else Icons.Rounded.AutoAwesome,
-                            if (session.running) "Stop DJ" else "Start DJ",
+                            if (session.running) stringResource(R.string.dj_stop_label) else stringResource(R.string.dj_start_label),
                             tint = scheme.onPrimary, modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (session.running) "STOP DJ" else "START DJ",
+                            if (session.running) stringResource(R.string.dj_stop) else stringResource(R.string.dj_start),
                             color = scheme.onPrimary, fontSize = 13.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                         )
@@ -614,13 +613,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         Icon(
                             if (session.remixing) Icons.Rounded.Stop
                             else Icons.Rounded.AutoAwesome,
-                            "AI Remix",
+                            stringResource(R.string.dj_ai_remix),
                             tint = if (session.remixing) scheme.onPrimary else Cloud,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "AI Remix",
+                            stringResource(R.string.dj_ai_remix),
                             color = if (session.remixing) scheme.onPrimary else Cloud,
                             fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         )
@@ -630,20 +629,21 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when {
-                        session.remixing -> "AI Remix — ${session.status.label.lowercase()}"
-                        session.running -> buildString {
-                            append(session.status.label); append(" · ")
-                            append(session.energyStage.label)
-                            if (session.nextTitle.isNotBlank()) {
-                                append(" · next: ${session.nextTitle}")
-                            }
-                        }
-                        song == null -> "Choose the second song to start the mix"
-                        state.loading -> "Loading deck B — blending in…"
-                        analysisB == null -> "Mixing — reading both songs…"
-                        else -> "Mixing — " +
-                            "${analysisA?.bpm?.toInt() ?: "—"} / " +
-                            "${analysisB?.bpm?.toInt() ?: "—"} BPM"
+                        session.remixing -> stringResource(
+                            R.string.dj_ai_remix_status, statusLabel(session.status))
+                        session.running && session.nextTitle.isNotBlank() -> stringResource(
+                            R.string.dj_status_next, statusLabel(session.status),
+                            energyLabel(session.energyStage), session.nextTitle)
+                        session.running -> stringResource(
+                            R.string.dj_status_stage, statusLabel(session.status),
+                            energyLabel(session.energyStage))
+                        song == null -> stringResource(R.string.dj_choose_second)
+                        state.loading -> stringResource(R.string.dj_loading_blend)
+                        analysisB == null -> stringResource(R.string.dj_reading_both)
+                        else -> stringResource(
+                            R.string.dj_mixing_bpm,
+                            (analysisA?.bpm?.toInt() ?: "—").toString(),
+                            (analysisB?.bpm?.toInt() ?: "—").toString())
                     },
                     color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
                     softWrap = true, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -663,7 +663,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                 .clickable { SmartDj.setPersonality(personality) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(personality.label,
+                            Text(personalityLabel(personality),
                                 color = if (selected) scheme.onPrimary else Cloud,
                                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, softWrap = false,
@@ -681,7 +681,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     .border(1.dp, GlassLine, RoundedCornerShape(20.dp))
                     .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Stems", "Mix", "FX", "EQ", "Cue").forEachIndexed { i, label ->
+                    listOf(stringResource(R.string.dj_tab_stems), stringResource(R.string.dj_tab_mix), stringResource(R.string.dj_tab_fx), stringResource(R.string.dj_tab_eq), stringResource(R.string.dj_tab_cue)).forEachIndexed { i, label ->
                         Box(Modifier.weight(1f).fillMaxSize()
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (djTab == i) scheme.primary else Color.Transparent)
@@ -694,9 +694,9 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 }
                 Spacer(Modifier.height(RowGap))
                 when (djTab) {
-                    0 -> SliderCard(if (stemDeckB) "VOCALS / MUSIC \u00b7 B" else "VOCALS / MUSIC \u00b7 A") {
+                    0 -> SliderCard(if (stemDeckB) stringResource(R.string.dj_vocals_music_b) else stringResource(R.string.dj_vocals_music_a)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(false to "Deck A", true to "Deck B").forEach { (isB, label) ->
+                            listOf(false to stringResource(R.string.dj_deck_a), true to stringResource(R.string.dj_deck_b)).forEach { (isB, label) ->
                                 Box(Modifier.weight(1f).height(36.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(if (stemDeckB == isB) scheme.primary else Glass)
@@ -711,27 +711,26 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         Text(
                             when (val st = stemStatus) {
                                 is DjStems.Status.Separating ->
-                                    "Separating singer from melody\u2026 ${st.percent}%"
-                                DjStems.Status.Ready -> "Real stems ready \u2014 singer and melody apart"
-                                is DjStems.Status.Failed -> "Stem separation unavailable \u2014 basic split"
+                                    stringResource(R.string.dj_separating, st.percent)
+                                DjStems.Status.Ready -> stringResource(R.string.dj_stems_ready)
+                                is DjStems.Status.Failed -> stringResource(R.string.dj_stems_unavailable)
                                 DjStems.Status.Idle ->
-                                    if (song == null) "Add deck B to separate its stems"
-                                    else "Preparing stem separation\u2026"
+                                    if (song == null) stringResource(R.string.dj_stems_add_b) else stringResource(R.string.dj_stems_preparing)
                             },
                             color = Muted, fontSize = 12.sp,
                         )
                         if (stemDeckB) {
-                            MixSlider("Vocals B", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
-                            MixSlider("Music B", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                            MixSlider(stringResource(R.string.dj_vocals_b), state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
+                            MixSlider(stringResource(R.string.dj_music_b), state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
                         } else {
-                            MixSlider("Vocals A", state.vocalsA, 0f..1f) { DjRemix.setVocalsA(it) }
-                            MixSlider("Music A", state.musicA, 0f..1f) { DjRemix.setMusicA(it) }
+                            MixSlider(stringResource(R.string.dj_vocals_a), state.vocalsA, 0f..1f) { DjRemix.setVocalsA(it) }
+                            MixSlider(stringResource(R.string.dj_music_a), state.musicA, 0f..1f) { DjRemix.setMusicA(it) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
-                                "Full" to (1f to 1f),
-                                "Karaoke" to (0f to 1f),
-                                "Acapella" to (1f to 0f),
+                                stringResource(R.string.dj_full) to (1f to 1f),
+                                stringResource(R.string.dj_karaoke) to (0f to 1f),
+                                stringResource(R.string.dj_acapella) to (1f to 0f),
                             ).forEach { (label, gains) ->
                                 Box(Modifier.weight(1f).height(36.dp)
                                     .alpha(if (song != null) 1f else 0.38f)
@@ -754,23 +753,23 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         }
                     }
                     1 -> {
-                        SliderCard("MIX") {
-                            MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
+                        SliderCard(stringResource(R.string.dj_mix_card)) {
+                            MixSlider(stringResource(R.string.dj_tempo_a), mainTempo, 0.5f..1.5f) {
                                 mainTempo = it
                                 controller?.playbackParameters = PlaybackParameters(it)
                             }
-                            MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
-                            MixSlider("Volume A", state.volumeA, 0f..1f) { DjRemix.setVolumeA(it) }
-                            MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
+                            MixSlider(stringResource(R.string.dj_tempo_b), state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
+                            MixSlider(stringResource(R.string.dj_volume_a), state.volumeA, 0f..1f) { DjRemix.setVolumeA(it) }
+                            MixSlider(stringResource(R.string.dj_volume_b), state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
                         }
-                        ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
+                        ToggleRow(stringResource(R.string.dj_loop_b), state.loop, stringResource(R.string.dj_cut_curve), state.cutCurve,
                             { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) },
                             enabled1 = song != null, enabled2 = song != null)
-                        ToggleRow("Keylock", state.keylock, "Slip", state.slip,
+                        ToggleRow(stringResource(R.string.dj_keylock), state.keylock, stringResource(R.string.dj_slip), state.slip,
                             { DjRemix.setKeylock(it) }, { DjRemix.setSlip(it) },
                             enabled1 = song != null, enabled2 = song != null)
                         Spacer(Modifier.height(8.dp))
-                        SectionLabel("LOOP ROLL \u00b7 HOLD")
+                        SectionLabel(stringResource(R.string.dj_loop_roll))
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().height(40.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -789,14 +788,14 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                         })
                                     },
                                     contentAlignment = Alignment.Center) {
-                                    Text("$beats beat" + if (beats > 1) "s" else "",
+                                    Text(stringResource(if (beats > 1) R.string.dj_beat_many else R.string.dj_beat_one, beats),
                                         color = if (state.loopRollBeats == beats) scheme.onPrimary else Cloud,
                                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        SectionLabel("HOT CUES \u00b7 B")
+                        SectionLabel(stringResource(R.string.dj_hot_cues))
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().height(40.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -819,15 +818,15 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         }
                     }
                     2 -> {
-                        SliderCard("EFFECTS \u00b7 B") {
-                            MixSlider("Echo", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
-                            MixSlider("Reverb", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
-                            MixSlider("Filter", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
-                            MixSlider("High-pass", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
-                            MixSlider("Flanger", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
-                            MixSlider("Beat repeat", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
+                        SliderCard(stringResource(R.string.dj_effects_b)) {
+                            MixSlider(stringResource(R.string.dj_echo), state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
+                            MixSlider(stringResource(R.string.dj_reverb), state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
+                            MixSlider(stringResource(R.string.dj_filter), state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
+                            MixSlider(stringResource(R.string.dj_high_pass), state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
+                            MixSlider(stringResource(R.string.dj_flanger), state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
+                            MixSlider(stringResource(R.string.dj_beat_repeat), state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
                         }
-                        SliderCard("DJ SOUNDS") {
+                        SliderCard(stringResource(R.string.dj_sounds)) {
                             FlowRow(Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -837,30 +836,30 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                         .border(1.dp, GlassLine, RoundedCornerShape(19.dp))
                                         .clickable { DjSounds.play(pad) },
                                         contentAlignment = Alignment.Center) {
-                                        Text(pad, color = Cloud, fontSize = 13.sp,
+                                        Text(djPadLabel(pad), color = Cloud, fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 16.dp))
                                     }
                                 }
                             }
                         }
-                        ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
+                        ToggleRow(stringResource(R.string.dj_scratch), session.scratchEnabled, stringResource(R.string.dj_effects), session.effectsEnabled,
                             { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
                     }
-                    3 -> SliderCard("EQ \u00b7 B") {
-                        MixSlider("Low", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
-                        MixSlider("Mid", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
-                        MixSlider("High", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
+                    3 -> SliderCard(stringResource(R.string.dj_eq_b)) {
+                        MixSlider(stringResource(R.string.dj_low), state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
+                        MixSlider(stringResource(R.string.dj_mid), state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
+                        MixSlider(stringResource(R.string.dj_high), state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
                     }
                     else -> {
-                        SliderCard("HEADPHONE CUE") {
+                        SliderCard(stringResource(R.string.dj_headphone_cue)) {
                             Text(
                                 when (cue.mode) {
-                                    DjCue.Mode.OFF -> "Split cue off — both decks in both ears"
-                                    DjCue.Mode.SPLIT -> "Left ear: master A \u00b7 Right ear: cue " + if (cue.cueIsB) "B" else "A"
-                                    DjCue.Mode.REVERSE -> "Left ear: cue " + (if (cue.cueIsB) "B" else "A") + " \u00b7 Right ear: master"
-                                    DjCue.Mode.CUE_ONLY -> "Cue deck only, both ears"
-                                    DjCue.Mode.BLEND -> "Master and cue blended in both ears"
+                                    DjCue.Mode.OFF -> stringResource(R.string.dj_cue_off_desc)
+                                    DjCue.Mode.SPLIT -> stringResource(R.string.dj_cue_split_desc, if (cue.cueIsB) "B" else "A")
+                                    DjCue.Mode.REVERSE -> stringResource(R.string.dj_cue_reverse_desc, if (cue.cueIsB) "B" else "A")
+                                    DjCue.Mode.CUE_ONLY -> stringResource(R.string.dj_cue_only_desc)
+                                    DjCue.Mode.BLEND -> stringResource(R.string.dj_cue_blend_desc)
                                 },
                                 color = Muted, fontSize = 12.sp,
                             )
@@ -872,13 +871,13 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                         .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
                                         .clickable { DjCue.setMode(mode) },
                                         contentAlignment = Alignment.Center) {
-                                        Text(mode.label, color = if (cue.mode == mode) scheme.onPrimary else Cloud,
+                                        Text(cueModeLabel(mode), color = if (cue.mode == mode) scheme.onPrimary else Cloud,
                                             fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(true to "Cue deck B", false to "Cue deck A").forEach { (isB, label) ->
+                                listOf(true to stringResource(R.string.dj_cue_deck_b), false to stringResource(R.string.dj_cue_deck_a)).forEach { (isB, label) ->
                                     Box(Modifier.weight(1f).height(36.dp)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(if (cue.cueIsB == isB) scheme.primary else Glass)
@@ -890,23 +889,23 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                                     }
                                 }
                             }
-                            MixSlider("Cue volume", cue.cueVolume, 0f..1f) { DjCue.setCueVolume(it) }
-                            MixSlider("Blend", cue.blend, 0f..1f) { DjCue.setBlend(it) }
-                            MixSlider("Jog sensitivity", cue.sensitivity / 2f, 0.25f..1f) {
+                            MixSlider(stringResource(R.string.dj_cue_volume), cue.cueVolume, 0f..1f) { DjCue.setCueVolume(it) }
+                            MixSlider(stringResource(R.string.dj_blend), cue.blend, 0f..1f) { DjCue.setBlend(it) }
+                            MixSlider(stringResource(R.string.dj_jog_sensitivity), cue.sensitivity / 2f, 0.25f..1f) {
                                 DjCue.setSensitivity(it * 2f)
                             }
                             Text(
-                                "Needs stereo headphones. Mono speakers and some Bluetooth routes mix both ears together.",
+                                stringResource(R.string.dj_cue_note),
                                 color = Muted, fontSize = 11.sp,
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        SectionLabel("TURNTABLE \u00b7 B")
+                        SectionLabel(stringResource(R.string.dj_turntable_b))
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().height(40.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Backspin B" to { DjRemix.backspin() },
-                                   "Brake B" to { DjRemix.brake() }).forEach { (label, act) ->
+                            listOf(stringResource(R.string.dj_backspin_b) to { DjRemix.backspin() },
+                                   stringResource(R.string.dj_brake_b) to { DjRemix.brake() }).forEach { (label, act) ->
                                 Box(Modifier.weight(1f).height(40.dp)
                                     .alpha(if (song != null) 1f else 0.38f)
                                     .clip(RoundedCornerShape(14.dp)).background(Glass)
@@ -933,7 +932,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         controller?.volume = 1f
                     },
                     contentAlignment = Alignment.Center) {
-                    Text("Reset to defaults", color = Cloud, fontSize = 14.sp,
+                    Text(stringResource(R.string.dj_reset_defaults), color = Cloud, fontSize = 14.sp,
                         fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(RowGap))
@@ -947,15 +946,14 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     if (session.running) {
-                        Text("Take over", color = Cloud, fontSize = 14.sp,
+                        Text(stringResource(R.string.dj_take_over), color = Cloud, fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clickable { SmartDj.manualTakeover() })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Grab a disc to scratch — full turns, real song sound. " +
-                        "Outer ring pitch-bends. Long-press a cue pad to set it.",
+                    stringResource(R.string.dj_scratch_hint),
                     color = Muted, fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(SectionGap))
@@ -998,7 +996,7 @@ private fun TransportRow(
                 .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
                 .clickable(enabled = enabled) { onCue() }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("CUE", color = Cloud, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(stringResource(R.string.dj_cue), color = Cloud, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.width(8.dp))
         // Calm glass play: one circle, one hairline. Accent only
         // as a faint tint while playing — no ring, no double core.
@@ -1013,7 +1011,7 @@ private fun TransportRow(
         ) {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                if (playing) "Pause" else "Play", tint = Cloud,
+                if (playing) stringResource(R.string.dj_pause) else stringResource(R.string.dj_play), tint = Cloud,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -1374,9 +1372,9 @@ private fun DeckColumn(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Rounded.Add, "Add song", tint = Cloud,
+                    Icon(Icons.Rounded.Add, stringResource(R.string.dj_add_song), tint = Cloud,
                         modifier = Modifier.size(24.dp))
-                    Text("Add song", color = Cloud, fontSize = 13.sp,
+                    Text(stringResource(R.string.dj_add_song), color = Cloud, fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold)
                 }
             } else if (artwork != null) {
@@ -1482,15 +1480,17 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("${shownTitleA ?: "Deck A"} × ${state.song?.title ?: "Deck B"}", color = Cloud,
+                Text("${shownTitleA ?: stringResource(R.string.dj_deck_a)} × ${state.song?.title ?: stringResource(R.string.dj_deck_b)}", color = Cloud,
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
-                        session.remixing -> "AI Remix — ${session.status.label}"
-                        session.running -> "START DJ — ${session.status.label}"
-                        eitherPlaying -> "Mixing two decks"
-                        else -> "DJ paused"
+                        session.remixing -> stringResource(
+                            R.string.dj_ai_remix_status, statusLabel(session.status))
+                        session.running -> stringResource(
+                            R.string.dj_mini_start_status, statusLabel(session.status))
+                        eitherPlaying -> stringResource(R.string.dj_mini_mixing)
+                        else -> stringResource(R.string.dj_mini_paused)
                     },
                     color = Muted, fontSize = 12.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1504,7 +1504,7 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
             ) {
                 Icon(
                     if (eitherPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Play/pause both decks", tint = Cloud, modifier = Modifier.size(20.dp),
+                    stringResource(R.string.dj_play_pause_both), tint = Cloud, modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -1537,3 +1537,55 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
         )
     }
 }
+
+@Composable
+private fun personalityLabel(p: DjBrain.Personality): String = stringResource(when (p) {
+    DjBrain.Personality.WEDDING -> R.string.dj_personality_wedding
+    DjBrain.Personality.CLUB -> R.string.dj_personality_club
+    DjBrain.Personality.FESTIVAL -> R.string.dj_personality_festival
+    DjBrain.Personality.LOUNGE -> R.string.dj_personality_lounge
+    DjBrain.Personality.ADAPTIVE -> R.string.dj_personality_adaptive
+})
+
+@Composable
+private fun energyLabel(e: DjBrain.EnergyStage): String = stringResource(when (e) {
+    DjBrain.EnergyStage.WARM_UP -> R.string.dj_energy_warmup
+    DjBrain.EnergyStage.BUILD_UP -> R.string.dj_energy_buildup
+    DjBrain.EnergyStage.PEAK -> R.string.dj_energy_peak
+    DjBrain.EnergyStage.HIGH -> R.string.dj_energy_high
+    DjBrain.EnergyStage.COOL_DOWN -> R.string.dj_energy_cooldown
+})
+
+@Composable
+private fun statusLabel(s: SmartDj.Status): String = stringResource(when (s) {
+    SmartDj.Status.IDLE -> R.string.dj_status_ready
+    SmartDj.Status.ANALYZING -> R.string.dj_status_analyzing
+    SmartDj.Status.PREPARING -> R.string.dj_status_preparing
+    SmartDj.Status.SYNCING -> R.string.dj_status_syncing
+    SmartDj.Status.SCRATCHING -> R.string.dj_status_scratching
+    SmartDj.Status.TRANSITION -> R.string.dj_status_transition
+    SmartDj.Status.BUILDING -> R.string.dj_status_building
+    SmartDj.Status.MANUAL -> R.string.dj_status_manual
+})
+
+@Composable
+private fun cueModeLabel(m: DjCue.Mode): String = stringResource(when (m) {
+    DjCue.Mode.OFF -> R.string.dj_cue_mode_off
+    DjCue.Mode.SPLIT -> R.string.dj_cue_mode_split
+    DjCue.Mode.REVERSE -> R.string.dj_cue_mode_reverse
+    DjCue.Mode.CUE_ONLY -> R.string.dj_cue_mode_cue_only
+    DjCue.Mode.BLEND -> R.string.dj_cue_mode_blend
+})
+
+@Composable
+private fun djPadLabel(pad: String): String = stringResource(when (pad) {
+    "Air horn" -> R.string.dj_pad_air_horn
+    "Siren" -> R.string.dj_pad_siren
+    "Scratch" -> R.string.dj_pad_scratch
+    "Laser" -> R.string.dj_pad_laser
+    "Drop" -> R.string.dj_pad_drop
+    "Clap" -> R.string.dj_pad_clap
+    "Riser" -> R.string.dj_pad_riser
+    "Brake" -> R.string.dj_pad_brake
+    else -> R.string.dj_pad_drop
+})
