@@ -86,7 +86,7 @@ object DjScratchSound {
                 velocity *= 0.90f // hand lifted: speed bleeds off
                 val speed = abs(v)
                 // 33⅓ rpm is 200°/s; a hard scratch throw is ~4 turns/s.
-                val target = (speed / 900f).coerceIn(0f, 1f).toDouble()
+                val target = (speed / 550f).coerceIn(0f, 1f).toDouble()
                 level += (target - level) * 0.35
                 // Pitch climbs with speed; direction bends it, like vinyl.
                 val freq = 500.0 + speed.coerceAtMost(1600f) * 1.1 +
@@ -100,7 +100,7 @@ object DjScratchSound {
                     lowPass += (noise - lowPass) * cutoff
                     val rub = lowPass * 0.9
                     val squeal = sin(phase) * 0.35 + sin(phase * 2.7) * 0.12
-                    val sample = (rub + squeal) * level * 0.16
+                    val sample = (rub + squeal) * level * 0.6
                     chunk[i] = (sample.coerceIn(-1.0, 1.0) * 32767).toInt().toShort()
                 }
                 track.write(chunk, 0, chunk.size)
