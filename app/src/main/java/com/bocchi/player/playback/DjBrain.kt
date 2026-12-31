@@ -145,34 +145,37 @@ object DjBrain {
                 Transition.SMOOTH_CROSSFADE -> if (compatible) 3 else 1
                 Transition.BASS_SWAP -> if (compatible && style.longBlends) 3 else 1
                 Transition.ECHO_OUT -> if (!compatible || vocalish) 3 else 1
-                Transition.BACKSPIN -> if (energy > 0.7f) 2 else 0
+                Transition.BACKSPIN -> if (energy > 0.7f && compatible) 2 else 0
                 Transition.SCRATCH -> if (hasDrop && !vocalish) 3 else 0
                 Transition.FILTER -> if (style.longBlends) 2 else 1
-                Transition.DROP_SWAP -> if (hasDrop && energy > 0.65f) 3 else 0
+                Transition.DROP_SWAP -> if (hasDrop && energy > 0.65f && compatible) 3 else 0
             }
             if (t == last) score -= 10 // never the same trick twice
             t to score
         }
-        val best = scored.maxOf { it.second }
-        val candidates = scored.filter { it.second == best }.map { it.first }
-        // floorMod, not abs(seed) % n: abs(Int.MIN_VALUE) stays
-        // negative and would index candidates out of bounds.
-        val chosen = candidates[Math.floorMod(seed, candidates.size)]
-        val scratch = if (chosen == Transition.SCRATCH ||
-            (hasDrop && !vocalish && Math.floorMod(seed, 100) < style.scratchRate * 100)
-        ) {
-            style.scratchTechniques[
-                Math.floorMod(seed / 7, style.scratchTechniques.size)
-            ]
-        } else null
+        // Deterministic: highest score wins, ties break by the
+        // personality's own order. Seed-picking among ties was the
+        // "random stupid move" — same songs, different trick.
+        val chosen = scored.maxByOrNull { it.second }!!.first
+        // Scratch only where it is the move itself or lands on a
+        // measured drop with no vocal over it — never by dice roll.
+        val scratch = when {
+            vocalish -> null
+            chosen == Transition.SCRATCH -> style.scratchTechniques.first()
+            chosen == Transition.DROP_SWAP && hasDrop ->
+                ScratchTechnique.BABY
+            chosen == Transition.BACKSPIN && energy > 0.75f ->
+                ScratchTechnique.BACKSPIN
+            else -> null
+        }
         return TransitionPlan(
             id = id,
             transition = chosen,
             beats = style.transitionBeats,
             scratch = scratch,
-            echo = if (chosen == Transition.ECHO_OUT) 0.55f else 0.2f * style.fxIntensity,
+            echo = if (chosen == Transition.ECHO_OUT) 0.4f else 0.12f * style.fxIntensity,
             filter = if (chosen == Transition.BASS_SWAP || chosen == Transition.FILTER) 0.6f else 0f,
-            reverb = 0.25f * style.fxIntensity,
+            reverb = 0.15f * style.fxIntensity,
             flanger = if (chosen == Transition.FILTER) 0.35f * style.fxIntensity else 0f,
             // A transition ends on deck B, fully: ending at centre
             // (or 0.55/0.85) left deck A audible over the new track

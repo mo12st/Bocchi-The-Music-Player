@@ -29,6 +29,10 @@ class DjFxProcessor : BaseAudioProcessor() {
     @Volatile var flangerAmount = 0f
     /** Beat repeat 0..1: freezes a short loop slice (roll). */
     @Volatile var beatRepeatAmount = 0f
+    /** Centre (vocals) gain 0..1; 1 = untouched. */
+    @Volatile var vocalsGain = 1f
+    /** Side (music) gain 0..1; 1 = untouched. */
+    @Volatile var musicGain = 1f
 
     private var channels = 0
     private var sampleRate = 0
@@ -100,8 +104,11 @@ class DjFxProcessor : BaseAudioProcessor() {
         val highPass = highPassAmount.coerceIn(0f, 1f)
         val flanger = flangerAmount.coerceIn(0f, 1f)
         val beatRepeat = beatRepeatAmount.coerceIn(0f, 1f)
+        val vocals = vocalsGain.coerceIn(0f, 1f)
+        val music = musicGain.coerceIn(0f, 1f)
+        val stemActive = channels == 2 && (vocals != 1f || music != 1f)
         if (filter == 0f && echo == 0f && reverb == 0f &&
-            highPass == 0f && flanger == 0f && beatRepeat == 0f) {
+            highPass == 0f && flanger == 0f && beatRepeat == 0f && !stemActive) {
             out.put(inputBuffer)
             out.flip()
             return
@@ -112,8 +119,23 @@ class DjFxProcessor : BaseAudioProcessor() {
         val cutoffHz = 18_000f * exp(-4.1f * filter)
         val alpha = (1f - exp(-2f * Math.PI.toFloat() * cutoffHz / sampleRate)).coerceIn(0f, 1f)
         repeat(frames) {
+            // Mid/side stem split first: centre carries the singer,
+            // sides carry the stereo music. Honest centre-channel
+            // separation — the bundled unmix model only yields a
+            // vocal mask (no phase/ISTFT), so it cannot render
+            // real-time stems; this can, on every device.
+            var stemL = 0f; var stemR = 0f
+            if (stemActive) {
+                val l = inputBuffer.short / 32768f
+                val r = inputBuffer.short / 32768f
+                val mid = (l + r) / 2f; val side = (l - r) / 2f
+                stemL = mid * vocals + side * music
+                stemR = mid * vocals - side * music
+                // Rewind: the per-channel loop below re-reads via stem vars.
+            }
             for (ch in 0 until channels) {
-                var sample = inputBuffer.short / 32768f
+                var sample = if (stemActive) (if (ch == 0) stemL else stemR)
+                    else inputBuffer.short / 32768f
                 if (filter > 0f) {
                     lpState[ch] += alpha * (sample - lpState[ch])
                     sample = lpState[ch]

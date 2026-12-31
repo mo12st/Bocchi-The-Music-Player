@@ -151,16 +151,15 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     var mainAngle by remember { mutableFloatStateOf(0f) }
     var deckBAngle by remember { mutableFloatStateOf(0f) }
     var addHint by remember { mutableStateOf(false) }
+    var scratchingAny by remember { mutableStateOf(false) }
     LaunchedEffect(controller) {
         while (true) {
             mainPlaying = controller?.isPlaying == true
             mainLoaded = controller?.currentMediaItem != null
-            mainTitle = controller?.mediaMetadata?.title?.toString()
-            mainArtist = controller?.mediaMetadata?.artist?.toString()
-            mainArt = controller?.mediaMetadata?.artworkUri?.toString()
-            controller?.currentPosition?.let { mainAngle = it / 5f }
-            deckBAngle = DjRemix.positionMs() / 5f
-            delay(250)
+            controller?.mediaMetadata?.title?.toString()?.let { mainTitle = it }
+            controller?.mediaMetadata?.artist?.toString()?.let { mainArtist = it }
+            controller?.mediaMetadata?.artworkUri?.toString()?.let { mainArt = it }
+            delay(500)
         }
     }
     // Pre-decode both decks so the first grab scratches the real song.
@@ -223,9 +222,12 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
             // Decoded tiny and scaled up: a real blur on every Android.
             // Modifier.blur is API 31+ and silently does nothing on
             // Android 10, which left sharp artwork behind the text.
+            val backdropRequest = remember(backdrop) {
+                ImageRequest.Builder(context)
+                    .data(backdrop).size(12).crossfade(300).build()
+            }
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(backdrop).size(12).crossfade(false).build(),
+                model = backdropRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().scale(1.35f),
@@ -243,7 +245,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
             // Clear 24dp gap between discs; never overlap.
             val discSize: Dp = ((maxWidth - PagePad * 2 - 24.dp) / 2).coerceIn(120.dp, 176.dp)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !scratchingAny)
                     .padding(horizontal = PagePad, vertical = RowGap),
             ) {
                 // Player header: chevron, title, close-DJ.
@@ -272,6 +274,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         artwork = mainArt, spinning = mainPlaying, discSize = discSize,
                         lockedAngle = mainAngle, empty = false, onEmptyTap = {},
                         onScratchStart = {
+                            scratchingAny = true
                             scratchWasPlayingA = controller?.isPlaying == true
                             controller?.pause(); pendingSeekA = 0L
                             DjScratchBuffer.grab(
@@ -293,6 +296,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             }
                         },
                         onScratchEnd = { velocity ->
+                            scratchingAny = false
                             controller?.let {
                                 it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
                             }
@@ -324,6 +328,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         discSize = discSize, lockedAngle = deckBAngle,
                         empty = song == null, onEmptyTap = { addHint = true },
                         onScratchStart = {
+                            scratchingAny = true
                             scratchWasPlayingB = state.playing
                             DjRemix.beginScratch(); pendingSeekB = 0L
                             DjScratchBuffer.grab(
@@ -341,6 +346,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             }
                         },
                         onScratchEnd = { velocity ->
+                            scratchingAny = false
                             DjRemix.scratchBy(pendingSeekB); pendingSeekB = 0L
                             val wasPlaying = scratchWasPlayingB
                             releaseInertia(velocity) {
@@ -415,6 +421,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         }
                     }
                 }
+                Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
                 when {
                     state.loading -> Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -430,6 +437,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
+                    else -> Spacer(Modifier.height(1.dp))
+                }
                 }
 
                 Spacer(Modifier.height(RowGap))
@@ -482,10 +491,12 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 ) {
                     Text("A", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    var crossDrag by remember { mutableStateOf<Float?>(null) }
                     Slider(
                         enabled = song != null,
-                        value = state.crossfade,
-                        onValueChange = { controller?.volume = DjRemix.setCrossfade(it) },
+                        value = crossDrag ?: state.crossfade,
+                        onValueChange = { crossDrag = it; controller?.volume = DjRemix.setCrossfade(it) },
+                        onValueChangeFinished = { crossDrag = null },
                         valueRange = -1f..1f,
                         colors = SliderDefaults.colors(
                             thumbColor = Cloud, activeTrackColor = scheme.primary,
@@ -600,8 +611,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             "${analysisB?.bpm?.toInt() ?: "—"} BPM"
                     },
                     color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
-                    softWrap = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    softWrap = true, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
                 )
                 Spacer(Modifier.height(SectionGap))
                 // Personality pills: five equal 40dp pills, 8dp gaps.
@@ -635,7 +646,15 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
                 MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
                 MixSlider("Echo B", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
+                MixSlider("Reverb B", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
                 MixSlider("Filter B", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
+                MixSlider("High-pass B", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
+                MixSlider("Flanger B", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
+                MixSlider("Beat repeat B", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
+                // Stem split (centre/side): Vocals down = instrumental,
+                // Music down = singer forward. Deck B's own processor.
+                MixSlider("Vocals B", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
+                MixSlider("Music B", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
 
                 Spacer(Modifier.height(RowGap))
                 // Toggles: two aligned 48dp rows.
@@ -789,6 +808,8 @@ private fun MixSlider(
     enabled: Boolean = true,
     onChange: (Float) -> Unit,
 ) {
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    val shown = dragValue ?: value
     Row(
         Modifier.fillMaxWidth().height(36.dp).alpha(if (enabled) 1f else 0.38f),
         verticalAlignment = Alignment.CenterVertically,
@@ -796,7 +817,10 @@ private fun MixSlider(
         Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(80.dp))
         Slider(
             enabled = enabled,
-            value = value, onValueChange = onChange, valueRange = range,
+            value = shown,
+            onValueChange = { dragValue = it; onChange(it) },
+            onValueChangeFinished = { dragValue = null },
+            valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = Cloud,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -817,7 +841,7 @@ private fun MixSlider(
             // End padding keeps the thumb at 100% clear of the value.
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
-        Text("${(value * 100).toInt()}%", color = Cloud, fontSize = 13.sp,
+        Text("${(shown * 100).toInt()}%", color = Cloud, fontSize = 13.sp,
             modifier = Modifier.width(56.dp).padding(start = 8.dp),
             textAlign = TextAlign.End)
     }
@@ -834,17 +858,29 @@ private fun DeckColumn(
 ) {
     var angle by remember { mutableFloatStateOf(0f) }
     var scratching by remember { mutableStateOf(false) }
+    // Release velocity (deg/s) decaying to 33rpm (200 deg/s).
+    var releaseVel by remember { mutableFloatStateOf(200f) }
     val gestureOffset = remember { Animatable(0f) }
     LaunchedEffect(spinning, scratching) {
         var last = 0L
-        while (spinning && !scratching) {
+        // Spin-up from rest / inertia after release: speed eases
+        // to 200 deg/s (33⅓ rpm), angle never jumps.
+        var speed = if (spinning) releaseVel.coerceIn(-2400f, 2400f) else 0f
+        while (!scratching && (spinning || kotlin.math.abs(speed) > 2f)) {
             withFrameMillis { frame ->
-                if (last != 0L) angle += (frame - last) * 0.2f
+                if (last != 0L) {
+                    val dt = (frame - last).coerceAtMost(50L)
+                    val target = if (spinning) 200f else 0f
+                    speed += (target - speed) * (dt / 450f).coerceAtMost(1f)
+                    angle += speed * dt / 1000f
+                }
                 last = frame
             }
         }
+        releaseVel = 200f
     }
-    LaunchedEffect(lockedAngle) { if (!scratching && !spinning) angle = lockedAngle }
+    // Never snap to lockedAngle: pause used to teleport the disc.
+    // Angle is continuous; spin-up/inertia below own its speed.
     LaunchedEffect(gesture.id) {
         if (gesture.id == 0L || gesture.deck != deckIndex || scratching) return@LaunchedEffect
         when (gesture.kind) {
@@ -871,7 +907,7 @@ private fun DeckColumn(
         Box(
             Modifier.size(discSize)
                 .then(
-                    if (empty) Modifier.clickable { onEmptyTap() } else Modifier.pointerInput(Unit) {
+                    if (empty) Modifier.clickable { onEmptyTap() } else Modifier.pointerInput(empty, artwork) {
                         var lastTouchAngle = 0f
                         var lastTime = 0L
                         var velocity = 0f
@@ -893,10 +929,16 @@ private fun DeckColumn(
                                 if (!bending) { scratching = true; onScratchStart() }
                             },
                             onDragEnd = {
-                                if (bending) onBendEnd() else { scratching = false; onScratchEnd(velocity) }
+                                if (bending) onBendEnd() else {
+                                    releaseVel = velocity; scratching = false
+                                    onScratchEnd(velocity)
+                                }
                             },
                             onDragCancel = {
-                                if (bending) onBendEnd() else { scratching = false; onScratchEnd(0f) }
+                                if (bending) onBendEnd() else {
+                                    releaseVel = 200f; scratching = false
+                                    onScratchEnd(0f)
+                                }
                             },
                         ) { change, _ ->
                             change.consume()
@@ -1019,5 +1061,77 @@ private fun DeckColumn(
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().height(26.dp), lineHeight = 20.sp,
         )
+    }
+}
+
+/** DJ mini replaces the normal mini while DJ mode is on with a deck B. */
+@Composable
+fun djMiniActive(): Boolean {
+    val djMode by AppSettings.djModeEnabled.collectAsState()
+    val state by DjRemix.state.collectAsState()
+    return djMode && state.song != null
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
+    val state by DjRemix.state.collectAsState()
+    val session by SmartDj.session.collectAsState()
+    val scheme = MaterialTheme.colorScheme
+    var crossDrag by remember { mutableStateOf<Float?>(null) }
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(24.dp)).background(Ink.copy(alpha = 0.92f))
+            .border(1.dp, GlassLine, RoundedCornerShape(24.dp))
+            .clickable { DjRemix.openMixPage(); onExpand() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(model = state.song?.thumbnailUrl, contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(40.dp).clip(CircleShape))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("DJ MIX · B: ${state.song?.title ?: ""}", color = Cloud,
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    when {
+                        session.remixing -> "AI Remix — ${session.status.label}"
+                        session.running -> "START DJ — ${session.status.label}"
+                        state.playing -> "Mixing two decks"
+                        else -> "DJ paused"
+                    },
+                    color = Muted, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(Glass)
+                    .border(1.dp, GlassLine, CircleShape)
+                    .clickable { DjRemix.togglePlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    "Deck B play/pause", tint = Cloud, modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("A", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Slider(
+                value = crossDrag ?: state.crossfade,
+                onValueChange = { crossDrag = it; DjRemix.setCrossfade(it) },
+                onValueChangeFinished = { crossDrag = null },
+                valueRange = -1f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Cloud, activeTrackColor = scheme.primary,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                ),
+                modifier = Modifier.weight(1f).height(28.dp),
+            )
+            Text("B", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }

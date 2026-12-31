@@ -76,6 +76,9 @@ object DjRemix {
         val highPass: Float = 0f,
         val flanger: Float = 0f,
         val beatRepeat: Float = 0f,
+        /** Centre/vocals and side/music gains, 0..1 (1 = full). */
+        val vocals: Float = 1f,
+        val music: Float = 1f,
         /** Crossfader curve: false = smooth equal-power, true = cut. */
         val cutCurve: Boolean = false,
         /** Four hot cues on deck B, positions in ms, null = unset. */
@@ -154,7 +157,7 @@ object DjRemix {
             pitch = keep.pitch, loop = keep.loop,
             echo = keep.echo, filter = keep.filter, reverb = keep.reverb,
             highPass = keep.highPass, flanger = keep.flanger,
-            beatRepeat = keep.beatRepeat,
+            beatRepeat = keep.beatRepeat, vocals = keep.vocals, music = keep.music,
             cutCurve = keep.cutCurve,
         )
         loadJob = scope.launch {
@@ -172,6 +175,8 @@ object DjRemix {
                 fx.highPassAmount = _state.value.highPass
                 fx.flangerAmount = _state.value.flanger
                 fx.beatRepeatAmount = _state.value.beatRepeat
+                fx.vocalsGain = _state.value.vocals
+                fx.musicGain = _state.value.music
                 val exo = ExoPlayer.Builder(appContext)
                     .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
                         override fun buildAudioSink(
@@ -470,6 +475,16 @@ object DjRemix {
         fx.beatRepeatAmount = _state.value.beatRepeat
     }
 
+    fun setVocals(amount: Float) {
+        _state.value = _state.value.copy(vocals = amount.coerceIn(0f, 1f))
+        fx.vocalsGain = _state.value.vocals
+    }
+
+    fun setMusic(amount: Float) {
+        _state.value = _state.value.copy(music = amount.coerceIn(0f, 1f))
+        fx.musicGain = _state.value.music
+    }
+
     fun seekB(millis: Long) { player?.seekTo(millis.coerceAtLeast(0L)) }
     fun playB() { player?.play(); _state.value = _state.value.copy(playing = true) }
     fun pauseB() { player?.pause(); _state.value = _state.value.copy(playing = false) }
@@ -593,6 +608,8 @@ object DjRemix {
         fx.reverbAmount = 0f
         fx.highPassAmount = 0f
         fx.flangerAmount = 0f
+        fx.vocalsGain = 1f
+        fx.musicGain = 1f
         fx.beatRepeatAmount = 0f
         _mixPageOpen.value = false
         streamUri = null

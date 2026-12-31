@@ -216,6 +216,12 @@ object SmartDj {
             }
             setStatus(Status.SYNCING)
             beatmatch(a, b)
+            // Moves land on a phrase boundary (8 beats), never
+            // mid-bar: wait for deck A's next phrase line. First
+            // move waits one full phrase so the blend is heard.
+            awaitPhraseBoundary(a, minBeats = if (move == 0) 8 else 16)
+            if (DjRemix.state.value.song?.videoId != songB.videoId) continue
+            if (!awaitDeckBPlaying(songB.videoId)) continue
             val plan = DjBrain.planTransition(
                 id = ++planSeq, personality = _session.value.personality,
                 a = a, b = b, last = lastTransition,
@@ -418,13 +424,40 @@ object SmartDj {
         return (beat * plan.beats).toLong().coerceIn(2_000, 24_000)
     }
 
+    /**
+     * Wait until deck A crosses an 8-beat phrase boundary, having
+     * waited at least [minBeats]. Unknown grid: plain beat wait.
+     */
+    private suspend fun awaitPhraseBoundary(a: DjAnalysis.Song?, minBeats: Int) {
+        val beatMs = (a?.beatMs?.toLong() ?: 500L).coerceIn(300, 1000)
+        val startPos = DjRemix.mainPositionMs()
+        val minWait = beatMs * minBeats
+        while (true) {
+            if (!DjRemix.mainPlaying()) { delay(250); continue }
+            val pos = DjRemix.mainPositionMs()
+            val waited = pos - startPos
+            if (waited >= minWait) {
+                if (a == null || a.beatMs <= 0) return
+                val phrase = beatMs * 8
+                val into = (pos - a.beatOffsetMs).mod(phrase)
+                // Within one beat past the line counts as on it.
+                if (into < beatMs) return
+            }
+            delay(60)
+        }
+    }
+
     /** Tempo-match B to A and nudge phase onto A's beat grid. */
     private fun beatmatch(a: DjAnalysis.Song?, b: DjAnalysis.Song?) {
         if (a?.usable != true || b?.usable != true) return
         var ratio = (a.bpm / b.bpm).toFloat()
         if (ratio > 1.4f) ratio /= 2f
         if (ratio < 0.7f) ratio *= 2f
-        if (ratio in 0.85f..1.18f) DjRemix.setTempo(ratio)
+        // Outside a musical tempo window, do not force it and do
+        // not phase-nudge either: a seek over clashing tempos is
+        // the audible stumble. Echo-out plans handle those pairs.
+        if (ratio !in 0.88f..1.14f) return
+        DjRemix.setTempo(ratio)
         // Phase: align B's beat offset to A's within one beat.
         val beat = a.beatMs.toLong().coerceAtLeast(1)
         val phaseA = (DjRemix.mainPositionMs() - a.beatOffsetMs) % beat

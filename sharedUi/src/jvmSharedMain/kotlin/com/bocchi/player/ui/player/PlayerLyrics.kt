@@ -215,8 +215,8 @@ private fun voiceStyle(
  * it as far down as the panel does left the words ahead of the highlight hard
  * to read at a glance.
  */
-private const val UNSUNG_ALPHA = 0.45f
-private const val UNSUNG_ALPHA_STRIP = 0.55f
+private const val UNSUNG_ALPHA = 0.62f
+private const val UNSUNG_ALPHA_STRIP = 0.68f
 
 /**
  * The bloom behind the line being sung, at its very strongest.
@@ -255,24 +255,23 @@ private data class KaraokeLook(
     val letterSpacing: Float,
     val top: Color,
     val bottom: Color,
-    val orb: Color,
     val activeScale: Float = 1.02f,
 )
 
 private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
     // Enum names are persisted in settings; labels carry the calm names.
     KaraokeTheme.CLASSIC -> KaraokeLook(Color.White, 1f, GLOW_RADIUS, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF1A2340), Color(0xFF2A1B3D), Color(0xFF7FA8FF))
+        Color(0xFF1A2340), Color(0xFF2A1B3D))
     KaraokeTheme.NEON -> KaraokeLook(Color(0xFFBFE3FF), 1.15f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF12233F), Color(0xFF341F4D), Color(0xFF5EC8FF))
+        Color(0xFF12233F), Color(0xFF341F4D))
     KaraokeTheme.SUNSET -> KaraokeLook(Color(0xFFFFE3C2), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF33200F), Color(0xFF4D2A18), Color(0xFFFFBE6E))
+        Color(0xFF33200F), Color(0xFF4D2A18))
     KaraokeTheme.OCEAN -> KaraokeLook(Color(0xFFD6D9FF), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF0D1024), Color(0xFF1E1A3E), Color(0xFFAAAAFF))
+        Color(0xFF0D1024), Color(0xFF1E1A3E))
     KaraokeTheme.GOLD -> KaraokeLook(Color(0xFFFFD9E4), 1.1f, 9.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF331423), Color(0xFF47203A), Color(0xFFFF96B4))
+        Color(0xFF331423), Color(0xFF47203A))
     KaraokeTheme.MONO -> KaraokeLook(Color(0xFFF2F2F5), 0.8f, 7.dp, null, FontWeight.ExtraBold, FontStyle.Normal, 0f,
-        Color(0xFF17181C), Color(0xFF23242B), Color(0xFFC9CCD6))
+        Color(0xFF17181C), Color(0xFF23242B))
 }
 
 /**
@@ -281,9 +280,9 @@ private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
  */
 @Composable
 private fun KaraokeStage(look: KaraokeLook, playing: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    Canvas(modifier.bleedHorizontally(PLAYER_GUTTER)) {
         drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(look.top.copy(alpha = 0.55f), look.bottom.copy(alpha = 0.55f), Color.Transparent)))
+            listOf(look.top.copy(alpha = 0.94f), look.bottom.copy(alpha = 0.97f))))
     }
 }
 
@@ -991,7 +990,7 @@ private fun SweptLyricLine(
 
     val right = alignsRight(line.text, alignEnd, laneLocked)
     Box(
-        modifier.lyricParticles(layout, translationProgress, glowRoom),
+        modifier,
         contentAlignment = if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft,
     ) {
         Text(
@@ -1210,13 +1209,6 @@ private fun ContentDrawScope.riseWith(
                 // upcoming words stay flat and dim under the sweep.
                 val pop = 1f + 0.16f * lift
                 val cx = (from + to) / 2f
-                val cy = (top + bottom) / 2f - lift * peak
-                drawCircle(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(glowColor.copy(alpha = 0.30f * lift), Color.Transparent)),
-                    radius = maxOf(to - from, bottom - top) * 0.9f,
-                    center = Offset(cx, cy),
-                )
                 val over = (to - from) * (pop - 1f) / 2f
                 clipShiftedDown(
                     left = from - over, top = top - peak * GROW_HEADROOM,
@@ -1978,7 +1970,7 @@ internal fun LyricsPanel(
     val karaokeTheme by PlayerSettings.karaokeTheme.collectAsStateWithLifecycle()
     val look = remember(karaokeTheme) { karaokeLook(karaokeTheme) }
 
-    val glowing = !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
+    val glowing = false && !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
         renderEffectBlurSupported
 
     LaunchedEffect(listState) {
@@ -2180,8 +2172,8 @@ internal fun LyricsPanel(
                 40.dp - GLOW_ROOM
             },
             bottom = with(LocalDensity.current) { viewportHeight.toDp() } * 0.8f,
-            start = PLAYER_GUTTER - GLOW_ROOM,
-            end = PLAYER_GUTTER - GLOW_ROOM,
+            start = PLAYER_GUTTER,
+            end = PLAYER_GUTTER,
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -2780,7 +2772,7 @@ private fun PanelVoice(
             style = lyricStyle,
             color = color.copy(alpha = lit),
             onTextLayout = { layout = it },
-            modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
+            modifier = modifier.padding(room),
         )
     }
 }
@@ -3008,7 +3000,7 @@ private fun CurrentLyricLine(
     // rows put it on the left (mirrored) and right-align the text.
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val glowing = !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
+    val glowing = false && !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
         renderEffectBlurSupported
     val glow by animateFloatAsState(
         targetValue = if (glowing) GLOW_ALPHA else 0f,

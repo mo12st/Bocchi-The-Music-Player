@@ -4822,6 +4822,12 @@ private fun BocchiApp(
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
                     QueueActionNoticeHost(queueNotice)
+                    if (com.bocchi.player.ui.player.djMiniActive()) {
+                        com.bocchi.player.ui.player.DjMiniPlayer(
+                            onExpand = { showNowPlaying = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     // Liquid glass replaces the two stacked bars with the single
                     // component they are stacked to imitate: the now playing
                     // controls dock into the tab bar rather than riding above it,
@@ -4831,7 +4837,7 @@ private fun BocchiApp(
                         selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
-                        song = player.song,
+                        song = if (com.bocchi.player.ui.player.djMiniActive()) null else player.song,
                         isPlaying = player.isPlaying,
                         isLoading = playPauseBusy,
                         animationsActive = !showNowPlaying,
@@ -4868,7 +4874,12 @@ private fun BocchiApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
+                    if (com.bocchi.player.ui.player.djMiniActive()) {
+                        com.bocchi.player.ui.player.DjMiniPlayer(
+                            onExpand = { showNowPlaying = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    } else player.song?.let { song ->
                         MiniPlayer(
                             song = song,
                             isPlaying = player.isPlaying,
@@ -5478,16 +5489,42 @@ private fun BocchiApp(
                         // player to single-song form; nothing modal.
                         val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen
                             .collectAsStateWithLifecycle()
-                        if (djPageOpen) {
-                            com.bocchi.player.ui.player.DjMixPlayerPage(
-                                onCloseDj = {
-                                    com.bocchi.player.playback.DjRemix.closeMixPage()
+                        // Smooth in-place transform: player stays
+                        // composed underneath (same state on return),
+                        // DJ fades/rises over it; closing reverses.
+                        val djFraction by animateFloatAsState(
+                            targetValue = if (djPageOpen) 1f else 0f,
+                            animationSpec = tween(320),
+                            label = "djTransform",
+                        )
+                        var djEverOpen by remember { mutableStateOf(false) }
+                        if (djPageOpen) djEverOpen = true
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.fillMaxSize().graphicsLayer {
+                                    alpha = 1f - djFraction
+                                    val sc = 1f - 0.03f * djFraction
+                                    scaleX = sc; scaleY = sc
                                 },
-                                onMinimize = { dismissPlayer() },
-                            )
-                        } else {
-                            CompositionLocalProvider(LocalPlayerDock provides activeDock) {
-                                nowPlaying(playerSong)
+                            ) {
+                                CompositionLocalProvider(LocalPlayerDock provides activeDock) {
+                                    nowPlaying(playerSong)
+                                }
+                            }
+                            if (djEverOpen && djFraction > 0.01f) {
+                                Box(
+                                    Modifier.fillMaxSize().graphicsLayer {
+                                        alpha = djFraction
+                                        translationY = (1f - djFraction) * 48f
+                                    },
+                                ) {
+                                    com.bocchi.player.ui.player.DjMixPlayerPage(
+                                        onCloseDj = {
+                                            com.bocchi.player.playback.DjRemix.closeMixPage()
+                                        },
+                                        onMinimize = { dismissPlayer() },
+                                    )
+                                }
                             }
                         }
                     }
