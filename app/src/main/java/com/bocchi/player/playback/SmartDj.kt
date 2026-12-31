@@ -308,9 +308,24 @@ object SmartDj {
                 analysisA = a; analysisAFlow.value = a; analysisAForId = currentId
             }
             // Analyse candidates (cached after first read), pick next.
+            // Phase 2: not cache-only. Uncached candidates are
+            // pre-analysed in the background (bounded: first 4,
+            // sequential on IO) so picking uses real BPM/key.
+            var preAnalysed = 0
             val candidates = queue.take(12).map { (index, song) ->
-                val analysis = withContext(Dispatchers.IO) {
+                var analysis = withContext(Dispatchers.IO) {
                     DjAnalysisCache.get(song.videoId)
+                }
+                if (analysis == null && preAnalysed < 4 &&
+                    DjRemix.mainSongId() == currentId
+                ) {
+                    preAnalysed++
+                    analysis = runCatching {
+                        val (uri, headers) = DjRemix.resolveForAnalysis(song)
+                        withContext(Dispatchers.IO) {
+                            DjAnalysisCache.analyzeCached(song.videoId, uri, headers)
+                        }
+                    }.getOrNull()
                 }
                 DjBrain.Candidate(
                     index, analysis,
@@ -322,6 +337,9 @@ object SmartDj {
             val next = queue.firstOrNull { it.first == pickIndex }?.second
                 ?: queue.first().second
             _session.value = _session.value.copy(nextTitle = next.title)
+            // Phase 1: queue, deck B and UI agree on "next".
+            val handoffId = DjHandoff.begin(currentId, next.videoId)
+            DjRemix.syncQueueNext(next.videoId)
             if (DjRemix.state.value.song?.videoId != next.videoId ||
                 DjRemix.state.value.error != null
             ) {
@@ -380,7 +398,10 @@ object SmartDj {
                 ) { aborted = true; break }
                 delay(500)
             }
-            if (aborted || currentPlan?.id != plan.id) continue
+            if (aborted || currentPlan?.id != plan.id) {
+                DjHandoff.cancel("transition aborted")
+                continue
+            }
             if (DjRemix.mainSongId() != currentId) continue
             // Deck B paused/loading holds the transition too.
             if (!awaitDeckBPlaying(next.videoId)) {
@@ -389,8 +410,17 @@ object SmartDj {
                 continue
             }
             if (DjRemix.mainSongId() != currentId) continue
+            if (!DjHandoff.isCurrent(handoffId, currentId, next.videoId)) continue
+            DjHandoff.transitionStarted(handoffId)
             executeTransition(plan, b)
             lastTransition = plan.transition
+            // Phase 1 atomic handoff: main player takes over B at
+            // B's position; queue/current/UI move together, once.
+            if (DjRemix.mainSongId() == currentId) {
+                DjRemix.handoffToMain(handoffId, next.videoId)
+            } else {
+                DjHandoff.cancel("deck A changed during transition")
+            }
             val played = _session.value.tracksPlayed + 1
             val energy = b?.energy?.average()?.toFloat() ?: 0.6f
             _session.value = _session.value.copy(
@@ -400,22 +430,7 @@ object SmartDj {
                     DjBrain.style(_session.value.personality).energyTarget,
                 ),
             )
-            // The fader is fully on B. Wait for deck A to actually
-            // end/advance (or B to end, or A to repeat/restart)
-            // before picking again — looping straight back used to
-            // re-plan and re-execute a transition on the same track
-            // every few seconds.
-            val transitionPos = DjRemix.mainPositionMs()
-            while (true) {
-                if (DjRemix.mainSongId() != currentId) break
-                if (DjRemix.state.value.song == null) break // B ended
-                val dur = DjRemix.mainDurationMs()
-                val pos = DjRemix.mainPositionMs()
-                if (dur > 0 && pos >= dur - 750 && !DjRemix.mainPlaying()) break
-                if (pos < transitionPos - 10_000 && DjRemix.mainPlaying()) break
-                delay(500)
-            }
-            delay(500) // let the queue advance settle before re-picking
+            delay(500) // let the handoff settle before re-picking
         }
     }
 
@@ -485,12 +500,16 @@ object SmartDj {
             DjBrain.Transition.SMOOTH_CROSSFADE ->
                 crossfaderRide(plan.faderTarget, rideMs)
             DjBrain.Transition.BASS_SWAP -> {
-                // Bass out of B while it enters, then swap at midpoint.
-                if (fx()) DjRemix.setHighPass(0.7f)
+                // Real two-deck bass swap: B enters bass-less, at
+                // the midpoint A's low band is killed as B's returns.
+                if (fx()) DjRemix.setEqLow(0f)
                 crossfaderRide(0f, rideMs / 2)
-                if (fx()) { DjRemix.setHighPass(0f); DjRemix.setFilter(0.5f) }
+                if (fx()) {
+                    DjDeckAFx.processor.eqLow = 0f
+                    DjRemix.setEqLow(0.5f)
+                }
                 crossfaderRide(plan.faderTarget, rideMs / 2)
-                DjRemix.setFilter(0f)
+                DjDeckAFx.reset()
             }
             DjBrain.Transition.FILTER -> {
                 // Child of this transition: cancelling the session/

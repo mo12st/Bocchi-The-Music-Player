@@ -15,6 +15,8 @@ import java.security.MessageDigest
 object DjAnalysisCache {
 
     private const val MAX_ENTRIES = 300
+    /** Bump when DjAnalysis changes: old entries invalidate. */
+    const val ANALYZER_VERSION = 2
     @Volatile private var dir: File? = null
 
     fun init(context: Context) {
@@ -25,7 +27,7 @@ object DjAnalysisCache {
     private fun fileFor(key: String): File? {
         val d = dir ?: return null
         val hash = MessageDigest.getInstance("SHA-256")
-            .digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
+            .digest("v$ANALYZER_VERSION:$key".toByteArray()).joinToString("") { "%02x".format(it) }
         return File(d, "$hash.json")
     }
 

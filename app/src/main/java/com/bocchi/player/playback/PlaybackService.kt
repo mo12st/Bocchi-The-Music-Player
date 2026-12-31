@@ -8010,7 +8010,7 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
-                        emptyArray<AudioProcessor>(),
+                        arrayOf<AudioProcessor>(DjDeckAFx.processor),
                         SilenceSkippingAudioProcessor(
                             MIN_SILENCE_US,
                             SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,

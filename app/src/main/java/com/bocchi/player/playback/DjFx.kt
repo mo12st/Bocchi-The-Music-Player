@@ -251,3 +251,17 @@ class DjFxProcessor : BaseAudioProcessor() {
         out.flip()
     }
 }
+
+/** Phase 3: Deck A (main player) gets its own FX/EQ processor,
+ *  inserted in PlaybackService's audio chain. All amounts default
+ *  to neutral, so normal playback is untouched until DJ moves it. */
+object DjDeckAFx {
+    val processor = DjFxProcessor()
+    fun reset() {
+        processor.filterAmount = 0f; processor.echoAmount = 0f
+        processor.reverbAmount = 0f; processor.highPassAmount = 0f
+        processor.flangerAmount = 0f; processor.beatRepeatAmount = 0f
+        processor.vocalsGain = 1f; processor.musicGain = 1f
+        processor.eqLow = 0.5f; processor.eqMid = 0.5f; processor.eqHigh = 0.5f
+    }
+}

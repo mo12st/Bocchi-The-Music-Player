@@ -156,7 +156,13 @@ object DjBrain {
         // Deterministic: highest score wins, ties break by the
         // personality's own order. Seed-picking among ties was the
         // "random stupid move" — same songs, different trick.
-        val chosen = scored.maxByOrNull { it.second }!!.first
+        // Phase 4 confidence gate: weak analysis never drives a
+        // risky trick — safe smooth/echo transition instead.
+        val confident = (a?.confidence ?: 0.0) >= 0.35 &&
+            (b?.confidence ?: 0.0) >= 0.35
+        val chosen = if (!confident) {
+            if (compatible) Transition.SMOOTH_CROSSFADE else Transition.ECHO_OUT
+        } else scored.maxByOrNull { it.second }!!.first
         // Scratch only where it is the move itself or lands on a
         // measured drop with no vocal over it — never by dice roll.
         val scratch = when {

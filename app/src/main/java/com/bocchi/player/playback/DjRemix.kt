@@ -329,6 +329,9 @@ object DjRemix {
         if (mainController == null) appContext?.let { connectMain(it) }
     }
 
+    /** Resolve a song stream for background pre-analysis. */
+    suspend fun resolveForAnalysis(song: Song) = resolve(song)
+
     private suspend fun resolve(song: Song): Pair<String, Map<String, String>> =
         withContext(Dispatchers.IO) {
             song.localUri?.takeIf { it.isNotBlank() }?.let { return@withContext it to emptyMap() }
@@ -761,6 +764,50 @@ object DjRemix {
     fun mainDurationMs(): Long =
         main()?.duration?.takeIf { it > 0 } ?: 0L
     fun mainPlaying(): Boolean = main()?.isPlaying == true
+
+    /**
+     * Phase 1 queue sync: the track Smart DJ chose for deck B becomes
+     * the main queue's actual next item, so UI "next", deck B and the
+     * queue can never disagree.
+     */
+    fun syncQueueNext(songId: String): Boolean {
+        val controller = main() ?: return false
+        val current = controller.currentMediaItemIndex
+        var found = -1
+        for (i in 0 until controller.mediaItemCount) {
+            if (controller.getMediaItemAt(i).mediaId == songId) { found = i; break }
+        }
+        if (found < 0 || found == current) return found == current
+        val target = (current + 1).coerceAtMost(controller.mediaItemCount - 1)
+        if (found != target) controller.moveMediaItem(found, target)
+        return true
+    }
+
+    /**
+     * Phase 1 atomic handoff: after the crossfade the main player
+     * takes over deck B's track at deck B's position, deck B stops,
+     * deck A volume/tempo restore. Exactly once per transition id
+     * (DjHandoff claim); a second call is a no-op.
+     */
+    fun handoffToMain(transitionId: Long, songId: String): Boolean {
+        if (!DjHandoff.claimHandoff(transitionId)) return false
+        val controller = main()
+        if (controller == null) { DjHandoff.fail(transitionId); return false }
+        var index = -1
+        for (i in 0 until controller.mediaItemCount) {
+            if (controller.getMediaItemAt(i).mediaId == songId) { index = i; break }
+        }
+        if (index < 0) { DjHandoff.fail(transitionId); return false }
+        val pos = positionMs()
+        val wasPlaying = player?.playWhenReady == true
+        controller.seekTo(index, pos)
+        controller.volume = 1f
+        controller.playbackParameters = PlaybackParameters.DEFAULT
+        if (wasPlaying) controller.play()
+        stop()
+        _mixPageOpen.value = false
+        return DjHandoff.completeHandoff(transitionId)
+    }
 
     /**
      * The blend itself: deck B fades in over ~3.5s while deck A
