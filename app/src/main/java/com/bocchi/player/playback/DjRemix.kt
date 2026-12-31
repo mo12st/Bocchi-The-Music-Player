@@ -139,6 +139,11 @@ object DjRemix {
     @Volatile var streamHeaders: Map<String, String> = emptyMap()
         private set
     private val fx = DjFxProcessor()
+    /** Original deck-B stream (stem mixes swap the item, this stays). */
+    @Volatile private var originalUrl: String? = null
+    @Volatile private var stemMixActive = false
+    private var stemJob: Job? = null
+    private var renderJob: Job? = null
 
     /**
      * Bumped on every start/stop. A resolve that finishes late checks it:
@@ -284,6 +289,21 @@ object DjRemix {
                 if (gen != generation) return@runCatching
                 _state.value = _state.value.copy(loading = false, playing = true)
                 blendIn(exo)
+                originalUrl = url; stemMixActive = false
+                // Real stem separation in the background (UMX model):
+                // Vocals/Music sliders become true stems when ready;
+                // until then centre/side covers, honestly labelled.
+                stemJob?.cancel()
+                stemJob = scope.launch(Dispatchers.IO) {
+                    val ok = DjStems.separate(appContext, url, headers)
+                    if (ok && gen == generation) {
+                        withContext(Dispatchers.Main) {
+                            fx.vocalsGain = 1f; fx.musicGain = 1f
+                            if (_state.value.vocals != 1f || _state.value.music != 1f)
+                                scheduleStemRender()
+                        }
+                    }
+                }
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (gen == generation) {
@@ -558,12 +578,75 @@ object DjRemix {
 
     fun setVocals(amount: Float) {
         _state.value = _state.value.copy(vocals = amount.coerceIn(0f, 1f))
-        fx.vocalsGain = _state.value.vocals
+        if (DjStems.ready) scheduleStemRender() else fx.vocalsGain = _state.value.vocals
     }
 
     fun setMusic(amount: Float) {
         _state.value = _state.value.copy(music = amount.coerceIn(0f, 1f))
-        fx.musicGain = _state.value.music
+        if (DjStems.ready) scheduleStemRender() else fx.musicGain = _state.value.music
+    }
+
+    /** Debounced: re-render voc*g+mus*g and swap deck B in place. */
+    private fun scheduleStemRender() {
+        renderJob?.cancel()
+        val gen = generation
+        renderJob = scope.launch {
+            delay(350)
+            val ctx = appContext ?: return@launch
+            val v = _state.value.vocals; val m = _state.value.music
+            if (v == 1f && m == 1f) {
+                if (stemMixActive) originalUrl?.let { swapSource(it); stemMixActive = false }
+                return@launch
+            }
+            val file = withContext(Dispatchers.IO) { DjStems.renderMix(ctx, v, m) }
+            if (file != null && gen == generation) {
+                swapSource(Uri.fromFile(file).toString())
+                stemMixActive = true
+            }
+        }
+    }
+
+    /** Swap deck B's source keeping position, play state, tempo. */
+    private fun swapSource(uri: String) {
+        val exo = player ?: return
+        val pos = exo.currentPosition
+        val wasPlaying = exo.playWhenReady
+        exo.setMediaItem(MediaItem.Builder().setUri(uri).build())
+        exo.seekTo(pos)
+        exo.volume = effectiveVolume()
+        exo.playbackParameters = PlaybackParameters(
+            _state.value.tempo, effectivePitch(_state.value.tempo))
+        exo.repeatMode = if (_state.value.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        exo.prepare()
+        if (wasPlaying) exo.play() else exo.pause()
+    }
+
+    /** Reset every DJ control to defaults (sliders/toggles/FX/stems). */
+    fun resetDefaults() {
+        stopLoopRoll(returnToSlip = false)
+        _state.value = _state.value.copy(
+            volume = 1f, crossfade = 0f, tempo = 1f, pitch = 1f,
+            loop = false, echo = 0f, filter = 0f, reverb = 0f,
+            highPass = 0f, flanger = 0f, beatRepeat = 0f,
+            vocals = 1f, music = 1f, cutCurve = false,
+            eqLow = 0.5f, eqMid = 0.5f, eqHigh = 0.5f,
+            keylock = true, slip = true, loopRollBeats = 0,
+            cues = listOf(null, null, null, null),
+        )
+        fx.filterAmount = 0f; fx.echoAmount = 0f; fx.reverbAmount = 0f
+        fx.highPassAmount = 0f; fx.flangerAmount = 0f; fx.beatRepeatAmount = 0f
+        fx.vocalsGain = 1f; fx.musicGain = 1f
+        fx.eqLow = 0.5f; fx.eqMid = 0.5f; fx.eqHigh = 0.5f
+        player?.let { exo ->
+            exo.volume = effectiveVolume()
+            exo.playbackParameters = PlaybackParameters.DEFAULT
+            exo.repeatMode = Player.REPEAT_MODE_OFF
+        }
+        onMain { it.volume = mainShare(); it.playbackParameters = PlaybackParameters.DEFAULT }
+        if (stemMixActive) {
+            stemMixActive = false
+            originalUrl?.let { swapSource(it) }
+        }
     }
 
     fun seekB(millis: Long) { player?.seekTo(millis.coerceAtLeast(0L)) }
@@ -723,6 +806,10 @@ object DjRemix {
         fx.beatRepeatAmount = 0f
         fx.eqLow = 0.5f; fx.eqMid = 0.5f; fx.eqHigh = 0.5f
         rollJob?.cancel(); rollJob = null
+        stemJob?.cancel(); stemJob = null
+        renderJob?.cancel(); renderJob = null
+        stemMixActive = false; originalUrl = null
+        DjStems.reset()
         _mixPageOpen.value = false
         streamUri = null
         streamHeaders = emptyMap()

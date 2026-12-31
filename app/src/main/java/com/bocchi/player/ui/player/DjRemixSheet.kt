@@ -85,6 +85,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
+import com.bocchi.player.playback.DjStems
 import com.bocchi.player.playback.DjScratchBuffer
 import com.bocchi.player.playback.DjScratchSound
 import com.bocchi.player.playback.DjBrain
@@ -138,6 +139,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val session by SmartDj.session.collectAsState()
     val analysisA by SmartDj.analysisAFlow.collectAsState()
     val analysisB by SmartDj.analysisBFlow.collectAsState()
+    val stemStatus by DjStems.status.collectAsState()
+    var djTab by remember { mutableStateOf(0) } // 0 Stems 1 Mix 2 FX 3 EQ
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val controller = rememberMediaController()
@@ -631,94 +634,162 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(SectionGap))
-                // Sliders grouped in compact cards, not one long list.
-                SliderCard("MIX") {
-                    MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
-                        mainTempo = it
-                        controller?.playbackParameters = PlaybackParameters(it)
+                // Practical one-handed layout: one compact section at
+                // a time behind a segmented control — no endless
+                // slider list to scroll through mid-mix.
+                Row(Modifier.fillMaxWidth().height(40.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Glass)
+                    .border(1.dp, GlassLine, RoundedCornerShape(20.dp))
+                    .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Stems", "Mix", "FX", "EQ").forEachIndexed { i, label ->
+                        Box(Modifier.weight(1f).fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (djTab == i) scheme.primary else Color.Transparent)
+                            .clickable { djTab = i },
+                            contentAlignment = Alignment.Center) {
+                            Text(label, color = if (djTab == i) scheme.onPrimary else Cloud,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
-                    MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
                 }
-                SliderCard("EFFECTS · B") {
-                    MixSlider("Echo", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
-                    MixSlider("Reverb", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
-                    MixSlider("Filter", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
-                    MixSlider("High-pass", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
-                    MixSlider("Flanger", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
-                    MixSlider("Beat repeat", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
-                }
-                SliderCard("VOCALS / MUSIC · B") {
-                    MixSlider("Vocals", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
-                    MixSlider("Music", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
-                }
-                SliderCard("EQ · B") {
-                    MixSlider("Low", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
-                    MixSlider("Mid", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
-                    MixSlider("High", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
-                }
-
                 Spacer(Modifier.height(RowGap))
-                // Toggles: two aligned 48dp rows.
-                ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
-                    { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
-                ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
-                    { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) },
-                    enabled1 = song != null, enabled2 = song != null)
-                ToggleRow("Keylock", state.keylock, "Slip", state.slip,
-                    { DjRemix.setKeylock(it) }, { DjRemix.setSlip(it) },
-                    enabled1 = song != null, enabled2 = song != null)
-
-                Spacer(Modifier.height(RowGap))
-                SectionLabel("LOOP ROLL · HOLD")
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().height(40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 2, 4).forEach { beats ->
-                        Box(Modifier.weight(1f).height(40.dp)
-                            .alpha(if (song != null) 1f else 0.38f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (state.loopRollBeats == beats) scheme.primary else Glass)
-                            .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
-                            .pointerInput(song, beats) {
-                                if (song == null) return@pointerInput
-                                detectTapGestures(onPress = {
-                                    DjRemix.startLoopRoll(beats)
-                                    tryAwaitRelease()
-                                    DjRemix.stopLoopRoll()
-                                })
+                when (djTab) {
+                    0 -> SliderCard("VOCALS / MUSIC \u00b7 B") {
+                        Text(
+                            when (val st = stemStatus) {
+                                is DjStems.Status.Separating ->
+                                    "Separating singer from melody\u2026 ${st.percent}%"
+                                DjStems.Status.Ready -> "Real stems ready \u2014 singer and melody apart"
+                                is DjStems.Status.Failed -> "Stem separation unavailable \u2014 basic split"
+                                DjStems.Status.Idle ->
+                                    if (song == null) "Add deck B to separate its stems"
+                                    else "Preparing stem separation\u2026"
                             },
-                            contentAlignment = Alignment.Center) {
-                            Text("$beats beat" + if (beats > 1) "s" else "",
-                                color = if (state.loopRollBeats == beats) scheme.onPrimary else Cloud,
-                                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            color = Muted, fontSize = 12.sp,
+                        )
+                        MixSlider("Vocals", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
+                        MixSlider("Music", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "Full" to (1f to 1f),
+                                "Karaoke" to (0f to 1f),
+                                "Acapella" to (1f to 0f),
+                            ).forEach { (label, gains) ->
+                                Box(Modifier.weight(1f).height(36.dp)
+                                    .alpha(if (song != null) 1f else 0.38f)
+                                    .clip(RoundedCornerShape(18.dp)).background(Glass)
+                                    .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+                                    .clickable(enabled = song != null) {
+                                        DjRemix.setVocals(gains.first)
+                                        DjRemix.setMusic(gains.second)
+                                    },
+                                    contentAlignment = Alignment.Center) {
+                                    Text(label, color = Cloud, fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
+                    1 -> {
+                        SliderCard("MIX") {
+                            MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
+                                mainTempo = it
+                                controller?.playbackParameters = PlaybackParameters(it)
+                            }
+                            MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
+                            MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
+                        }
+                        ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
+                            { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) },
+                            enabled1 = song != null, enabled2 = song != null)
+                        ToggleRow("Keylock", state.keylock, "Slip", state.slip,
+                            { DjRemix.setKeylock(it) }, { DjRemix.setSlip(it) },
+                            enabled1 = song != null, enabled2 = song != null)
+                        Spacer(Modifier.height(8.dp))
+                        SectionLabel("LOOP ROLL \u00b7 HOLD")
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().height(40.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 2, 4).forEach { beats ->
+                                Box(Modifier.weight(1f).height(40.dp)
+                                    .alpha(if (song != null) 1f else 0.38f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (state.loopRollBeats == beats) scheme.primary else Glass)
+                                    .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
+                                    .pointerInput(song, beats) {
+                                        if (song == null) return@pointerInput
+                                        detectTapGestures(onPress = {
+                                            DjRemix.startLoopRoll(beats)
+                                            tryAwaitRelease()
+                                            DjRemix.stopLoopRoll()
+                                        })
+                                    },
+                                    contentAlignment = Alignment.Center) {
+                                    Text("$beats beat" + if (beats > 1) "s" else "",
+                                        color = if (state.loopRollBeats == beats) scheme.onPrimary else Cloud,
+                                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        SectionLabel("HOT CUES \u00b7 B")
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().height(40.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.cues.forEachIndexed { index, cue ->
+                                Box(Modifier.weight(1f).height(40.dp)
+                                    .alpha(if (song != null) 1f else 0.38f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (cue == null) Glass else scheme.primary)
+                                    .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
+                                    .combinedClickable(
+                                        enabled = song != null,
+                                        onClick = { DjRemix.jumpCue(index) },
+                                        onLongClick = { DjRemix.setCue(index) }),
+                                    contentAlignment = Alignment.Center) {
+                                    Text("${index + 1}",
+                                        color = if (cue == null) Muted else scheme.onPrimary,
+                                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                    2 -> {
+                        SliderCard("EFFECTS \u00b7 B") {
+                            MixSlider("Echo", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
+                            MixSlider("Reverb", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
+                            MixSlider("Filter", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
+                            MixSlider("High-pass", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
+                            MixSlider("Flanger", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
+                            MixSlider("Beat repeat", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
+                        }
+                        ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
+                            { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
+                    }
+                    else -> SliderCard("EQ \u00b7 B") {
+                        MixSlider("Low", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
+                        MixSlider("Mid", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
+                        MixSlider("High", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
+                    }
                 }
-
                 Spacer(Modifier.height(RowGap))
-                SectionLabel("HOT CUES · B")
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().height(40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.cues.forEachIndexed { index, cue ->
-                        Box(Modifier.weight(1f).height(40.dp)
-                            .alpha(if (song != null) 1f else 0.38f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (cue == null) Glass else scheme.primary)
-                            .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
-                            .combinedClickable(
-                                enabled = song != null,
-                                onClick = { DjRemix.jumpCue(index) },
-                                onLongClick = { DjRemix.setCue(index) }),
-                            contentAlignment = Alignment.Center) {
-                            Text("${index + 1}",
-                                color = if (cue == null) Muted else scheme.onPrimary,
-                                fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                    }
+                // Reset everything to defaults in one tap.
+                Box(Modifier.fillMaxWidth().height(44.dp)
+                    .clip(RoundedCornerShape(22.dp)).background(Glass)
+                    .border(1.dp, GlassLine, RoundedCornerShape(22.dp))
+                    .clickable {
+                        DjRemix.resetDefaults()
+                        SmartDj.setScratchEnabled(true)
+                        SmartDj.setEffectsEnabled(true)
+                        mainTempo = 1f
+                        controller?.playbackParameters = PlaybackParameters.DEFAULT
+                        controller?.volume = 1f
+                    },
+                    contentAlignment = Alignment.Center) {
+                    Text("Reset to defaults", color = Cloud, fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold)
                 }
-
                 Spacer(Modifier.height(RowGap))
                 // BPM / key + take over, one 24dp line.
                 Row(Modifier.fillMaxWidth().height(24.dp),
