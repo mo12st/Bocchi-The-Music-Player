@@ -536,11 +536,13 @@ object DjRemix {
 
     private var scratchWasPlaying = false
 
-    /** Vinyl drag on deck B: hold the record, drag it, let go. */
+    /**
+     * Vinyl drag on deck B: the song KEEPS PLAYING. Scratch is an
+     * overlay (real-song PCM) plus a rate bend from the hand — the
+     * deck is never paused and never seeked, so release is seamless.
+     */
     fun beginScratch() {
         scratchWasPlaying = player?.playWhenReady == true
-        player?.pause()
-        _state.value = _state.value.copy(playing = false)
     }
 
     fun scratchBy(millis: Long) {
@@ -556,8 +558,9 @@ object DjRemix {
     fun scratchByAngle(degrees: Float) = scratchBy((degrees * 5f).toLong())
 
     fun endScratch() {
-        if (scratchWasPlaying) player?.play()
-        _state.value = _state.value.copy(playing = player?.isPlaying == true)
+        // Nothing to resume: playback never stopped. If it was playing
+        // it still is; if it was paused the scratch was overlay-only.
+        _state.value = _state.value.copy(playing = player?.playWhenReady == true)
     }
 
     fun positionMs(): Long = player?.currentPosition ?: 0L

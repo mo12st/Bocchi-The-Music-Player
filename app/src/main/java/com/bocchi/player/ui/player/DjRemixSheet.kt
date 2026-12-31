@@ -276,39 +276,39 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         onScratchStart = {
                             scratchingAny = true
                             scratchWasPlayingA = controller?.isPlaying == true
-                            controller?.pause(); pendingSeekA = 0L
+                            // Scratch overlays a PLAYING song: never pause,
+                            // never seek (seek = buffering = stop). The hand
+                            // bends the rate; the real-song PCM scratches
+                            // on top; release eases back to tempo.
+                            pendingSeekA = 0L
                             DjScratchBuffer.grab(
                                 controller?.currentMediaItem?.localConfiguration?.uri?.toString(),
                                 emptyMap(), controller?.currentPosition ?: 0L,
                             )
                             if (!DjScratchBuffer.ready) DjScratchSound.start()
                         },
-                        onScratch = { deltaDeg, velocity ->
+                        onScratch = { _, velocity ->
                             scratchSound(velocity)
-                            pendingSeekA += (deltaDeg * 5f).toLong()
-                            val now = System.currentTimeMillis()
-                            if (now - lastSeekA > 120) {
-                                lastSeekA = now
-                                controller?.let {
-                                    it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
-                                }
-                                pendingSeekA = 0L
+                            if (scratchWasPlayingA) {
+                                val bend = (velocity / 200f).coerceIn(0.25f, 2f)
+                                controller?.playbackParameters =
+                                    PlaybackParameters((mainTempo * bend).coerceIn(0.2f, 2.5f))
                             }
                         },
                         onScratchEnd = { velocity ->
                             scratchingAny = false
-                            controller?.let {
-                                it.seekTo((it.currentPosition + pendingSeekA).coerceAtLeast(0L))
-                            }
                             pendingSeekA = 0L
                             val wasPlaying = scratchWasPlayingA
                             releaseInertia(velocity) {
+                                // Song never stopped: just ease the bent
+                                // rate back to tempo, seamlessly.
                                 if (wasPlaying) scope.launch {
-                                    controller?.play()
-                                    var speed = 0.35f
-                                    while (speed < mainTempo) {
+                                    var speed = (mainTempo * (velocity / 200f).coerceIn(0.25f, 2f))
+                                        .coerceIn(0.2f, 2.5f)
+                                    while (kotlin.math.abs(speed - mainTempo) > 0.03f) {
+                                        speed += (mainTempo - speed) * 0.35f
                                         controller?.playbackParameters = PlaybackParameters(speed)
-                                        delay(50); speed += 0.13f
+                                        delay(40)
                                     }
                                     controller?.playbackParameters = PlaybackParameters(mainTempo)
                                 }
@@ -336,29 +336,32 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             )
                             if (!DjScratchBuffer.ready) DjScratchSound.start()
                         },
-                        onScratch = { deltaDeg, velocity ->
+                        onScratch = { _, velocity ->
                             scratchSound(velocity)
-                            pendingSeekB += (deltaDeg * 5f).toLong()
-                            val now = System.currentTimeMillis()
-                            if (now - lastSeekB > 120) {
-                                lastSeekB = now
-                                DjRemix.scratchBy(pendingSeekB); pendingSeekB = 0L
+                            if (scratchWasPlayingB) {
+                                val bend = (velocity / 200f).coerceIn(0.25f, 2f)
+                                DjRemix.setTempo(
+                                    (state.tempo * bend).coerceIn(0.2f, 2.5f),
+                                    keepState = true,
+                                )
                             }
                         },
                         onScratchEnd = { velocity ->
                             scratchingAny = false
-                            DjRemix.scratchBy(pendingSeekB); pendingSeekB = 0L
+                            pendingSeekB = 0L
                             val wasPlaying = scratchWasPlayingB
                             releaseInertia(velocity) {
+                                DjRemix.endScratch()
                                 if (wasPlaying) scope.launch {
-                                    DjRemix.endScratch()
-                                    var speed = 0.35f
-                                    while (speed < state.tempo) {
+                                    var speed = (state.tempo * (velocity / 200f).coerceIn(0.25f, 2f))
+                                        .coerceIn(0.2f, 2.5f)
+                                    while (kotlin.math.abs(speed - state.tempo) > 0.03f) {
+                                        speed += (state.tempo - speed) * 0.35f
                                         DjRemix.setTempo(speed, keepState = true)
-                                        delay(50); speed += 0.13f
+                                        delay(40)
                                     }
                                     DjRemix.setTempo(state.tempo, keepState = true)
-                                } else DjRemix.endScratch()
+                                }
                             }
                         },
                         onBend = { bend ->
