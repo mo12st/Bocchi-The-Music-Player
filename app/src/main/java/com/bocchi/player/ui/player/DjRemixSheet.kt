@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -140,7 +141,7 @@ fun DjRemixSheet(onDismiss: () -> Unit) {
 }
 
 /** The player, transformed. Hosted inside the player sheet. */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val state by DjRemix.state.collectAsState()
@@ -773,6 +774,7 @@ private fun ToggleRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MixSlider(
     label: String, value: Float, range: ClosedFloatingPointRange<Float>,
