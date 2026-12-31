@@ -345,6 +345,12 @@ object AppSettings {
 
     /** DJ Mode: deck controls over the player (two songs, crossfader). */
     val djModeEnabled = MutableStateFlow(false)
+
+    /** Karaoke lyrics dress: colour, glow and type. Classic is the original look. */
+    val karaokeTheme = MutableStateFlow(KaraokeTheme.CLASSIC)
+
+    /** Smart DJ auto mode: Automix transitions dressed with DJ sounds. */
+    val smartDjEnabled = MutableStateFlow(false)
     private val _autoMixArtwork = MutableStateFlow(AutoMixArtworkPreferences())
     val autoMixArtwork = _autoMixArtwork.asStateFlow()
     val sleepTimerFadeOut = MutableStateFlow(true)
@@ -1215,6 +1221,10 @@ object AppSettings {
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, true)
         djModeEnabled.value = prefs.getBoolean(KEY_DJ_MODE, false)
+        karaokeTheme.value = runCatching {
+            KaraokeTheme.valueOf(prefs.getString(KEY_KARAOKE_THEME, null).orEmpty())
+        }.getOrDefault(KaraokeTheme.CLASSIC)
+        smartDjEnabled.value = prefs.getBoolean(KEY_SMART_DJ, false)
         _autoMixArtwork.value = AutoMixArtworkPreferences(
             artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, false),
             miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
@@ -1609,6 +1619,16 @@ object AppSettings {
     fun setDjModeEnabled(value: Boolean) {
         djModeEnabled.value = value
         prefs.edit().putBoolean(KEY_DJ_MODE, value).apply()
+    }
+
+    fun setKaraokeTheme(value: KaraokeTheme) {
+        karaokeTheme.value = value
+        prefs.edit().putString(KEY_KARAOKE_THEME, value.name).apply()
+    }
+
+    fun setSmartDjEnabled(value: Boolean) {
+        smartDjEnabled.value = value
+        prefs.edit().putBoolean(KEY_SMART_DJ, value).apply()
     }
 
     fun setAutoMixArtTransition(value: Boolean) {
@@ -2819,6 +2839,8 @@ object AppSettings {
     private const val KEY_CROSSFADE = "crossfade_seconds"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_DJ_MODE = "dj_mode_enabled"
+    private const val KEY_KARAOKE_THEME = "karaoke_theme"
+    private const val KEY_SMART_DJ = "smart_dj_enabled"
     private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"

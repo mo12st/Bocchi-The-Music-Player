@@ -185,6 +185,7 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         }
         Crumb.mark("AppSettings.init(thisauthStore)")
         AppSettings.init(this, authStore)
+        if (AppSettings.smartDjEnabled.value) com.bocchi.player.playback.SmartDj.setEnabled(true)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         Crumb.mark("ScrobbleRetry.install(this)")

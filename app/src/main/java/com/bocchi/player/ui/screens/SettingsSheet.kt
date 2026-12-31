@@ -194,6 +194,8 @@ import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
+import com.bocchi.player.data.settings.KaraokeTheme
+import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.ui.player.DjRemixSheet
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
@@ -399,6 +401,7 @@ fun SettingsScreen(
     var showSongRecognition by remember { mutableStateOf(false) }
     var showDjDeck by remember { mutableStateOf(false) }
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
+    val karaokeTheme by AppSettings.karaokeTheme.collectAsStateWithLifecycle()
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -1108,8 +1111,13 @@ fun SettingsScreen(
                         IosSwitch(
                             checked = djMode,
                             onCheckedChange = { on ->
-                                AppSettings.setDjModeEnabled(on)
-                                if (on) showDjDeck = true
+                                if (on) {
+                                    AppSettings.setDjModeEnabled(true)
+                                    showDjDeck = true
+                                } else {
+                                    DjRemix.turnOff(context)
+                                    AppSettings.setDjModeEnabled(false)
+                                }
                             },
                         )
                     },
@@ -1632,6 +1640,19 @@ fun SettingsScreen(
                     options = PlayerTheme.entries.map { it.localizedLabel() },
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Karaoke theme", "lyrics", "karaoke", "theme", "glow", "neon") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = "Karaoke theme",
+                    subtitle = karaokeTheme.label,
+                )
+                SegmentedControl(
+                    options = KaraokeTheme.entries.map { it.label },
+                    selectedIndex = KaraokeTheme.entries.indexOf(karaokeTheme),
+                    onSelect = { AppSettings.setKaraokeTheme(KaraokeTheme.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }

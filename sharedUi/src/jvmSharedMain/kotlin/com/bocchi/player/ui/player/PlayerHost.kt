@@ -12,6 +12,7 @@ import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.LastPlayerScreen
+import com.bocchi.player.data.settings.KaraokeTheme
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.settings.SmartAnalysis
 import com.bocchi.player.data.settings.MixBlend
@@ -281,6 +282,8 @@ interface PlayerSettingsSource {
     val hideStatusBar: StateFlow<Boolean>
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
+    /** Karaoke dress; Classic (the original look) where a host has no picker. */
+    val karaokeTheme: StateFlow<KaraokeTheme> get() = defaultKaraokeTheme
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
@@ -336,6 +339,8 @@ interface PlayerSettingsSource {
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
+
+private val defaultKaraokeTheme: StateFlow<KaraokeTheme> = MutableStateFlow(KaraokeTheme.CLASSIC)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 

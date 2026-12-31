@@ -1,7 +1,9 @@
 package com.bocchi.player.playback
 
+import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -10,8 +12,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.SonicAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import com.bocchi.player.data.Http
 import com.bocchi.player.data.innertube.StreamResolver
 import com.bocchi.player.data.model.Song
@@ -56,6 +64,12 @@ object DjRemix {
         val pitch: Float = 1f,
         /** Deck B loops instead of ending. */
         val loop: Boolean = false,
+        /** Deck B effects, 0..1 each. */
+        val echo: Float = 0f,
+        val filter: Float = 0f,
+        val reverb: Float = 0f,
+        /** Four hot cues on deck B, positions in ms, null = unset. */
+        val cues: List<Long?> = listOf(null, null, null, null),
     ) {
         val active: Boolean get() = song != null
     }
@@ -66,22 +80,54 @@ object DjRemix {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var player: ExoPlayer? = null
     private var loadJob: Job? = null
+    private val fx = DjFxProcessor()
+
+    /**
+     * Bumped on every start/stop. A resolve that finishes late checks it:
+     * without it, restarting the same song let the first load build a
+     * second player that nothing owned — deck B kept playing after stop
+     * because only the newest player was released.
+     */
+    private var generation = 0
 
     /** Starts [song] from its beginning, on top of whatever is playing. */
     fun start(context: Context, song: Song) {
-        stop()
-        val appContext = context.applicationContext
         val keep = _state.value
+        stop()
+        val gen = ++generation
+        val appContext = context.applicationContext
         _state.value = State(
             song = song, loading = true, volume = keep.volume,
             crossfade = keep.crossfade, tempo = keep.tempo,
             pitch = keep.pitch, loop = keep.loop,
+            echo = keep.echo, filter = keep.filter, reverb = keep.reverb,
         )
         loadJob = scope.launch {
             runCatching { resolve(song) }
                 .onSuccess { (url, headers) ->
-                    if (_state.value.song?.videoId != song.videoId) return@onSuccess
+                    if (gen != generation) return@onSuccess
+                    fx.filterAmount = _state.value.filter
+                    fx.echoAmount = _state.value.echo
+                    fx.reverbAmount = _state.value.reverb
                     val exo = ExoPlayer.Builder(appContext)
+                        .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
+                            override fun buildAudioSink(
+                                context: Context,
+                                enableFloatOutput: Boolean,
+                                enableAudioTrackPlaybackParams: Boolean,
+                            ): AudioSink = DefaultAudioSink.Builder(context)
+                                .setEnableFloatOutput(enableFloatOutput)
+                                .setEnableAudioTrackPlaybackParams(
+                                    enableAudioTrackPlaybackParams || enableFloatOutput,
+                                )
+                                .setAudioProcessorChain(
+                                    DefaultAudioSink.DefaultAudioProcessorChain(
+                                        fx,
+                                        SonicAudioProcessor(),
+                                    ),
+                                )
+                                .build()
+                        })
                         .setMediaSourceFactory(
                             DefaultMediaSourceFactory(
                                 DefaultDataSource.Factory(
@@ -133,7 +179,7 @@ object DjRemix {
                     _state.value = _state.value.copy(loading = false, playing = true)
                 }
                 .onFailure { e ->
-                    if (_state.value.song?.videoId == song.videoId) {
+                    if (gen == generation) {
                         _state.value = _state.value.copy(
                             loading = false,
                             playing = false,
@@ -226,11 +272,93 @@ object DjRemix {
         _state.value = _state.value.copy(playing = true)
     }
 
+    fun setEcho(amount: Float) {
+        _state.value = _state.value.copy(echo = amount.coerceIn(0f, 1f))
+        fx.echoAmount = _state.value.echo
+    }
+
+    fun setFilter(amount: Float) {
+        _state.value = _state.value.copy(filter = amount.coerceIn(0f, 1f))
+        fx.filterAmount = _state.value.filter
+    }
+
+    fun setReverb(amount: Float) {
+        _state.value = _state.value.copy(reverb = amount.coerceIn(0f, 1f))
+        fx.reverbAmount = _state.value.reverb
+    }
+
+    /** Long-press a cue pad to set it here; tap to jump back to it. */
+    fun setCue(index: Int) {
+        val exo = player ?: return
+        val cues = _state.value.cues.toMutableList()
+        if (index in cues.indices) cues[index] = exo.currentPosition
+        _state.value = _state.value.copy(cues = cues)
+    }
+
+    fun jumpCue(index: Int) {
+        val at = _state.value.cues.getOrNull(index) ?: return
+        player?.seekTo(at)
+        player?.play()
+        _state.value = _state.value.copy(playing = true)
+    }
+
+    /** Beat sync: deck B rides at deck A's tempo. */
+    fun syncTempo(mainTempo: Float) = setTempo(mainTempo)
+
+    private var scratchWasPlaying = false
+
+    /** Vinyl drag on deck B: hold the record, drag it, let go. */
+    fun beginScratch() {
+        scratchWasPlaying = player?.isPlaying == true
+        player?.pause()
+    }
+
+    fun scratchBy(millis: Long) {
+        val exo = player ?: return
+        exo.seekTo((exo.currentPosition + millis).coerceAtLeast(0L))
+    }
+
+    fun endScratch() {
+        if (scratchWasPlaying) player?.play()
+        _state.value = _state.value.copy(playing = player?.isPlaying == true)
+    }
+
+    fun positionMs(): Long = player?.currentPosition ?: 0L
+
     fun stop() {
+        generation++
         loadJob?.cancel()
         loadJob = null
+        player?.stop()
         player?.release()
         player = null
-        if (_state.value.active) _state.value = State()
+        fx.filterAmount = 0f
+        fx.echoAmount = 0f
+        fx.reverbAmount = 0f
+        _state.value = State()
+    }
+
+    /**
+     * The one way DJ Mode turns off, from every toggle: deck B stops and
+     * deck A gets its full volume and normal speed back. The toggles in
+     * Settings and the sound sheet used to only flip the setting, so
+     * deck B kept playing over a crossfaded, tempo-shifted main song.
+     */
+    fun turnOff(context: Context) {
+        stop()
+        val appContext = context.applicationContext
+        val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
+        val future = MediaController.Builder(appContext, token).buildAsync()
+        future.addListener(
+            {
+                runCatching {
+                    val controller = future.get()
+                    controller.volume = 1f
+                    controller.playbackParameters = PlaybackParameters.DEFAULT
+                }
+                MediaController.releaseFuture(future)
+            },
+            ContextCompat.getMainExecutor(appContext),
+        )
     }
 }

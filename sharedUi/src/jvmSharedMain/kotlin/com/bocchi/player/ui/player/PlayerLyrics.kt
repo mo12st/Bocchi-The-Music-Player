@@ -115,6 +115,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -129,6 +130,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.playback.PlaybackPosition
 import com.bocchi.player.sharedui.resources.*
 import com.bocchi.player.data.LocaleTags
+import com.bocchi.player.data.settings.KaraokeTheme
 import com.bocchi.player.data.lyrics.CharGrowth
 import com.bocchi.player.data.lyrics.isGeniusSectionHeader
 import com.bocchi.player.data.lyrics.GrowingWord
@@ -239,6 +241,26 @@ private const val GLOW_ALPHA = 0.62f
  * a smudge behind the text instead of a glow coming off it.
  */
 private val GLOW_RADIUS = 6.dp
+
+/** One karaoke dress: sung-word colour, bloom strength/size, and type. */
+private data class KaraokeLook(
+    val color: Color,
+    val glowScale: Float,
+    val glowRadius: Dp,
+    val fontFamily: FontFamily?,
+    val fontWeight: FontWeight,
+    val fontStyle: FontStyle,
+    val letterSpacing: Float,
+)
+
+private fun karaokeLook(theme: KaraokeTheme): KaraokeLook = when (theme) {
+    KaraokeTheme.CLASSIC -> KaraokeLook(Color.White, 1f, GLOW_RADIUS, null, FontWeight.ExtraBold, FontStyle.Normal, 0f)
+    KaraokeTheme.NEON -> KaraokeLook(Color(0xFF39FF88), 1.6f, 10.dp, FontFamily.Monospace, FontWeight.Black, FontStyle.Normal, 0.5f)
+    KaraokeTheme.SUNSET -> KaraokeLook(Color(0xFFFF9E5E), 1.3f, 9.dp, FontFamily.Cursive, FontWeight.Bold, FontStyle.Italic, 0.2f)
+    KaraokeTheme.OCEAN -> KaraokeLook(Color(0xFF5EC8FF), 1.2f, 8.dp, FontFamily.SansSerif, FontWeight.ExtraBold, FontStyle.Normal, 0.3f)
+    KaraokeTheme.GOLD -> KaraokeLook(Color(0xFFFFD35E), 1.4f, 9.dp, FontFamily.Serif, FontWeight.Bold, FontStyle.Normal, 0.4f)
+    KaraokeTheme.MONO -> KaraokeLook(Color(0xFFE8E8E8), 0.35f, 3.dp, FontFamily.Monospace, FontWeight.Bold, FontStyle.Normal, 1f)
+}
 
 /**
  * Room reserved inside each copy of a line for the halo to spread into.
@@ -1907,6 +1929,8 @@ internal fun LyricsPanel(
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val karaokeTheme by PlayerSettings.karaokeTheme.collectAsStateWithLifecycle()
+    val look = remember(karaokeTheme) { karaokeLook(karaokeTheme) }
 
     val glowing = !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
         renderEffectBlurSupported
@@ -2268,21 +2292,24 @@ internal fun LyricsPanel(
                 }
             } else {
                 val alignEnd = duet && line.alignment == LyricAlignment.End
-                val style = if (isSynced) {
+                val style = (if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = 34.sp,
                         lineHeight = 41.sp,
-                        fontWeight = FontWeight.ExtraBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
                         fontSize = 30.sp,
                         lineHeight = 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
-                }
+                }).copy(
+                    fontWeight = look.fontWeight,
+                    fontStyle = look.fontStyle,
+                    letterSpacing = look.letterSpacing.sp,
+                    fontFamily = look.fontFamily ?: MaterialTheme.typography.headlineLarge.fontFamily,
+                )
                 // The stack sits fractionally back and the playing line comes
                 // forward to meet you, rather than the playing line swelling
                 // past the others — a smaller move, and one that doesn't push
@@ -2318,7 +2345,7 @@ internal fun LyricsPanel(
                 // the line rather than switching, so a handover is one line's
                 // light going down as the next one's comes up.
                 val glow by animateFloatAsState(
-                    targetValue = if (isActive && glowing) GLOW_ALPHA else 0f,
+                    targetValue = if (isActive && glowing) (GLOW_ALPHA * look.glowScale).coerceAtMost(1f) else 0f,
                     animationSpec = tween(durationMillis = 420),
                     label = "lyricGlow",
                 )
@@ -2479,6 +2506,8 @@ internal fun LyricsPanel(
                         room = GLOW_ROOM,
                         alignEnd = alignEnd,
                         laneLocked = duet,
+                        color = look.color,
+                        glowRadius = look.glowRadius,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     // A line the service handed back unchanged ("falling
@@ -2617,6 +2646,8 @@ private fun PanelVoice(
      * movement competes with the line being read and makes the row look busy.
      */
     rise: Boolean = true,
+    color: Color = Color.White,
+    glowRadius: Dp = GLOW_RADIUS,
     modifier: Modifier = Modifier,
 ) {
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
@@ -2652,7 +2683,8 @@ private fun PanelVoice(
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = color,
+            glowRadius = glowRadius,
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2676,7 +2708,8 @@ private fun PanelVoice(
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = color,
+            glowRadius = glowRadius,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -2696,7 +2729,7 @@ private fun PanelVoice(
         Text(
             text = line.text,
             style = lyricStyle,
-            color = Color.White.copy(alpha = lit),
+            color = color.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )

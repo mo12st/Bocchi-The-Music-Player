@@ -54,6 +54,7 @@ import com.bocchi.player.R
 import com.bocchi.player.data.model.EightD
 import com.bocchi.player.playback.audio.hasRotationSensor
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.EqLayout
 import com.bocchi.player.playback.SoundPresets
 
@@ -75,6 +76,7 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
     val bands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
     val reverb by AppSettings.reverbMix.collectAsStateWithLifecycle()
     val djMode by AppSettings.djModeEnabled.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showDjDeck by remember { mutableStateOf(false) }
 
     Box(
@@ -115,8 +117,13 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     label = "DJ Mode — two decks, crossfader",
                     checked = djMode,
                     onChecked = { on ->
-                        AppSettings.setDjModeEnabled(on)
-                        if (on) showDjDeck = true
+                        if (on) {
+                            AppSettings.setDjModeEnabled(true)
+                            showDjDeck = true
+                        } else {
+                            DjRemix.turnOff(context)
+                            AppSettings.setDjModeEnabled(false)
+                        }
                     },
                 )
                 if (djMode) {
