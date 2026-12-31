@@ -572,6 +572,37 @@ object DjRemix {
         _state.value = _state.value.copy(playing = exo.playWhenReady, ended = false)
     }
 
+    /** True while either deck is set to play (buffering counts). */
+    fun eitherPlaying(): Boolean =
+        (_state.value.playing && !_state.value.ended) ||
+            main()?.playWhenReady == true
+
+    /**
+     * DJ mini-player transport: one button for the whole mix. If
+     * either deck is playing, pause BOTH; otherwise resume BOTH
+     * (an ended deck restarts from its top). The per-deck buttons
+     * on the mix page stay individual. Returns the new state.
+     */
+    fun toggleBoth(): Boolean {
+        val exo = player
+        val controller = main()
+        return if (eitherPlaying()) {
+            exo?.pause()
+            controller?.pause()
+            _state.value = _state.value.copy(playing = false)
+            false
+        } else {
+            if (controller?.playbackState == Player.STATE_ENDED) controller.seekTo(0)
+            controller?.play()
+            if (exo != null) {
+                if (_state.value.ended || exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+                exo.play()
+                _state.value = _state.value.copy(playing = true, ended = false)
+            }
+            true
+        }
+    }
+
     /** Back to the top of the remix song, for lining the two up again. */
     fun restart() {
         player?.seekTo(0)

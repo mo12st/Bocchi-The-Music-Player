@@ -1322,11 +1322,15 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
     var crossDrag by remember { mutableStateOf<Float?>(null) }
     var polledTitleA by remember { mutableStateOf<String?>(null) }
     var polledArtA by remember { mutableStateOf<String?>(null) }
+    // The mini button runs the whole mix, so its icon follows
+    // either deck, not just deck B.
+    var eitherPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(state.song?.videoId) {
         while (true) {
             DjRemix.mainTitle()?.let { polledTitleA = it }
             DjRemix.mainArtwork()?.let { polledArtA = it }
-            delay(1000)
+            eitherPlaying = DjRemix.eitherPlaying()
+            delay(500)
         }
     }
     val shownTitleA = titleA ?: polledTitleA
@@ -1361,7 +1365,7 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
                     when {
                         session.remixing -> "AI Remix — ${session.status.label}"
                         session.running -> "START DJ — ${session.status.label}"
-                        state.playing -> "Mixing two decks"
+                        eitherPlaying -> "Mixing two decks"
                         else -> "DJ paused"
                     },
                     color = Muted, fontSize = 12.sp, maxLines = 1,
@@ -1371,12 +1375,12 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: St
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(Glass)
                     .border(1.dp, GlassLine, CircleShape)
-                    .clickable { DjRemix.togglePlay() },
+                    .clickable { eitherPlaying = DjRemix.toggleBoth() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Deck B play/pause", tint = Cloud, modifier = Modifier.size(20.dp),
+                    if (eitherPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    "Play/pause both decks", tint = Cloud, modifier = Modifier.size(20.dp),
                 )
             }
         }
