@@ -217,28 +217,17 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Ink)) {
-        // The player's own backdrop: artwork, blurred, under a scrim.
-        val backdrop = mainArt ?: song?.thumbnailUrl
-        if (backdrop != null) {
-            // Decoded tiny and scaled up: a real blur on every Android.
-            // Modifier.blur is API 31+ and silently does nothing on
-            // Android 10, which left sharp artwork behind the text.
-            val backdropRequest = remember(backdrop) {
-                ImageRequest.Builder(context)
-                    .data(backdrop).size(12).crossfade(300).build()
-            }
-            AsyncImage(
-                model = backdropRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().scale(1.35f),
-                alpha = 0.5f,
-            )
-        }
+        // Smooth dark backdrop only: no artwork image at all, so
+        // nothing pixelated can show through. A soft accent wash
+        // from the app colour, fading to near-black.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.74f), Color.Black.copy(alpha = 0.84f), Color.Black.copy(alpha = 0.95f)),
+                    listOf(
+                        scheme.primary.copy(alpha = 0.16f),
+                        Color(0xFF0B0B10),
+                        Color(0xFF050507),
+                    ),
                 ),
             ),
         )
@@ -616,7 +605,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     },
                     color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
                     softWrap = true, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                    modifier = Modifier.fillMaxWidth().height(32.dp),
                 )
                 Spacer(Modifier.height(SectionGap))
                 // Personality pills: five equal 40dp pills, 8dp gaps.
@@ -642,27 +631,32 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(SectionGap))
-                // Mixer sliders: aligned 40dp rows, 80dp labels, 48dp values.
-                MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
-                    mainTempo = it
-                    controller?.playbackParameters = PlaybackParameters(it)
+                // Sliders grouped in compact cards, not one long list.
+                SliderCard("MIX") {
+                    MixSlider("Tempo A", mainTempo, 0.5f..1.5f) {
+                        mainTempo = it
+                        controller?.playbackParameters = PlaybackParameters(it)
+                    }
+                    MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
+                    MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
                 }
-                MixSlider("Tempo B", state.tempo, 0.5f..1.5f, enabled = song != null) { DjRemix.setTempo(it) }
-                MixSlider("Volume B", state.volume, 0f..1f, enabled = song != null) { DjRemix.setVolume(it) }
-                MixSlider("Echo B", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
-                MixSlider("Reverb B", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
-                MixSlider("Filter B", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
-                MixSlider("High-pass B", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
-                MixSlider("Flanger B", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
-                MixSlider("Beat repeat B", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
-                // Stem split (centre/side): Vocals down = instrumental,
-                // Music down = singer forward. Deck B's own processor.
-                MixSlider("Vocals B", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
-                MixSlider("Music B", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
-                // 3-band EQ with kill (centre = flat, left = band gone).
-                MixSlider("EQ Low B", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
-                MixSlider("EQ Mid B", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
-                MixSlider("EQ High B", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
+                SliderCard("EFFECTS · B") {
+                    MixSlider("Echo", state.echo, 0f..1f, enabled = song != null) { DjRemix.setEcho(it) }
+                    MixSlider("Reverb", state.reverb, 0f..1f, enabled = song != null) { DjRemix.setReverb(it) }
+                    MixSlider("Filter", state.filter, 0f..1f, enabled = song != null) { DjRemix.setFilter(it) }
+                    MixSlider("High-pass", state.highPass, 0f..1f, enabled = song != null) { DjRemix.setHighPass(it) }
+                    MixSlider("Flanger", state.flanger, 0f..1f, enabled = song != null) { DjRemix.setFlanger(it) }
+                    MixSlider("Beat repeat", state.beatRepeat, 0f..1f, enabled = song != null) { DjRemix.setBeatRepeat(it) }
+                }
+                SliderCard("VOCALS / MUSIC · B") {
+                    MixSlider("Vocals", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
+                    MixSlider("Music", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                }
+                SliderCard("EQ · B") {
+                    MixSlider("Low", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
+                    MixSlider("Mid", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
+                    MixSlider("High", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
+                }
 
                 Spacer(Modifier.height(RowGap))
                 // Toggles: two aligned 48dp rows.
@@ -676,8 +670,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     enabled1 = song != null, enabled2 = song != null)
 
                 Spacer(Modifier.height(RowGap))
-                Text("LOOP ROLL · HOLD", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
-                    modifier = Modifier.height(16.dp))
+                SectionLabel("LOOP ROLL · HOLD")
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().height(40.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -704,8 +697,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(RowGap))
-                Text("HOT CUES · B", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
-                    modifier = Modifier.height(16.dp))
+                SectionLabel("HOT CUES · B")
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().height(40.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -840,6 +832,31 @@ private fun ToggleRow(
     }
 }
 
+@Composable
+private fun SectionLabel(text: String) {
+    // Generous line height + padding: 11sp in a 16dp box clipped
+    // the caps on device.
+    Text(
+        text, color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
+        lineHeight = 16.sp, maxLines = 1, softWrap = false,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun SliderCard(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Glass.copy(alpha = 0.55f))
+            .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        SectionLabel(title)
+        content()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MixSlider(
@@ -850,10 +867,10 @@ private fun MixSlider(
     var dragValue by remember { mutableStateOf<Float?>(null) }
     val shown = dragValue ?: value
     Row(
-        Modifier.fillMaxWidth().height(36.dp).alpha(if (enabled) 1f else 0.38f),
+        Modifier.fillMaxWidth().height(32.dp).alpha(if (enabled) 1f else 0.38f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(80.dp))
+        Text(label, color = Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.width(76.dp))
         Slider(
             enabled = enabled,
             value = shown,
@@ -881,7 +898,7 @@ private fun MixSlider(
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         Text("${(shown * 100).toInt()}%", color = Cloud, fontSize = 13.sp,
-            modifier = Modifier.width(56.dp).padding(start = 8.dp),
+            modifier = Modifier.width(44.dp).padding(start = 4.dp),
             textAlign = TextAlign.End)
     }
 }
