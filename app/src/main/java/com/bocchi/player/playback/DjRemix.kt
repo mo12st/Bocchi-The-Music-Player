@@ -500,6 +500,7 @@ object DjRemix {
     fun mainPlay() { onMain { it.play() } }
     fun mainPause() { onMain { it.pause() } }
     fun mainSongId(): String? = main()?.currentMediaItem?.mediaId
+    fun mainTitle(): String? = main()?.mediaMetadata?.title?.toString()
 
     /** Queue songs after the current one, for autonomous selection. */
     fun upcomingQueue(): List<Pair<Int, Song>> {

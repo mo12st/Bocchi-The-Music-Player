@@ -1079,6 +1079,13 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
     val session by SmartDj.session.collectAsState()
     val scheme = MaterialTheme.colorScheme
     var crossDrag by remember { mutableStateOf<Float?>(null) }
+    var titleA by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.song?.videoId) {
+        while (true) {
+            DjRemix.mainTitle()?.let { titleA = it }
+            delay(1000)
+        }
+    }
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(24.dp)).background(Ink.copy(alpha = 0.92f))
@@ -1092,7 +1099,7 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(40.dp).clip(CircleShape))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("DJ MIX · B: ${state.song?.title ?: ""}", color = Cloud,
+                Text("${titleA ?: "Deck A"} × ${state.song?.title ?: "Deck B"}", color = Cloud,
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
