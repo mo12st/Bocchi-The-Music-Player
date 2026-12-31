@@ -612,6 +612,10 @@ private fun HomeTitle(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(10.dp))
+                // Anchor the menu to the pill itself: in RTL the pill sits at
+                // the left (layout end), and a menu anchored to the whole
+                // header card opened on the opposite side from it.
+                Box {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -633,8 +637,7 @@ private fun HomeTitle(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-            }
-            DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
+                DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
                 SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
                     pickSource = false
                     onHomeSourceChange(HOME_SOURCE_LOCAL)
@@ -650,6 +653,8 @@ private fun HomeTitle(
                 SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
                     pickSource = false
                     onHomeSourceChange(HOME_SOURCE_MIXED)
+                }
+                }
                 }
             }
         }
