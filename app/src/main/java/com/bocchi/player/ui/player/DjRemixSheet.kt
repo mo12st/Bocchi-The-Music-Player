@@ -1106,27 +1106,30 @@ private fun DeckColumn(
 /** DJ mini replaces the normal mini while DJ mode is on with a deck B. */
 @Composable
 fun djMiniActive(): Boolean {
-    val djMode by AppSettings.djModeEnabled.collectAsState()
+    // A loaded deck B *is* DJ mode, whatever the settings toggle says:
+    // gating on the toggle left the normal single-song mini showing.
     val state by DjRemix.state.collectAsState()
-    return djMode && state.song != null
+    return state.song != null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
+fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, titleA: String? = null, artA: String? = null) {
     val state by DjRemix.state.collectAsState()
     val session by SmartDj.session.collectAsState()
     val scheme = MaterialTheme.colorScheme
     var crossDrag by remember { mutableStateOf<Float?>(null) }
-    var titleA by remember { mutableStateOf<String?>(null) }
-    var artA by remember { mutableStateOf<String?>(null) }
+    var polledTitleA by remember { mutableStateOf<String?>(null) }
+    var polledArtA by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.song?.videoId) {
         while (true) {
-            DjRemix.mainTitle()?.let { titleA = it }
-            DjRemix.mainArtwork()?.let { artA = it }
+            DjRemix.mainTitle()?.let { polledTitleA = it }
+            DjRemix.mainArtwork()?.let { polledArtA = it }
             delay(1000)
         }
     }
+    val shownTitleA = titleA ?: polledTitleA
+    val shownArtA = artA ?: polledArtA
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(24.dp)).background(Ink.copy(alpha = 0.92f))
@@ -1137,7 +1140,7 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Two artworks overlapping: A behind, B front-right.
             Box(Modifier.size(width = 58.dp, height = 44.dp)) {
-                AsyncImage(model = artA, contentDescription = null,
+                AsyncImage(model = shownArtA, contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(40.dp).align(Alignment.CenterStart)
                         .clip(RoundedCornerShape(10.dp))
@@ -1150,7 +1153,7 @@ fun DjMiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("${titleA ?: "Deck A"} × ${state.song?.title ?: "Deck B"}", color = Cloud,
+                Text("${shownTitleA ?: "Deck A"} × ${state.song?.title ?: "Deck B"}", color = Cloud,
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

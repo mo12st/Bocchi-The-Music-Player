@@ -99,6 +99,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -4825,6 +4826,8 @@ private fun BocchiApp(
                     if (com.bocchi.player.ui.player.djMiniActive()) {
                         com.bocchi.player.ui.player.DjMiniPlayer(
                             onExpand = { showNowPlaying = true },
+                            titleA = player.song?.title,
+                            artA = player.song?.thumbnailUrl,
                         )
                         Spacer(Modifier.height(8.dp))
                     }
@@ -4877,6 +4880,8 @@ private fun BocchiApp(
                     if (com.bocchi.player.ui.player.djMiniActive()) {
                         com.bocchi.player.ui.player.DjMiniPlayer(
                             onExpand = { showNowPlaying = true },
+                            titleA = player.song?.title,
+                            artA = player.song?.thumbnailUrl,
                         )
                         Spacer(Modifier.height(8.dp))
                     } else player.song?.let { song ->
@@ -5489,33 +5494,42 @@ private fun BocchiApp(
                         // player to single-song form; nothing modal.
                         val djPageOpen by com.bocchi.player.playback.DjRemix.mixPageOpen
                             .collectAsStateWithLifecycle()
-                        // Smooth in-place transform: player stays
-                        // composed underneath (same state on return),
-                        // DJ fades/rises over it; closing reverses.
-                        val djFraction by animateFloatAsState(
-                            targetValue = if (djPageOpen) 1f else 0f,
-                            animationSpec = tween(320),
-                            label = "djTransform",
-                        )
-                        var djEverOpen by remember { mutableStateOf(false) }
+                        // Opaque full-screen slide, never a crossfade:
+                        // crossfading two transparent layers over the
+                        // home page was the ghost/overlap glitch. The
+                        // player stays fully opaque underneath; the DJ
+                        // page (opaque root) slides up over the whole
+                        // height and slides back down on close. When
+                        // the sheet itself is rising with DJ already
+                        // open, DJ starts settled — one motion only.
+                        val djAnim = remember {
+                            androidx.compose.animation.core.Animatable(
+                                if (djPageOpen) 1f else 0f,
+                            )
+                        }
+                        LaunchedEffect(djPageOpen) {
+                            djAnim.animateTo(
+                                if (djPageOpen) 1f else 0f,
+                                tween(340),
+                            )
+                        }
+                        val djFraction = djAnim.value
+                        var djEverOpen by remember { mutableStateOf(djPageOpen) }
                         if (djPageOpen) djEverOpen = true
-                        Box(Modifier.fillMaxSize()) {
-                            Box(
-                                Modifier.fillMaxSize().graphicsLayer {
-                                    alpha = 1f - djFraction
-                                    val sc = 1f - 0.03f * djFraction
-                                    scaleX = sc; scaleY = sc
-                                },
-                            ) {
+                        var djBoxHeight by remember { mutableFloatStateOf(0f) }
+                        Box(
+                            Modifier.fillMaxSize()
+                                .onSizeChanged { djBoxHeight = it.height.toFloat() },
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
                                 CompositionLocalProvider(LocalPlayerDock provides activeDock) {
                                     nowPlaying(playerSong)
                                 }
                             }
-                            if (djEverOpen && djFraction > 0.01f) {
+                            if (djEverOpen && djFraction > 0.001f) {
                                 Box(
                                     Modifier.fillMaxSize().graphicsLayer {
-                                        alpha = djFraction
-                                        translationY = (1f - djFraction) * 48f
+                                        translationY = (1f - djFraction) * djBoxHeight
                                     },
                                 ) {
                                     com.bocchi.player.ui.player.DjMixPlayerPage(
