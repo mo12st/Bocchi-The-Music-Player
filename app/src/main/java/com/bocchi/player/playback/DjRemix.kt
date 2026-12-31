@@ -82,6 +82,14 @@ object DjRemix {
         val music: Float = 1f,
         /** Crossfader curve: false = smooth equal-power, true = cut. */
         val cutCurve: Boolean = false,
+        /** 3-band EQ deck B: 0.5 flat, 0 kill, 1 boost. */
+        val eqLow: Float = 0.5f, val eqMid: Float = 0.5f, val eqHigh: Float = 0.5f,
+        /** Keylock: tempo moves keep pitch (off = vinyl pitch follows). */
+        val keylock: Boolean = true,
+        /** Slip: loop roll / cue work returns to where the song would be. */
+        val slip: Boolean = true,
+        /** Loop roll length in beats while held, 0 = off. */
+        val loopRollBeats: Int = 0,
         /** Four hot cues on deck B, positions in ms, null = unset. */
         val cues: List<Long?> = listOf(null, null, null, null),
     ) {
@@ -159,7 +167,8 @@ object DjRemix {
             echo = keep.echo, filter = keep.filter, reverb = keep.reverb,
             highPass = keep.highPass, flanger = keep.flanger,
             beatRepeat = keep.beatRepeat, vocals = keep.vocals, music = keep.music,
-            cutCurve = keep.cutCurve,
+            cutCurve = keep.cutCurve, eqLow = keep.eqLow, eqMid = keep.eqMid,
+            eqHigh = keep.eqHigh, keylock = keep.keylock, slip = keep.slip,
         )
         loadJob = scope.launch {
             // Resolve AND player build/setup inside runCatching: a
@@ -178,6 +187,7 @@ object DjRemix {
                 fx.beatRepeatAmount = _state.value.beatRepeat
                 fx.vocalsGain = _state.value.vocals
                 fx.musicGain = _state.value.music
+                fx.eqLow = _state.value.eqLow; fx.eqMid = _state.value.eqMid; fx.eqHigh = _state.value.eqHigh
                 val exo = ExoPlayer.Builder(appContext)
                     .setRenderersFactory(object : DefaultRenderersFactory(appContext) {
                         override fun buildAudioSink(
@@ -257,7 +267,7 @@ object DjRemix {
                     )
                     exo.volume = 0f
                     exo.playbackParameters = PlaybackParameters(
-                        _state.value.tempo, _state.value.pitch,
+                        _state.value.tempo, effectivePitch(_state.value.tempo),
                     )
                     exo.repeatMode = if (_state.value.loop) {
                         Player.REPEAT_MODE_ONE
@@ -404,7 +414,7 @@ object DjRemix {
             _state.value = _state.value.copy(tempo = tempo.coerceIn(0.5f, 1.5f))
         }
         player?.playbackParameters = PlaybackParameters(
-            tempo.coerceIn(0.5f, 1.5f), _state.value.pitch,
+            tempo.coerceIn(0.5f, 1.5f), effectivePitch(tempo.coerceIn(0.5f, 1.5f)),
         )
     }
 
@@ -413,10 +423,80 @@ object DjRemix {
         applyParameters()
     }
 
+    /** Keylock on: pitch stays set. Off: vinyl — pitch follows tempo. */
+    private fun effectivePitch(tempo: Float): Float =
+        if (_state.value.keylock) _state.value.pitch else tempo
+
     private fun applyParameters() {
         player?.playbackParameters = PlaybackParameters(
-            _state.value.tempo, _state.value.pitch,
+            _state.value.tempo, effectivePitch(_state.value.tempo),
         )
+    }
+
+    fun setKeylock(on: Boolean) {
+        _state.value = _state.value.copy(keylock = on); applyParameters()
+    }
+    fun setSlip(on: Boolean) { _state.value = _state.value.copy(slip = on) }
+    fun setEqLow(v: Float) { _state.value=_state.value.copy(eqLow=v.coerceIn(0f,1f)); fx.eqLow=_state.value.eqLow }
+    fun setEqMid(v: Float) { _state.value=_state.value.copy(eqMid=v.coerceIn(0f,1f)); fx.eqMid=_state.value.eqMid }
+    fun setEqHigh(v: Float) { _state.value=_state.value.copy(eqHigh=v.coerceIn(0f,1f)); fx.eqHigh=_state.value.eqHigh }
+
+    /**
+     * Pro SYNC: tempo-match B to A from analysed BPM (half/double
+     * folded) AND phase-align B's beatgrid onto A's. Falls back to
+     * plain tempo copy before analysis lands.
+     */
+    fun syncToMain(mainTempo: Float) {
+        val a = SmartDj.analysisAFlow.value; val b = SmartDj.analysisBFlow.value
+        if (a?.usable != true || b?.usable != true) { syncTempo(mainTempo); return }
+        var ratio = (a.bpm / b.bpm).toFloat()
+        if (ratio > 1.4f) ratio /= 2f
+        if (ratio < 0.7f) ratio *= 2f
+        setTempo(ratio.coerceIn(0.5f, 1.5f))
+        val beat = a.beatMs.toLong().coerceAtLeast(1)
+        val phaseA = Math.floorMod(mainPositionMs() - a.beatOffsetMs, beat)
+        val phaseB = Math.floorMod(positionMs() - b.beatOffsetMs, beat)
+        var shift = phaseA - phaseB
+        if (shift > beat / 2) shift -= beat
+        if (shift < -beat / 2) shift += beat
+        if (kotlin.math.abs(shift) > 30) nudge(shift)
+    }
+
+    private var rollJob: Job? = null
+    private var rollSlipPos = 0L
+    private var rollStartWall = 0L
+
+    /**
+     * Loop roll (hold): a [beats]-beat slice repeats while the song
+     * keeps running underneath (slip). Release drops back to where
+     * the music got to — or stays in the loop if slip is off.
+     */
+    fun startLoopRoll(beats: Int) {
+        val exo = player ?: return
+        stopLoopRoll(returnToSlip = false)
+        val beatMs = SmartDj.analysisBFlow.value?.beatMs?.takeIf { it > 0 } ?: 500.0
+        val segStart = exo.currentPosition
+        val segLen = (beatMs * beats).toLong().coerceAtLeast(100)
+        rollSlipPos = segStart; rollStartWall = System.currentTimeMillis()
+        _state.value = _state.value.copy(loopRollBeats = beats)
+        rollJob = scope.launch {
+            while (true) {
+                val p = player ?: break
+                if (p.currentPosition >= segStart + segLen) p.seekTo(segStart)
+                delay(25)
+            }
+        }
+    }
+
+    fun stopLoopRoll(returnToSlip: Boolean = true) {
+        val wasRolling = rollJob != null
+        rollJob?.cancel(); rollJob = null
+        if (_state.value.loopRollBeats != 0)
+            _state.value = _state.value.copy(loopRollBeats = 0)
+        if (wasRolling && returnToSlip && _state.value.slip) {
+            val elapsed = System.currentTimeMillis() - rollStartWall
+            player?.seekTo(rollSlipPos + (elapsed * _state.value.tempo).toLong())
+        }
     }
 
     fun setLoop(loop: Boolean) {
@@ -519,13 +599,37 @@ object DjRemix {
     /** Long-press a cue pad to set it here; tap to jump back to it. */
     fun setCue(index: Int) {
         val exo = player ?: return
+        // Quantized: snap to deck B's beatgrid when analysis knows it.
+        var pos = exo.currentPosition
+        val b = SmartDj.analysisBFlow.value
+        if (b?.usable == true && b.beatMs > 0) {
+            val beat = b.beatMs
+            val n = Math.round((pos - b.beatOffsetMs) / beat)
+            pos = (b.beatOffsetMs + n * beat).toLong().coerceAtLeast(0)
+        }
         val cues = _state.value.cues.toMutableList()
-        if (index in cues.indices) cues[index] = exo.currentPosition
+        if (index in cues.indices) cues[index] = pos
         _state.value = _state.value.copy(cues = cues)
     }
 
     fun jumpCue(index: Int) {
         val at = _state.value.cues.getOrNull(index) ?: return
+        // Quantized jump: land on deck A's next beat when known, so
+        // the cue fires in time with the playing song, not mid-beat.
+        val a = SmartDj.analysisAFlow.value
+        if (a?.usable == true && a.beatMs > 0 && mainPlaying()) {
+            val beat = a.beatMs.toLong().coerceAtLeast(1)
+            val into = Math.floorMod(mainPositionMs() - a.beatOffsetMs, beat)
+            val wait = beat - into
+            if (wait in 40..beat) {
+                scope.launch {
+                    delay(wait)
+                    player?.seekTo(at); player?.play()
+                    _state.value = _state.value.copy(playing = true)
+                }
+                return
+            }
+        }
         player?.seekTo(at)
         player?.play()
         _state.value = _state.value.copy(playing = true)
@@ -617,6 +721,8 @@ object DjRemix {
         fx.vocalsGain = 1f
         fx.musicGain = 1f
         fx.beatRepeatAmount = 0f
+        fx.eqLow = 0.5f; fx.eqMid = 0.5f; fx.eqHigh = 0.5f
+        rollJob?.cancel(); rollJob = null
         _mixPageOpen.value = false
         streamUri = null
         streamHeaders = emptyMap()

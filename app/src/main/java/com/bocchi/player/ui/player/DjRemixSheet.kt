@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -467,7 +468,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             .alpha(if (song != null) 1f else 0.38f)
                             .clip(RoundedCornerShape(16.dp)).background(Glass)
                             .border(1.dp, GlassLine, RoundedCornerShape(16.dp))
-                            .clickable(enabled = song != null) { DjRemix.syncTempo(mainTempo) },
+                            .clickable(enabled = song != null) { DjRemix.syncToMain(mainTempo) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -658,6 +659,10 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 // Music down = singer forward. Deck B's own processor.
                 MixSlider("Vocals B", state.vocals, 0f..1f, enabled = song != null) { DjRemix.setVocals(it) }
                 MixSlider("Music B", state.music, 0f..1f, enabled = song != null) { DjRemix.setMusic(it) }
+                // 3-band EQ with kill (centre = flat, left = band gone).
+                MixSlider("EQ Low B", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
+                MixSlider("EQ Mid B", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
+                MixSlider("EQ High B", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
 
                 Spacer(Modifier.height(RowGap))
                 // Toggles: two aligned 48dp rows.
@@ -666,6 +671,37 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                 ToggleRow("Loop B", state.loop, "Cut curve", state.cutCurve,
                     { DjRemix.setLoop(it) }, { DjRemix.setCutCurve(it) },
                     enabled1 = song != null, enabled2 = song != null)
+                ToggleRow("Keylock", state.keylock, "Slip", state.slip,
+                    { DjRemix.setKeylock(it) }, { DjRemix.setSlip(it) },
+                    enabled1 = song != null, enabled2 = song != null)
+
+                Spacer(Modifier.height(RowGap))
+                Text("LOOP ROLL · HOLD", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,
+                    modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().height(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 4).forEach { beats ->
+                        Box(Modifier.weight(1f).height(40.dp)
+                            .alpha(if (song != null) 1f else 0.38f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (state.loopRollBeats == beats) scheme.primary else Glass)
+                            .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
+                            .pointerInput(song, beats) {
+                                if (song == null) return@pointerInput
+                                detectTapGestures(onPress = {
+                                    DjRemix.startLoopRoll(beats)
+                                    tryAwaitRelease()
+                                    DjRemix.stopLoopRoll()
+                                })
+                            },
+                            contentAlignment = Alignment.Center) {
+                            Text("$beats beat" + if (beats > 1) "s" else "",
+                                color = if (state.loopRollBeats == beats) scheme.onPrimary else Cloud,
+                                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(RowGap))
                 Text("HOT CUES · B", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp,

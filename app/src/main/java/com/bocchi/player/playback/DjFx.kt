@@ -6,7 +6,10 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin as ksin
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlin.math.roundToInt
@@ -33,6 +36,10 @@ class DjFxProcessor : BaseAudioProcessor() {
     @Volatile var vocalsGain = 1f
     /** Side (music) gain 0..1; 1 = untouched. */
     @Volatile var musicGain = 1f
+    /** 3-band EQ (pro mixer): 0.5 = flat, 0 = kill (-60 dB), 1 = +6 dB. */
+    @Volatile var eqLow = 0.5f
+    @Volatile var eqMid = 0.5f
+    @Volatile var eqHigh = 0.5f
 
     private var channels = 0
     private var sampleRate = 0
@@ -46,6 +53,43 @@ class DjFxProcessor : BaseAudioProcessor() {
     private var flangerBuffers = arrayOf<FloatArray>()
     private var flangerIndex = 0
     private var flangerPhase = 0.0
+    // RBJ biquads: low shelf 200 Hz, peaking 1 kHz, high shelf 4 kHz.
+    private class Biquad {
+        var b0=1f; var b1=0f; var b2=0f; var a1=0f; var a2=0f
+        var x1=FloatArray(0); var x2=FloatArray(0); var y1=FloatArray(0); var y2=FloatArray(0)
+        fun run(ch:Int, x:Float):Float {
+            val y = b0*x + b1*x1[ch] + b2*x2[ch] - a1*y1[ch] - a2*y2[ch]
+            x2[ch]=x1[ch]; x1[ch]=x; y2[ch]=y1[ch]; y1[ch]=y; return y
+        }
+        fun clear(){ x1.fill(0f);x2.fill(0f);y1.fill(0f);y2.fill(0f) }
+    }
+    private val eqBands = arrayOf(Biquad(), Biquad(), Biquad())
+    private var eqCached = floatArrayOf(-1f,-1f,-1f)
+    private fun eqCoeffs() {
+        val amounts = floatArrayOf(eqLow, eqMid, eqHigh)
+        if (amounts.contentEquals(eqCached) || sampleRate<=0) return
+        eqCached = amounts.copyOf()
+        val freqs = doubleArrayOf(200.0, 1000.0, 4000.0)
+        for (i in 0..2) {
+            // 0 -> -60 dB (kill), 0.5 -> 0 dB, 1 -> +6 dB.
+            val db = if (amounts[i] < 0.5f) (amounts[i]/0.5f - 1f) * 60f
+                     else (amounts[i]-0.5f)/0.5f * 6f
+            val a = 10.0.pow(db/40.0)
+            val w = 2*Math.PI*freqs[i]/sampleRate
+            val alpha = ksin(w)/(2*0.9)
+            val cw = cos(w); val sq = 2*Math.sqrt(a)*alpha
+            val bq = eqBands[i]; var b0=0.0;var b1=0.0;var b2=0.0;var a0=1.0;var a1=0.0;var a2=0.0
+            when(i){
+                0 -> { b0=a*((a+1)-(a-1)*cw+sq); b1=2*a*((a-1)-(a+1)*cw); b2=a*((a+1)-(a-1)*cw-sq)
+                       a0=(a+1)+(a-1)*cw+sq; a1=-2*((a-1)+(a+1)*cw); a2=(a+1)+(a-1)*cw-sq }
+                2 -> { b0=a*((a+1)+(a-1)*cw+sq); b1=-2*a*((a-1)+(a+1)*cw); b2=a*((a+1)+(a-1)*cw-sq)
+                       a0=(a+1)-(a-1)*cw+sq; a1=2*((a-1)-(a+1)*cw); a2=(a+1)-(a-1)*cw-sq }
+                else -> { b0=1+alpha*a; b1=-2*cw; b2=1-alpha*a; a0=1+alpha/a; a1=-2*cw; a2=1-alpha/a }
+            }
+            bq.b0=(b0/a0).toFloat(); bq.b1=(b1/a0).toFloat(); bq.b2=(b2/a0).toFloat()
+            bq.a1=(a1/a0).toFloat(); bq.a2=(a2/a0).toFloat()
+        }
+    }
     private var repeatBuffers = arrayOf<FloatArray>()
     private var repeatIndex = 0
     private var repeatFrozen = false
@@ -71,6 +115,8 @@ class DjFxProcessor : BaseAudioProcessor() {
         // ~1/8 note at club tempo slice for beat repeat/roll.
         repeatBuffers = Array(channels) { FloatArray((sampleRate * 0.125f).roundToInt().coerceAtLeast(1)) }
         repeatIndex = 0; repeatFrozen = false
+        eqBands.forEach { it.x1=FloatArray(channels);it.x2=FloatArray(channels);it.y1=FloatArray(channels);it.y2=FloatArray(channels) }
+        eqCached = floatArrayOf(-1f,-1f,-1f)
         return input
     }
 
@@ -82,6 +128,7 @@ class DjFxProcessor : BaseAudioProcessor() {
         flangerBuffers.forEach { it.fill(0f) }
         repeatBuffers.forEach { it.fill(0f) }
         repeatFrozen = false
+        eqBands.forEach { it.clear() }
     }
 
     override fun onReset() {
@@ -107,8 +154,10 @@ class DjFxProcessor : BaseAudioProcessor() {
         val vocals = vocalsGain.coerceIn(0f, 1f)
         val music = musicGain.coerceIn(0f, 1f)
         val stemActive = channels == 2 && (vocals != 1f || music != 1f)
+        val eqActive = eqLow != 0.5f || eqMid != 0.5f || eqHigh != 0.5f
+        if (eqActive) eqCoeffs()
         if (filter == 0f && echo == 0f && reverb == 0f &&
-            highPass == 0f && flanger == 0f && beatRepeat == 0f && !stemActive) {
+            highPass == 0f && flanger == 0f && beatRepeat == 0f && !stemActive && !eqActive) {
             out.put(inputBuffer)
             out.flip()
             return
@@ -136,6 +185,7 @@ class DjFxProcessor : BaseAudioProcessor() {
             for (ch in 0 until channels) {
                 var sample = if (stemActive) (if (ch == 0) stemL else stemR)
                     else inputBuffer.short / 32768f
+                if (eqActive) for (band in eqBands) sample = band.run(ch, sample)
                 if (filter > 0f) {
                     lpState[ch] += alpha * (sample - lpState[ch])
                     sample = lpState[ch]
