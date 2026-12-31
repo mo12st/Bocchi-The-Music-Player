@@ -409,11 +409,12 @@ object DjRemix {
      */
     fun mainShare(): Float {
         val x = _state.value.crossfade
-        return if (_state.value.cutCurve) {
+        val share = if (_state.value.cutCurve) {
             if (x < 0.8f) 1f else (1f - (x - 0.8f) / 0.2f).coerceIn(0f, 1f)
         } else {
             cos((x + 1f) / 2f * (Math.PI / 2)).toFloat().coerceIn(0f, 1f)
         }
+        return maxOf(share, DjCue.floorFor(deckIsB = false))
     }
 
     private fun remixShare(): Float {
@@ -426,7 +427,19 @@ object DjRemix {
     }
 
     private fun effectiveVolume(): Float =
-        (_state.value.volume * remixShare() / 0.7071f).coerceIn(0f, 1f)
+        maxOf(
+            (_state.value.volume * remixShare() / 0.7071f).coerceIn(0f, 1f),
+            // Split cue: deck B stays audible in the cue ear even
+            // with the crossfader fully on A.
+            DjCue.floorFor(deckIsB = true),
+        )
+
+    /** Split-cue channel routing for deck B + volume refresh. */
+    fun setCueGains(left: Float, right: Float) {
+        fx.leftGain = left; fx.rightGain = right
+        player?.volume = effectiveVolume()
+        onMain { it.volume = mainShare() }
+    }
 
     /**
      * [keepState] applies a momentary tempo (pitch bend, release
@@ -626,6 +639,7 @@ object DjRemix {
 
     /** Reset every DJ control to defaults (sliders/toggles/FX/stems). */
     fun resetDefaults() {
+        DjCue.reset()
         stopLoopRoll(returnToSlip = false)
         _state.value = _state.value.copy(
             volume = 1f, crossfade = 0f, tempo = 1f, pitch = 1f,
@@ -753,6 +767,32 @@ object DjRemix {
         _state.value = _state.value.copy(playing = player?.playWhenReady == true)
     }
 
+    /**
+     * Backspin: reverse real-song burst + rewind ~1.8 s (one turn),
+     * playback keeps running underneath (slip-style), no pause.
+     */
+    fun backspin() {
+        val exo = player ?: return
+        scope.launch { DjScratchBuffer.playBurst(streamUri, streamHeaders, positionMs(), 700) }
+        exo.seekTo((exo.currentPosition - 1800L).coerceAtLeast(0L))
+    }
+
+    /** Brake: speed ramps to a stop like power cut, then pauses. */
+    fun brake() {
+        val exo = player ?: return
+        scope.launch {
+            var speed = _state.value.tempo
+            while (speed > 0.12f) {
+                speed *= 0.82f
+                exo.playbackParameters = PlaybackParameters(speed.coerceAtLeast(0.1f))
+                delay(50)
+            }
+            exo.pause()
+            _state.value = _state.value.copy(playing = false)
+            applyParameters()
+        }
+    }
+
     fun positionMs(): Long = player?.currentPosition ?: 0L
 
     fun durationMs(): Long = player?.duration?.takeIf { it > 0 } ?: 0L
@@ -852,6 +892,8 @@ object DjRemix {
         fx.musicGain = 1f
         fx.beatRepeatAmount = 0f
         fx.eqLow = 0.5f; fx.eqMid = 0.5f; fx.eqHigh = 0.5f
+        fx.leftGain = 1f; fx.rightGain = 1f
+        DjCue.reset()
         rollJob?.cancel(); rollJob = null
         stemJob?.cancel(); stemJob = null
         renderJob?.cancel(); renderJob = null

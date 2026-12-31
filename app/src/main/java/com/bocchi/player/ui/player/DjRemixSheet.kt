@@ -86,6 +86,7 @@ import coil3.request.crossfade
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.DjRemix
 import com.bocchi.player.playback.DjStems
+import com.bocchi.player.playback.DjCue
 import com.bocchi.player.playback.DjScratchBuffer
 import com.bocchi.player.playback.DjScratchSound
 import com.bocchi.player.playback.DjBrain
@@ -140,7 +141,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
     val analysisA by SmartDj.analysisAFlow.collectAsState()
     val analysisB by SmartDj.analysisBFlow.collectAsState()
     val stemStatus by DjStems.status.collectAsState()
-    var djTab by remember { mutableStateOf(0) } // 0 Stems 1 Mix 2 FX 3 EQ
+    var djTab by remember { mutableStateOf(0) } // 0 Stems 1 Mix 2 FX 3 EQ 4 Cue
+    val cue by DjCue.state.collectAsState()
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val controller = rememberMediaController()
@@ -280,7 +282,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             )
                             if (!DjScratchBuffer.ready) DjScratchSound.start()
                         },
-                        onScratch = { _, velocity ->
+                        onScratch = { _, rawVelocity ->
+                            val velocity = rawVelocity * cue.sensitivity
                             scratchSound(velocity)
                             if (scratchWasPlayingA) {
                                 val bend = (velocity / 200f).coerceIn(0.25f, 2f)
@@ -329,7 +332,8 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                             )
                             if (!DjScratchBuffer.ready) DjScratchSound.start()
                         },
-                        onScratch = { _, velocity ->
+                        onScratch = { _, rawVelocity ->
+                            val velocity = rawVelocity * cue.sensitivity
                             scratchSound(velocity)
                             if (scratchWasPlayingB) {
                                 val bend = (velocity / 200f).coerceIn(0.25f, 2f)
@@ -642,7 +646,7 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                     .border(1.dp, GlassLine, RoundedCornerShape(20.dp))
                     .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Stems", "Mix", "FX", "EQ").forEachIndexed { i, label ->
+                    listOf("Stems", "Mix", "FX", "EQ", "Cue").forEachIndexed { i, label ->
                         Box(Modifier.weight(1f).fillMaxSize()
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (djTab == i) scheme.primary else Color.Transparent)
@@ -767,10 +771,76 @@ fun DjMixPlayerPage(onCloseDj: () -> Unit, onMinimize: () -> Unit) {
                         ToggleRow("Scratch", session.scratchEnabled, "Effects", session.effectsEnabled,
                             { SmartDj.setScratchEnabled(it) }, { SmartDj.setEffectsEnabled(it) })
                     }
-                    else -> SliderCard("EQ \u00b7 B") {
+                    3 -> SliderCard("EQ \u00b7 B") {
                         MixSlider("Low", state.eqLow, 0f..1f, enabled = song != null) { DjRemix.setEqLow(it) }
                         MixSlider("Mid", state.eqMid, 0f..1f, enabled = song != null) { DjRemix.setEqMid(it) }
                         MixSlider("High", state.eqHigh, 0f..1f, enabled = song != null) { DjRemix.setEqHigh(it) }
+                    }
+                    else -> {
+                        SliderCard("HEADPHONE CUE") {
+                            Text(
+                                when (cue.mode) {
+                                    DjCue.Mode.OFF -> "Split cue off — both decks in both ears"
+                                    DjCue.Mode.SPLIT -> "Left ear: master A \u00b7 Right ear: cue " + if (cue.cueIsB) "B" else "A"
+                                    DjCue.Mode.REVERSE -> "Left ear: cue " + (if (cue.cueIsB) "B" else "A") + " \u00b7 Right ear: master"
+                                    DjCue.Mode.CUE_ONLY -> "Cue deck only, both ears"
+                                    DjCue.Mode.BLEND -> "Master and cue blended in both ears"
+                                },
+                                color = Muted, fontSize = 12.sp,
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                DjCue.Mode.entries.forEach { mode ->
+                                    Box(Modifier.weight(1f).height(36.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (cue.mode == mode) scheme.primary else Glass)
+                                        .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+                                        .clickable { DjCue.setMode(mode) },
+                                        contentAlignment = Alignment.Center) {
+                                        Text(mode.label, color = if (cue.mode == mode) scheme.onPrimary else Cloud,
+                                            fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(true to "Cue deck B", false to "Cue deck A").forEach { (isB, label) ->
+                                    Box(Modifier.weight(1f).height(36.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (cue.cueIsB == isB) scheme.primary else Glass)
+                                        .border(1.dp, GlassLine, RoundedCornerShape(18.dp))
+                                        .clickable { DjCue.setCueIsB(isB) },
+                                        contentAlignment = Alignment.Center) {
+                                        Text(label, color = if (cue.cueIsB == isB) scheme.onPrimary else Cloud,
+                                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                            MixSlider("Cue volume", cue.cueVolume, 0f..1f) { DjCue.setCueVolume(it) }
+                            MixSlider("Blend", cue.blend, 0f..1f) { DjCue.setBlend(it) }
+                            MixSlider("Jog sensitivity", cue.sensitivity / 2f, 0.25f..1f) {
+                                DjCue.setSensitivity(it * 2f)
+                            }
+                            Text(
+                                "Needs stereo headphones. Mono speakers and some Bluetooth routes mix both ears together.",
+                                color = Muted, fontSize = 11.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        SectionLabel("TURNTABLE \u00b7 B")
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().height(40.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Backspin B" to { DjRemix.backspin() },
+                                   "Brake B" to { DjRemix.brake() }).forEach { (label, act) ->
+                                Box(Modifier.weight(1f).height(40.dp)
+                                    .alpha(if (song != null) 1f else 0.38f)
+                                    .clip(RoundedCornerShape(14.dp)).background(Glass)
+                                    .border(1.dp, GlassLine, RoundedCornerShape(14.dp))
+                                    .clickable(enabled = song != null) { act() },
+                                    contentAlignment = Alignment.Center) {
+                                    Text(label, color = Cloud, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(RowGap))

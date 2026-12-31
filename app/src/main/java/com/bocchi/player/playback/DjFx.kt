@@ -40,6 +40,11 @@ class DjFxProcessor : BaseAudioProcessor() {
     @Volatile var eqLow = 0.5f
     @Volatile var eqMid = 0.5f
     @Volatile var eqHigh = 0.5f
+    /** Split-cue channel routing: per-ear gains, ramped click-free. */
+    @Volatile var leftGain = 1f
+    @Volatile var rightGain = 1f
+    private var smoothLeft = 1f
+    private var smoothRight = 1f
 
     private var channels = 0
     private var sampleRate = 0
@@ -157,7 +162,8 @@ class DjFxProcessor : BaseAudioProcessor() {
         val eqActive = eqLow != 0.5f || eqMid != 0.5f || eqHigh != 0.5f
         if (eqActive) eqCoeffs()
         if (filter == 0f && echo == 0f && reverb == 0f &&
-            highPass == 0f && flanger == 0f && beatRepeat == 0f && !stemActive && !eqActive) {
+            highPass == 0f && flanger == 0f && beatRepeat == 0f && !stemActive && !eqActive &&
+            leftGain == 1f && rightGain == 1f && smoothLeft == 1f && smoothRight == 1f) {
             out.put(inputBuffer)
             out.flip()
             return
@@ -168,6 +174,11 @@ class DjFxProcessor : BaseAudioProcessor() {
         val cutoffHz = 18_000f * exp(-4.1f * filter)
         val alpha = (1f - exp(-2f * Math.PI.toFloat() * cutoffHz / sampleRate)).coerceIn(0f, 1f)
         repeat(frames) {
+            // Click-free channel routing ramp (~11 ms time constant).
+            smoothLeft += (leftGain - smoothLeft) * 0.002f
+            smoothRight += (rightGain - smoothRight) * 0.002f
+            if (kotlin.math.abs(smoothLeft - leftGain) < 0.001f) smoothLeft = leftGain
+            if (kotlin.math.abs(smoothRight - rightGain) < 0.001f) smoothRight = rightGain
             // Mid/side stem split first: centre carries the singer,
             // sides carry the stereo music. Honest centre-channel
             // separation — the bundled unmix model only yields a
@@ -230,6 +241,7 @@ class DjFxProcessor : BaseAudioProcessor() {
                     sample += wet / combs.size * reverb * 0.5f
                 }
                 // Soft limiter: no clipping spikes when effects stack.
+                sample *= if (ch == 0) smoothLeft else smoothRight
                 val limited = tanh(sample.toDouble()).toFloat()
                 out.putShort((limited.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
             }
@@ -263,5 +275,6 @@ object DjDeckAFx {
         processor.flangerAmount = 0f; processor.beatRepeatAmount = 0f
         processor.vocalsGain = 1f; processor.musicGain = 1f
         processor.eqLow = 0.5f; processor.eqMid = 0.5f; processor.eqHigh = 0.5f
+        processor.leftGain = 1f; processor.rightGain = 1f
     }
 }
