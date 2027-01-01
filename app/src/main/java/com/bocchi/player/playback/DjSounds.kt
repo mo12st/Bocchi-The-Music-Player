@@ -15,12 +15,12 @@ import kotlin.math.tanh
 import kotlin.random.Random
 
 /**
- * DJ sound pads, synthesized like a sampler would play them: every pad
- * is a small physical model (saw stacks through formant filters for
- * the horn, band-passed burst trains for the clap, pitch-integrated
- * sweeps for siren/laser/brake), rendered stereo at 44.1 kHz with a
- * Schroeder reverb send, soft-clip mastering and peak normalisation.
- * No bare sine beeps: a pad has to sit in a mix next to a real song.
+ * DJ sound pads in the glossy synth-pop / R&B style of the reference
+ * track Mostafa pointed at (ENHYPEN "XO"): ~100 BPM feel, warm and
+ * musical, every pad tuned to one key (F major pentatonic), short
+ * tight transients, soft vinyl texture underneath, nothing harsh or
+ * stadium-loud. A pad should sit inside a pop mix like a producer
+ * tag / vocal chop, not shout over it.
  *
  * Phase is always integrated sample by sample (phase += f/RATE).
  * Writing sin(2π·f(t)·t) with a time-varying f — the old siren — is
@@ -58,8 +58,8 @@ object DjSounds {
     /** Interleaved stereo PCM16. Internal so unit tests can measure it. */
     internal fun render(name: String): ShortArray {
         val seconds = when (name) {
-            "Air horn" -> 1.1; "Siren" -> 1.6; "Scratch" -> 1.2; "Laser" -> 0.7
-            "Drop" -> 1.4; "Clap" -> 1.0; "Riser" -> 1.8; "Brake" -> 1.3
+            "Air horn" -> 0.8; "Siren" -> 1.2; "Scratch" -> 1.2; "Laser" -> 0.55
+            "Drop" -> 1.1; "Clap" -> 0.8; "Riser" -> 1.2; "Brake" -> 1.0
             else -> 0.5
         }
         val n = (RATE * seconds).toInt()
@@ -78,14 +78,17 @@ object DjSounds {
         // Reverb send, stereo decorrelated, then master.
         val wetL = reverb(left, seed = 101)
         val wetR = reverb(right, seed = 202)
-        val wetGain = when (name) { "Clap", "Drop", "Air horn" -> 0.32; "Laser", "Scratch" -> 0.14; else -> 0.22 }
+        val wetGain = when (name) { "Clap", "Air horn" -> 0.20; "Laser", "Scratch", "Drop" -> 0.08; else -> 0.14 }
+        // Warmth: gentle top roll-off so nothing fizzes over a pop mix.
+        val warmL = Biquad.lowPass(9500.0, 0.6); val warmR = Biquad.lowPass(9500.0, 0.6)
+        for (i in 0 until n) { left[i] = warmL.process(left[i]); right[i] = warmR.process(right[i]) }
         var peak = 0.0
         for (i in 0 until n) {
             left[i] = tanh(left[i] + wetL[i] * wetGain)
             right[i] = tanh(right[i] + wetR[i] * wetGain)
             peak = max(peak, max(abs(left[i]), abs(right[i])))
         }
-        val gain = if (peak > 0.01) 0.89 / peak else 1.0
+        val gain = if (peak > 0.01) 0.82 / peak else 1.0
         val out = ShortArray(n * 2)
         val fade = (RATE * 0.005).toInt()
         for (i in 0 until n) {
@@ -98,96 +101,83 @@ object DjSounds {
 
     // ---- pads -------------------------------------------------------
 
-    /** Stadium air horn: detuned saw chord through horn formants + breath. */
+    /** Warm synth-brass stab, F major chord, producer-tag short. */
     private fun airHorn(l: DoubleArray, r: DoubleArray) {
-        // Bb3 / D4 / F4 — the classic three-trumpet stadium chord.
-        val notes = doubleArrayOf(233.08, 293.66, 349.23)
+        val notes = doubleArrayOf(174.61, 220.0, 261.63, 349.23) // F3 A3 C4 F4
         val phases = DoubleArray(notes.size * 2)
-        val formants = arrayOf(Biquad.bandPass(760.0, 1.1), Biquad.bandPass(1520.0, 1.6), Biquad.bandPass(2600.0, 2.2))
-        val formantsR = arrayOf(Biquad.bandPass(790.0, 1.1), Biquad.bandPass(1580.0, 1.6), Biquad.bandPass(2700.0, 2.2))
-        val rnd = Random(5)
-        var breathLp = 0.0
+        val lp = Biquad.lowPass(2600.0, 0.8); val lpR = Biquad.lowPass(2750.0, 0.8)
         for (i in l.indices) {
-            val t = i.toDouble() / RATE
-            val dur = l.size.toDouble() / RATE
-            // Valve opens fast, pressure sags, release is a choke.
-            val env = min(1.0, t / 0.035) * exp(-0.55 * t) *
-                if (t > dur - 0.12) max(0.0, (dur - t) / 0.12) else 1.0
-            val vibrato = 1.0 + 0.004 * sin(2 * PI * 5.5 * t) * min(1.0, t / 0.3)
+            val t = i.toDouble() / RATE; val dur = l.size.toDouble() / RATE
+            val env = min(1.0, t / 0.018) * exp(-2.6 * t) *
+                if (t > dur - 0.08) max(0.0, (dur - t) / 0.08) else 1.0
             var mono = 0.0
-            for (k in notes.indices) {
-                for (d in 0..1) {
-                    val detune = if (d == 0) 0.9985 else 1.0015
-                    phases[k * 2 + d] += notes[k] * detune * vibrato / RATE
-                    mono += saw(phases[k * 2 + d]) / (notes.size * 2)
-                }
+            for (k in notes.indices) for (d in 0..1) {
+                phases[k * 2 + d] += notes[k] * (if (d == 0) 0.999 else 1.001) / RATE
+                mono += (saw(phases[k * 2 + d]) * 0.55 + triangle(phases[k * 2 + d]) * 0.45) / (notes.size * 2)
             }
-            breathLp += ((rnd.nextDouble() * 2 - 1) - breathLp) * 0.25
-            val src = mono * 1.6 + breathLp * 0.10
-            l[i] = (formants[0].process(src) * 1.15 + formants[1].process(src) * 0.75 +
-                formants[2].process(src) * 0.4) * env
-            r[i] = (formantsR[0].process(src) * 1.15 + formantsR[1].process(src) * 0.75 +
-                formantsR[2].process(src) * 0.4) * env
+            l[i] = lp.process(mono * 1.7) * env; r[i] = lpR.process(mono * 1.7) * env
         }
     }
 
-    /** Police wail: pitch-integrated triangle+saw, 650↔1450 Hz. */
+    /** Melodic two-note synth glide (vocal-chop siren), F5 to C5. */
     private fun siren(l: DoubleArray, r: DoubleArray) {
         var phase = 0.0
-        val lp = Biquad.lowPass(3400.0, 0.7)
-        val lpR = Biquad.lowPass(3400.0, 0.7)
+        val lp = Biquad.lowPass(5200.0, 0.7); val lpR = Biquad.lowPass(5200.0, 0.7)
         for (i in l.indices) {
-            val t = i.toDouble() / RATE
-            val dur = l.size.toDouble() / RATE
-            val f = 1050.0 + 400.0 * sin(2 * PI * 0.42 * t - PI / 2)
+            val t = i.toDouble() / RATE; val dur = l.size.toDouble() / RATE
+            val x = (t / dur).coerceIn(0.0, 1.0)
+            // Two glossy glides per pad, like a pop vocal run.
+            val glide = 0.5 + 0.5 * sin(2 * PI * 1.7 * t - PI / 2)
+            val f = 523.25 * (698.46 / 523.25).pow(glide) *
+                (1.0 + 0.006 * sin(2 * PI * 5.2 * t))
             phase += f / RATE
-            val env = min(1.0, t / 0.06) * if (t > dur - 0.25) max(0.0, (dur - t) / 0.25) else 1.0
-            val src = (triangle(phase) * 0.75 + saw(phase) * 0.25) * env
-            // Slight stereo offset so it does not sit dead centre.
-            l[i] = lp.process(src)
-            r[i] = lpR.process(src) * 0.92
+            val env = min(1.0, t / 0.04) * (1.0 - 0.35 * x) *
+                if (t > dur - 0.18) max(0.0, (dur - t) / 0.18) else 1.0
+            val src = (sin(2 * PI * phase) * 0.72 + triangle(phase) * 0.28) * env
+            l[i] = lp.process(src) * 0.95; r[i] = lpR.process(src) * 0.88
         }
     }
 
     /**
-     * Baby-scratch rhythm: a virtual hand rocks the record, so the
-     * sound is band-passed surface noise whose centre frequency and
-     * loudness follow hand velocity, chopped by the back-and-forth.
+     * Baby scratch at the reference tempo (100 BPM): a tonal "wikka"
+     * body (formant-filtered saw whose pitch follows hand speed) over
+     * soft vinyl surface, chopped like a crossfader on the beat.
      */
     private fun scratchPad(l: DoubleArray, r: DoubleArray) {
         val rnd = Random(9)
-        val bp = Biquad.bandPass(1800.0, 0.9)
-        val bpR = Biquad.bandPass(1950.0, 0.9)
-        var lp = 0.0
+        val bp = Biquad.bandPass(900.0, 1.1); val bpR = Biquad.bandPass(980.0, 1.1)
+        var phase = 0.0; var lp = 0.0
+        val beat = 60.0 / 100.0
         for (i in l.indices) {
-            val t = i.toDouble() / RATE
-            val dur = l.size.toDouble() / RATE
-            // Hand velocity profile: pushes and pulls, easing at ends.
-            val vel = sin(2 * PI * 2.6 * t) * exp(-0.7 * t)
+            val t = i.toDouble() / RATE; val dur = l.size.toDouble() / RATE
+            // Hand rocks twice per beat, easing in and out.
+            val vel = sin(2 * PI * (2.0 / beat) * t) * min(1.0, t / 0.08) * exp(-0.55 * t)
             val speed = abs(vel)
-            bp.setBandPass(700.0 + 2600.0 * speed, 0.9)
-            bpR.setBandPass(760.0 + 2800.0 * speed, 0.9)
+            // Tonal body: pitch bends with the hand, F4 centre.
+            phase += 349.23 * (0.55 + 1.15 * speed) / RATE
+            bp.setBandPass(650.0 + 1500.0 * speed, 1.1)
+            bpR.setBandPass(710.0 + 1600.0 * speed, 1.1)
             val noise = rnd.nextDouble() * 2 - 1
-            lp += (noise - lp) * 0.5
-            val src = (noise * 0.65 + lp * 0.7) * speed.pow(1.4) *
-                if (t > dur - 0.1) max(0.0, (dur - t) / 0.1) else 1.0
-            l[i] = bp.process(src) * 2.4
-            r[i] = bpR.process(src) * 2.4
+            lp += (noise - lp) * 0.35
+            // Crossfader chop on 16ths at 100 BPM.
+            val chop = if ((t / (beat / 4)) % 1.0 < 0.72) 1.0 else 0.18
+            val body = (saw(phase) * 0.8 + lp * 0.35) * speed.pow(1.25) * chop *
+                if (t > dur - 0.08) max(0.0, (dur - t) / 0.08) else 1.0
+            l[i] = bp.process(body) * 2.1; r[i] = bpR.process(body) * 2.1
         }
     }
 
-    /** Retro laser: square+saw pitch dive with a resonant tail. */
+    /** Glossy synth zap diving through the pentatonic, soft tail. */
     private fun laser(l: DoubleArray, r: DoubleArray) {
         var phase = 0.0
-        val bp = Biquad.bandPass(1600.0, 1.4)
+        val lp = Biquad.lowPass(6000.0, 0.7)
         for (i in l.indices) {
             val t = i.toDouble() / RATE
-            val f = 2400.0 * exp(-5.5 * t) + 160.0
+            val f = 1396.91 * exp(-4.6 * t) + 174.61 // F6 -> F3
             phase += f / RATE
-            bp.setBandPass(f * 1.6, 1.4)
-            val src = (square(phase) * 0.5 + saw(phase) * 0.5) * exp(-3.2 * t)
-            val v = bp.process(src) * 1.8
-            l[i] = v; r[i] = v * 0.94
+            val src = (sin(2 * PI * phase) * 0.8 + triangle(phase) * 0.2) * exp(-4.4 * t)
+            val v = lp.process(src) * 0.95
+            l[i] = v; r[i] = v * 0.92
         }
     }
 
@@ -198,7 +188,7 @@ object DjSounds {
         var noiseLp = 0.0
         for (i in l.indices) {
             val t = i.toDouble() / RATE
-            val f = 150.0 * exp(-3.4 * t) + 36.0
+            val f = 174.61 * exp(-3.4 * t) + 43.65 // F3 -> F1
             phase += f / RATE
             noiseLp += ((rnd.nextDouble() * 2 - 1) - noiseLp) * 0.35
             val click = noiseLp * exp(-90.0 * t) * 0.8
@@ -220,59 +210,49 @@ object DjSounds {
             for (b in bursts) if (t >= b) env += exp(-260.0 * (t - b))
             val noise = rnd.nextDouble() * 2 - 1
             val noiseR = rnd.nextDouble() * 2 - 1
-            l[i] = bp.process(noise) * env * 1.7
-            r[i] = bpR.process(noiseR) * env * 1.7
+            l[i] = bp.process(noise) * env * 1.35
+            r[i] = bpR.process(noiseR) * env * 1.35
         }
     }
 
-    /** Riser: noise + saw stack climbing, filter opening, pulse speeding. */
+    /** Synth arp riser climbing F pentatonic into the drop point. */
     private fun riser(l: DoubleArray, r: DoubleArray) {
         val rnd = Random(17)
+        val scale = doubleArrayOf(174.61, 196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46)
         var phase = 0.0
-        var phase2 = 0.0
-        val hp = Biquad.highPass(300.0, 0.7)
-        val hpR = Biquad.highPass(320.0, 0.7)
+        val lp = Biquad.lowPass(3200.0, 0.7); val lpR = Biquad.lowPass(3400.0, 0.7)
         for (i in l.indices) {
-            val t = i.toDouble() / RATE
-            val dur = l.size.toDouble() / RATE
-            val x = t / dur
-            val f = 180.0 * (1400.0 / 180.0).pow(x)
+            val t = i.toDouble() / RATE; val dur = l.size.toDouble() / RATE
+            val x = (t / dur).coerceIn(0.0, 1.0)
+            // 16th notes at 100 BPM, stepping up the scale.
+            val step = ((t / 0.15).toInt()).coerceAtMost(scale.size - 1)
+            val f = scale[step] * 2
             phase += f / RATE
-            phase2 += f * 1.007 / RATE
-            hp.setHighPass(300.0 + 5200.0 * x * x, 0.7)
-            hpR.setHighPass(320.0 + 5400.0 * x * x, 0.7)
-            // Gate pulses accelerate into the drop point.
-            val pulseRate = 4.0 + 26.0 * x * x
-            val gate = if ((t * pulseRate) % 1.0 < 0.62) 1.0 else 0.25
-            val src = (saw(phase) * 0.4 + saw(phase2) * 0.4 +
-                (rnd.nextDouble() * 2 - 1) * 0.55) * x.pow(1.6) * gate
+            val inStep = (t / 0.15) % 1.0
+            val pluck = exp(-7.0 * inStep)
+            val src = (triangle(phase) * 0.75 + sin(2 * PI * phase) * 0.25) * pluck *
+                (0.25 + 0.75 * x) + (rnd.nextDouble() * 2 - 1) * 0.05 * x
             val cut = if (t > dur - 0.03) max(0.0, (dur - t) / 0.03) else 1.0
-            l[i] = hp.process(src) * cut * 1.5
-            r[i] = hpR.process(src) * cut * 1.5
+            l[i] = lp.process(src) * cut; r[i] = lpR.process(src) * cut * 0.94
         }
     }
 
-    /** Vinyl brake: chord + surface noise winding down to a stop. */
+    /** Vinyl brake: warm F chord + soft surface winding down. */
     private fun brake(l: DoubleArray, r: DoubleArray) {
         val rnd = Random(19)
-        var phase = 0.0
-        var phase2 = 0.0
-        val lp = Biquad.lowPass(4200.0, 0.7)
-        val lpR = Biquad.lowPass(4200.0, 0.7)
+        var phase = 0.0; var phase2 = 0.0
+        val lp = Biquad.lowPass(3800.0, 0.7); val lpR = Biquad.lowPass(3800.0, 0.7)
         for (i in l.indices) {
-            val t = i.toDouble() / RATE
-            val dur = l.size.toDouble() / RATE
-            // Platter speed decays exponentially, pitch follows it.
-            val speed = exp(-2.6 * t)
-            phase += 220.0 * speed / RATE
-            phase2 += 330.0 * speed / RATE
-            lp.setLowPass(500.0 + 3700.0 * speed, 0.7)
-            lpR.setLowPass(520.0 + 3800.0 * speed, 0.7)
-            val src = (saw(phase) * 0.45 + triangle(phase2) * 0.4 +
-                (rnd.nextDouble() * 2 - 1) * 0.16 * speed) *
-                min(1.0, t / 0.01) * if (t > dur - 0.15) max(0.0, (dur - t) / 0.15) else 1.0
-            l[i] = lp.process(src) * 1.6
-            r[i] = lpR.process(src) * 1.6
+            val t = i.toDouble() / RATE; val dur = l.size.toDouble() / RATE
+            val speed = exp(-2.9 * t)
+            phase += 174.61 * speed / RATE
+            phase2 += 261.63 * speed / RATE
+            lp.setLowPass(420.0 + 3400.0 * speed, 0.7)
+            lpR.setLowPass(440.0 + 3400.0 * speed, 0.7)
+            val src = (triangle(phase) * 0.55 + triangle(phase2) * 0.4 +
+                (rnd.nextDouble() * 2 - 1) * 0.07 * speed) *
+                min(1.0, t / 0.01) * if (t > dur - 0.12) max(0.0, (dur - t) / 0.12) else 1.0
+            l[i] = lp.process(src) * 1.35; r[i] = lpR.process(src) * 1.35
         }
     }
 

@@ -10,11 +10,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Fallback scratch surface, only while the song itself cannot be
- * decoded yet. No synth squeal — a real record under a hand is
- * filtered surface noise and crackle whose brightness and loudness
- * follow hand speed, silent when the hand holds still. The moment
- * [DjScratchBuffer] has the real song, this layer is not used.
+ * Fallback scratch, only while the song itself cannot be decoded
+ * yet. In the reference style (glossy synth-pop, "XO"): a tonal
+ * "wikka" body whose pitch bends with hand speed over a soft vinyl
+ * surface — musical, warm, silent when the hand holds still, never
+ * a harsh noise hiss. The moment [DjScratchBuffer] has the real
+ * song, this layer is not used.
  */
 object DjScratchSound {
 
@@ -52,6 +53,7 @@ object DjScratchSound {
         var bpState = DoubleArray(4)
         var bpStateR = DoubleArray(4)
         var lp = 0.0
+        var phase = 0.0
         val track = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -89,20 +91,26 @@ object DjScratchSound {
                 velocity *= 0.86f
                 val speed = abs(v)
                 // 200°/s is normal play; a hard throw is ~8× that.
-                val target = (speed / 900f).coerceIn(0f, 1f).toDouble()
+                val target = (speed / 1100f).coerceIn(0f, 1f).toDouble()
                 level += (target - level) * 0.5
-                val centre = 600.0 + (speed / 1600f).coerceIn(0f, 1f) * 3400.0
-                val coeffs = bandPass(centre, 0.85)
-                val coeffsR = bandPass(centre * 1.07, 0.85)
+                val centre = 520.0 + (speed / 1600f).coerceIn(0f, 1f) * 1900.0
+                val coeffs = bandPass(centre, 1.15)
+                val coeffsR = bandPass(centre * 1.07, 1.15)
+                // Tonal body pitch: F4 at normal play speed, bending
+                // down toward a stop and up on a hard throw.
+                val bodyHz = 349.23 * (0.35 + (speed / 200f).coerceIn(0f, 3f) * 0.55)
                 for (i in 0 until frames) {
                     val noise = random.nextDouble(-1.0, 1.0)
-                    lp += (noise - lp) * 0.22
-                    // Crackle: rare short pops, denser when moving fast.
-                    val pop = if (random.nextDouble() < 0.0006 + level * 0.002)
-                        random.nextDouble(-1.0, 1.0) * 0.7 else 0.0
-                    val src = (noise * 0.55 + lp * 0.8 + pop) * level
-                    val l = biquad(coeffs, bpState, src) * 1.5
-                    val r = biquad(coeffsR, bpStateR, src) * 1.5
+                    lp += (noise - lp) * 0.16
+                    phase += bodyHz / RATE
+                    val p = phase - kotlin.math.floor(phase)
+                    val body = (2.0 * p - 1.0) * 0.7 + sin(2 * PI * p) * 0.3
+                    // Crackle: rare soft pops under the body.
+                    val pop = if (random.nextDouble() < 0.0004 + level * 0.0012)
+                        random.nextDouble(-1.0, 1.0) * 0.35 else 0.0
+                    val src = (body * 0.85 + lp * 0.30 + pop) * level
+                    val l = biquad(coeffs, bpState, src) * 1.35
+                    val r = biquad(coeffsR, bpStateR, src) * 1.35
                     chunk[i * 2] = (l.coerceIn(-1.0, 1.0) * 30000).toInt().toShort()
                     chunk[i * 2 + 1] = (r.coerceIn(-1.0, 1.0) * 30000).toInt().toShort()
                 }

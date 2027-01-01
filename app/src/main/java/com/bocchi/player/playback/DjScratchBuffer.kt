@@ -277,11 +277,13 @@ object DjScratchBuffer {
                     gain += (targetGain * fade - gain) * 0.002
                     val idx = playhead.toInt()
                     val frac = playhead - idx
-                    // Vinyl surface whisper, tied to the real rate.
+                    // Soft vinyl surface, tied to the real rate: warm
+                    // lowpassed body, only a breath of top, no hiss.
                     val white = rnd.nextDouble() * 2 - 1
-                    noiseLp += (white - noiseLp) * 0.18
+                    noiseLp += (white - noiseLp) * 0.10
                     noiseHp = white - noiseLp
-                    val surface = noiseHp * minOf(abs(rate), 2.5) * 0.012
+                    val surface = (noiseLp * 0.75 + noiseHp * 0.18) *
+                        minOf(abs(rate), 2.5) * 0.008
                     for (ch in 0..1) {
                         val v = cubic(samples, idx, ch, frac) * 0.92 + surface
                         chunk[i * 2 + ch] =
