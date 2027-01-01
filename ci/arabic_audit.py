@@ -9,7 +9,7 @@ BRAND = {"Bocchi", "YouTube", "YouTube Music", "Spotify", "Last.fm", "Discord", 
 # Identical on purpose: technical names, units, URL hints, the language's own name.
 ALLOW_SAME = {"dolby_atmos","english","artist_signatures_url_hint","pipeline_dsp","quality_hourly","webdav","webdav_server_url_hint","smb",
   "version_alignment_status","bit_perfect_mode_usb_android","loudness_target_value","loudness_lufs","spotify_import_hint","wear_os_page_title",
-  "hdmi_output","hdmi","eight_d_chip"}
+  "hdmi_output","hdmi","eight_d_chip","dj_status_stage"}
 def load(path):
     out = {}
     try: root = ET.parse(path).getroot()

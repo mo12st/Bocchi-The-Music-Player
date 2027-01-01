@@ -921,7 +921,7 @@ internal fun PlayerActionRow(
                         PillSegment(width = 50.dp,
                             icon = null,
                             label = when (abLoopState) { 1 -> "A•"; 2 -> "A-B"; else -> "AB" },
-                            contentDescription = "Loop part of song",
+                            contentDescription = stringResource(Res.string.loop_part_of_song),
                             onClick = onCycleAbLoop,
                             highlighted = abLoopState != 0,
                         )

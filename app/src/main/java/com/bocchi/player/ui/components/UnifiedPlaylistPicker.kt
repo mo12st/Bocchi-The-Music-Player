@@ -45,15 +45,15 @@ fun UnifiedPlaylistPicker(
     }
     val choices = buildList {
         youtubePlaylists.forEach {
-            add(it.copy(playlistId = "yt:" + it.playlistId, subtitle = "YouTube · " + it.subtitle))
+            add(it.copy(playlistId = "yt:" + it.playlistId, subtitle = context.getString(R.string.search_source_youtube) + " · " + it.subtitle))
         }
         spotifyPlaylists.forEach { add(UserPlaylist("sp:" + it.id, it.name, "Spotify", it.imageUrl)) }
         offlinePlaylists.forEach {
-            add(UserPlaylist("off:" + it.id, it.title, "Local · " + it.songs.size,
+            add(UserPlaylist("off:" + it.id, it.title, context.getString(R.string.on_device) + " · " + it.songs.size,
                 it.songs.firstNotNullOfOrNull { s -> s.thumbnailUrl }))
         }
         localPlaylists.forEach {
-            add(UserPlaylist("local:" + it.browseId, it.title, "Local · " + it.songs.size,
+            add(UserPlaylist("local:" + it.browseId, it.title, context.getString(R.string.on_device) + " · " + it.songs.size,
                 it.songs.firstNotNullOfOrNull { s -> s.thumbnailUrl }))
         }
     }

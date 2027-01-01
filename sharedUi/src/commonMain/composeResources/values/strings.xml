@@ -119,6 +119,7 @@
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_one">Repeat one</string>
+    <string name="loop_part_of_song">Loop part of song</string>
     <string name="romanize_lyrics">Romanize lyrics</string>
     <string name="romanizing_lyrics">Romanizing lyrics…</string>
     <string name="show_original_lyrics">Show original lyrics</string>

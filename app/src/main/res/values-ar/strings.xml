@@ -1759,6 +1759,11 @@
     <string name="dj_start_label">شغّل الدي جي</string>
     <string name="dj_stop_label">وقّف الدي جي</string>
     <string name="dj_ai_remix">ريميكس بالذكاء</string>
+    <string name="dj_remix">ريمكس دي جي — العب فوق الأغنية</string>
+    <string name="dj_remix_controls">تحكم ريمكس الدي جي</string>
+    <string name="whats_playing">إيه اللي شغال؟</string>
+    <string name="whats_playing_subtitle">اعرف اسم الأغنية اللي شغالة حواليك</string>
+    <string name="karaoke_theme_title">ثيم الكاريوكي</string>
     <string name="dj_ai_remix_status">ريميكس بالذكاء — %1$s</string>
     <string name="dj_status_next">%1$s · %2$s · اللي جاية: %3$s</string>
     <string name="dj_status_stage">%1$s · %2$s</string>

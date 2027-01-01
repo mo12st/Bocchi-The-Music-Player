@@ -1153,8 +1153,8 @@ fun SettingsScreen(
             row("What's playing?", "recognize", "shazam", "identify", "mic", "listen") {
                 SettingsRow(
                     icon = SfIcons.Artist,
-                    title = "What's playing?",
-                    subtitle = "Name the song playing around you",
+                    title = stringResource(R.string.whats_playing),
+                    subtitle = stringResource(R.string.whats_playing_subtitle),
                     onClick = { showSongRecognition = true },
                 )
             }
@@ -1672,7 +1672,7 @@ fun SettingsScreen(
             row("Karaoke theme", "lyrics", "karaoke", "theme", "glow", "aurora") {
                 SettingsRow(
                     icon = SfIcons.Gradient,
-                    title = "Karaoke theme",
+                    title = stringResource(R.string.karaoke_theme_title),
                     subtitle = karaokeTheme.label,
                 )
                 SegmentedControl(

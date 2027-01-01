@@ -165,6 +165,7 @@
     <string name="repeat_all">كرّر الكل</string>
     <string name="repeat_off">التكرار مقفول</string>
     <string name="repeat_one">كرّر واحدة</string>
+    <string name="loop_part_of_song">كرّر حتة من الأغنية</string>
     <string name="romanize_lyrics">اكتب الكلمات بحروف لاتينية</string>
     <string name="romanizing_lyrics">بنكتب الكلمات بحروف لاتينية…</string>
     <string name="show_original_lyrics">اعرض الكلمات الأصلية</string>
