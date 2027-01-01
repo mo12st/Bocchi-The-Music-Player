@@ -223,6 +223,7 @@ fun SettingsScreen(
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
+    onOpenTasteMap: () -> Unit = {},
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
     onLyricsSources: () -> Unit,
@@ -1396,12 +1397,16 @@ fun SettingsScreen(
             // The look sits beside the colours rather than replacing them: a
             // theme says how the app is drawn, a colour says what it is drawn in.
             val appThemeTitle = stringResource(R.string.app_theme)
-            row(appThemeTitle, "theme", "look", "classic", "paper", "surfaces", "corners", "type") {
+            row(appThemeTitle, "theme", "look", "classic", "paper", "spotify", "instagram", "neon", "surfaces", "corners", "type") {
                 SettingsRow(icon = SfIcons.Appearance, title = appThemeTitle)
                 SegmentedControl(
                     options = SHIPPED_THEMES.map { it.localizedLabel() },
                     selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
-                    onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
+                    onSelect = {
+                        val picked = SHIPPED_THEMES[it]
+                        AppSettings.setAppTheme(picked)
+                        if (picked == AppTheme.SPOTIFY) AppSettings.setColorTheme(ColorTheme.SPOTIFY)
+                    },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -2022,6 +2027,15 @@ fun SettingsScreen(
                     onClick = onOpenReplay,
                 )
             }
+            val tasteMapTitle = stringResource(R.string.taste_map)
+            row(tasteMapTitle, "taste", "map", "genres", "stats", "diversity") {
+                SettingsRow(
+                    icon = SfIcons.BarChart,
+                    title = tasteMapTitle,
+                    subtitle = stringResource(R.string.taste_map_subtitle),
+                    onClick = onOpenTasteMap,
+                )
+            }
             val workOutGenresTitle = stringResource(R.string.work_out_genres)
             row(workOutGenresTitle, "genre", "replay") {
                 SettingsRow(
@@ -2604,7 +2618,7 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.SPOTIFY, AppTheme.INSTAGRAM, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER, AppTheme.NEON)
 
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
@@ -2613,6 +2627,9 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+        AppTheme.SPOTIFY -> R.string.app_theme_spotify
+        AppTheme.INSTAGRAM -> R.string.app_theme_instagram
+        AppTheme.NEON -> R.string.app_theme_neon
     },
 )
 

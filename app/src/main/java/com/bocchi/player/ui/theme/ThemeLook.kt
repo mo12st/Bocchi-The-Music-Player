@@ -36,6 +36,11 @@ class ThemeLook(
     val onSurface: Color? = null,
     val onSurfaceVariant: Color? = null,
     val outline: Color? = null,
+    /** Accent overrides: a whole-app look (Spotify, Instagram) owns its accent too. */
+    val primary: Color? = null,
+    val onPrimary: Color? = null,
+    val secondary: Color? = null,
+    val tertiary: Color? = null,
     val cardRadius: Dp = 12.dp,
     /** Section labels in spaced capitals rather than sentence case. */
     val sectionLabelCaps: Boolean = true,
@@ -59,6 +64,30 @@ private val GlassShapes = Shapes(
     medium = RoundedCornerShape(24.dp),
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(40.dp),
+)
+
+private val SpotifyShapes = Shapes(
+    extraSmall = RoundedCornerShape(50),
+    small = RoundedCornerShape(50),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(12.dp),
+)
+
+private val InstagramShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
+private val NeonShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 private val PosterShapes = Shapes(
@@ -132,6 +161,75 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         headingWeight = FontWeight.W800,
         shapes = PosterShapes,
     )
+
+    // Spotify: the whole app in Spotify's clothes — near-black page, lifted
+    // grey cards, the green accent, pill chips and buttons, tight bold
+    // headings and sentence-case labels. Dark always, as Spotify is.
+    AppTheme.SPOTIFY -> ThemeLook(
+        theme = AppTheme.SPOTIFY,
+        dark = true,
+        background = Color(0xFF121212),
+        surface = Color(0xFF181818),
+        surfaceVariant = Color(0xFF282828),
+        onBackground = Color(0xFFFFFFFF),
+        onSurface = Color(0xFFFFFFFF),
+        onSurfaceVariant = Color(0xFFB3B3B3),
+        outline = Color(0xFF2A2A2A),
+        primary = Color(0xFF1ED760),
+        onPrimary = Color(0xFF000000),
+        secondary = Color(0xFFFFFFFF),
+        tertiary = Color(0xFF1ED760),
+        cardRadius = 8.dp,
+        sectionLabelCaps = false,
+        headingScale = 1.05f,
+        headingWeight = FontWeight.W800,
+        shapes = SpotifyShapes,
+    )
+
+    // Instagram: true-black page, hairline separators, the pink-to-orange
+    // accent family and rounder cards. Dark always, as Instagram's dark mode.
+    AppTheme.INSTAGRAM -> ThemeLook(
+        theme = AppTheme.INSTAGRAM,
+        dark = true,
+        background = Color(0xFF000000),
+        surface = Color(0xFF0C1014),
+        surfaceVariant = Color(0xFF1C1F24),
+        onBackground = Color(0xFFF5F5F5),
+        onSurface = Color(0xFFF5F5F5),
+        onSurfaceVariant = Color(0xFFA8A8A8),
+        outline = Color(0xFF262626),
+        primary = Color(0xFFFF3040),
+        onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFFF77737),
+        tertiary = Color(0xFF833AB4),
+        cardRadius = 12.dp,
+        sectionLabelCaps = false,
+        headingScale = 1f,
+        headingWeight = FontWeight.W700,
+        shapes = InstagramShapes,
+    )
+
+    // Neon: a midnight arcade — deep blue-black, cyan and magenta accents.
+    AppTheme.NEON -> ThemeLook(
+        theme = AppTheme.NEON,
+        dark = true,
+        background = Color(0xFF050510),
+        surface = Color(0xFF0D0D22),
+        surfaceVariant = Color(0xFF161636),
+        onBackground = Color(0xFFE8F6FF),
+        onSurface = Color(0xFFE8F6FF),
+        onSurfaceVariant = Color(0xFF8FA3C7),
+        outline = Color(0xFF23235A),
+        primary = Color(0xFF00E5FF),
+        onPrimary = Color(0xFF00181C),
+        secondary = Color(0xFFFF2EA6),
+        tertiary = Color(0xFF7C4DFF),
+        cardRadius = 16.dp,
+        sectionLabelCaps = true,
+        headingScale = 1.04f,
+        headingWeight = FontWeight.W800,
+        shapes = NeonShapes,
+    )
 }
 
 /** The colour theme's scheme with the look's surfaces laid over it. */
@@ -145,6 +243,10 @@ fun lookScheme(base: ColorScheme, look: ThemeLook): ColorScheme {
         onSurface = look.onSurface ?: look.onBackground ?: base.onSurface,
         onSurfaceVariant = look.onSurfaceVariant ?: base.onSurfaceVariant,
         outline = look.outline ?: base.outline,
+        primary = look.primary ?: base.primary,
+        onPrimary = look.onPrimary ?: base.onPrimary,
+        secondary = look.secondary ?: base.secondary,
+        tertiary = look.tertiary ?: base.tertiary,
     )
 }
 

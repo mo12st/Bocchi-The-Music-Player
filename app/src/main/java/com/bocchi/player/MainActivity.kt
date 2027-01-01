@@ -397,6 +397,7 @@ import com.bocchi.player.ui.screens.SearchScreen
 import com.bocchi.player.data.settings.SongSort
 import com.bocchi.player.ui.onboarding.OnboardingScreen
 import com.bocchi.player.ui.replay.ReplayScreen
+import com.bocchi.player.ui.screens.TasteMapScreen
 import com.bocchi.player.ui.replay.cards
 import com.bocchi.player.ui.replay.ReplayShareSheet
 import com.bocchi.player.ui.replay.ReplayStories
@@ -3340,6 +3341,8 @@ private fun BocchiApp(
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
                             )
+                        } else if (pageRoute == AppRoute.TasteMap) {
+                            TasteMapScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Spotify) {
                             SpotifyLibraryScreen(
                                 onOpenPlaylist = { playlist ->
@@ -3468,6 +3471,7 @@ private fun BocchiApp(
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
                                 },
+                                onOpenTasteMap = { navigator.push(AppRoute.TasteMap) },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
                                 onTranslationLanguage = { showTranslationLanguage = true },
